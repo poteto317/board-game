@@ -3,6 +3,7 @@
 @import "./solo.css";
 @import "./results.css";
 @import "./replay.css";
+@import "./analysis.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

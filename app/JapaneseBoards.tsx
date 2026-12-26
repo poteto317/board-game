@@ -1,6 +1,7 @@
-import {useMemo,useState,type KeyboardEvent,type CSSProperties} from 'react'
+import {useMemo,useState,type KeyboardEvent,type ReactNode,type CSSProperties} from 'react'
 import {Check,Play,Hand,RefreshCcw,FlagTriangleRight} from 'lucide-react'
 import {stone,other,sideName,type Action,type Position,type Side} from '../lib/game'
+import {pointName} from '../lib/notation'
 import {countGo,komi,type GoSize} from '../lib/go'
 import {shogiDrops,shogiLegal,shogiPromotion,shogiSquare,shogiNames,symbols,handOrder,declarePoints} from '../lib/shogi'
 import type {useTable} from './useTable'
@@ -8,7 +9,7 @@ import {Modal} from './Modal'
 
 type Table=ReturnType<typeof useTable>
 type Props={t:Table;pos:Position;disabled:boolean}
-type BoardProps=Props|{t?:never;pos:Position;disabled:true}
+type BoardProps=(Props|{t?:never;pos:Position;disabled:true})&{overlay?:ReactNode}
 
 function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
   const offset:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-n,ArrowDown:n}
@@ -26,8 +27,8 @@ function star(n:GoSize,x:number,y:number){
   if(n===19)anchors.push(c)
   return (x===c&&y===c)||(anchors.includes(x)&&anchors.includes(y))
 }
-export const pointName=(i:number,n:number)=>'ABCDEFGHJKLMNOPQRST'[i%n]+String(n-Math.floor(i/n))
-export function GoBoard({t,pos,disabled}:BoardProps){
+
+export function GoBoard({t,pos,disabled,overlay}:BoardProps){
   const [aim,setAim]=useState<number>()
   const {n,review}=pos.go!
   const [focus,setFocus]=useState((n*n-1)/2)
@@ -62,6 +63,7 @@ export function GoBoard({t,pos,disabled}:BoardProps){
           </button>
         })}
       </div>
+      {overlay}
     </div>
     {confirm&&<div className="confirm-point" aria-live="polite">
       <span>{aim===undefined?'交点を選択':pointName(aim,n)+' を選択中'}</span>
@@ -99,7 +101,7 @@ export function Koma({piece,back=false}:{piece:string;back?:boolean}){
   return <span aria-hidden="true" className={'koma'+(back?' back':'')+(k===k.toUpperCase()?' red':'')}><span>{symbol}</span></span>
 }
 
-export function ShogiBoard({pos,t,disabled,reverse}:BoardProps&{reverse:boolean}){
+export function ShogiBoard({pos,t,disabled,reverse,overlay}:BoardProps&{reverse:boolean}){
   const [origin,setOrigin]=useState<number>()
   const [drop,setDrop]=useState<string>()
   const [pending,setPending]=useState<Action>()
@@ -162,6 +164,7 @@ export function ShogiBoard({pos,t,disabled,reverse}:BoardProps&{reverse:boolean}
           </button>
         })}
       </div>
+      {overlay}
     </div>
     {tray(near)}
     {pending&&<Modal title="成りますか？" close={()=>setPending(undefined)}>

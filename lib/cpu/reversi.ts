@@ -28,7 +28,7 @@ const corner=weights.map((_,i)=>{
 })
 type Put={to:number;flips:number[]}
 
-export function reversi(pos:Position,search:Search):Action{
+function tree(pos:Position,check:()=>void){
   const board=Int8Array.from(pos.cells,c=>c==='b'?1:c==='w'?-1:0)
   const side=pos.turn===0?1:-1
   const spaces=squares.filter(i=>!board[i])
@@ -63,15 +63,9 @@ export function reversi(pos:Position,search:Search):Action{
     return total+(mobility-moves(-who).length)*(late?6:11)-frontier*4+diff*(late?6:-1)
   }
   const root=moves(side)
-  if(!root.length)throw Error('No legal Reversi move')
-  if(root.length===1)return {to:root[0].to}
-  if(search.level==='easy'){
-    const play=search.random()<.52?search.pick(root):search.pick(root.sort((a,b)=>b.flips.length-a.flips.length),2)
-    return {to:play.to}
-  }
   let nodes=0
   function solve(who:number,depth:number,alpha:number,beta:number,remaining:number,pass=false):number{
-    if((++nodes&31)===0)search.check()
+    if((++nodes&31)===0)check()
     const list=moves(who)
     if(!list.length){
       if(!pass&&remaining)return -solve(-who,depth,-beta,-alpha,remaining,true)
@@ -89,6 +83,32 @@ export function reversi(pos:Position,search:Search):Action{
       if(alpha>=beta)break
     }
     return high
+  }
+  return {root,spaces,side,solve,change}
+}
+
+// Score each option with the same depth and a full window. The normal
+// opponent uses a clock and noise, neither belongs in a post-game review.
+export function diskScores(pos:Position){
+  const {root,spaces,side,solve,change}=tree(pos,()=>{})
+  const exact=spaces.length<=8
+  const depth=exact?spaces.length:3
+  const scores=root.map(m=>{
+    change(m,side)
+    const value=-solve(-side,depth-1,-Infinity,Infinity,spaces.length-1)
+    change(m,side,true)
+    return {to:m.to,value}
+  })
+  return {exact,scores:scores.sort((a,b)=>b.value-a.value)}
+}
+
+export function reversi(pos:Position,search:Search):Action{
+  const {root,spaces,side,solve,change}=tree(pos,search.check)
+  if(!root.length)throw Error('No legal Reversi move')
+  if(root.length===1)return {to:root[0].to}
+  if(search.level==='easy'){
+    const play=search.random()<.52?search.pick(root):search.pick(root.sort((a,b)=>b.flips.length-a.flips.length),2)
+    return {to:play.to}
   }
   const depth=search.level==='normal'?2:spaces.length<=13?spaces.length:7
   const best=search.deepen(search.pick(root,Math.min(3,root.length)),1,depth,(d,last)=>{

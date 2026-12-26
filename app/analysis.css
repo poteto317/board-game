@@ -1,0 +1,185 @@
+.past-tools{display:flex;align-items:center;gap:6px}
+.past-extra .inspect-record,.replay-dialog .review-switch{
+  position:relative;z-index:1;gap:5px;min-height:34px;border-radius:10px;
+  padding:5px 10px;background:#ae8cff1c;border:1px solid #c7b1ff40;color:#d5c5ff;font-size:.88rem;font-weight:700
+}
+.past-tools .inspect-record{min-height:32px;padding-block:4px}
+.match .match-actions .review-button{
+  grid-column:1/-1;display:flex;padding:10px 12px;gap:8px;min-height:48px;
+  border-radius:14px;background:linear-gradient(120deg,#44406a,#302e4a);
+  border:1px solid #b5a6fa65;color:#f7f4ff;font-size:.99rem;font-weight:700
+}
+.review-button svg{color:#d3c1ff}
+.review-button span{margin-left:auto;font-size:.9rem;color:#e1d7ff;font-weight:550}
+.replay-dialog .review-switch{margin-left:auto;margin-right:10px;min-height:38px;white-space:nowrap}
+.review-loading{display:grid;gap:14px;justify-items:center;padding:60px 0;color:#d1c0ff}
+.review-loading progress{width:min(290px,80%);accent-color:#c6afff}
+dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
+.review-view{
+  gap:26px;grid-template-columns:minmax(0,1.35fr) minmax(345px,1fr);
+  --hint:#abeed7;--lavender:#d2bdff
+}
+.review-player{min-width:0;width:100%;display:flex;flex-direction:column;gap:12px}
+.review-options,.review-nav,.review-compare,.review-card strong,.review-clear,.review-filter,.review-move,.review-seat{
+  display:flex;align-items:center;gap:7px
+}
+.review-seat,.review-move{
+  min-width:0;position:relative;background:#33354c;border:1px solid #ffffff21;
+  border-radius:12px;color:#f2efff;font-weight:650
+}
+.review-seat{flex:1;justify-content:space-between;font-size:.9rem;padding:0 9px;min-height:40px}
+.review-seat select,.review-move select{
+  font:inherit;color:inherit;cursor:pointer;appearance:none;border:0;background:transparent;
+  padding:0;min-width:0;max-width:100%;outline:none
+}
+.review-seat select{width:100%;height:38px;padding-right:16px}
+.review-seat option,.review-move option{background:#28293e}
+.review-seat svg{position:absolute;right:7px;pointer-events:none}
+.review-move:focus-within,.review-seat:focus-within{outline:2px solid #cfbbff;outline-offset:1px}
+.review-filter{padding:3px;border-radius:12px;background:#161827;gap:1px}
+.review-filter button{min-height:34px;color:#c3c0db;font-size:.87rem;padding:5px 11px;border-radius:9px;font-weight:650}
+.review-filter button[aria-pressed=true]{color:#fff;background:#54497a}
+.review-options .icon,.review-nav button{
+  min-height:40px;min-width:39px;height:40px;width:40px;
+  background:#ffffff0b;border:1px solid #ffffff14;border-radius:12px
+}
+.review-nav button:disabled{opacity:.35}
+.review-move{flex:1;justify-content:center;min-height:42px;padding:7px 11px;font-size:1rem;gap:7px}
+.review-move select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.review-index{font-size:.84rem;font-weight:500;color:#cccbe0;margin-left:auto}
+.grade{padding:2px 7px;font-size:.8rem;line-height:1.4;border-radius:7px;background:#afaaff22;color:#d7d6f9}
+.grade.blunder{background:#ff797e28;color:#ffb4b0}
+.grade.mistake{background:#ffb85e25;color:#ffcf86}
+.grade.good{background:#57e1a323;color:#98edd1}
+.review-clear{color:var(--hint);font-size:.88rem;line-height:1.45}
+.review-text{display:grid;gap:9px}
+.review-heading{display:flex;gap:4px 6px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.review-heading small{color:#ccc9e2;font-size:.78rem}
+.review-text h3{font-size:1.1rem;line-height:1.45;letter-spacing:.01em}
+.review-card{
+  --accent:#d5c5ff;display:block;text-align:left;color:#f6f5ff;min-width:0;
+  padding:11px 14px;border-radius:15px;background:#ffffff08;border:1px solid #ffffff24;
+  transition:background .16s,border-color .16s
+}
+.review-card.better{--accent:var(--hint)}
+.review-card[aria-pressed=true]{background:#463a65b0;border-color:var(--accent)}
+.review-card.better[aria-pressed=true]{background:#264447;border-color:var(--accent)}
+.review-card strong{font-size:1rem;line-height:1.45}
+.review-card strong svg{margin-left:auto;color:var(--accent)}
+.review-card b{flex:none;font-size:.82rem;color:var(--accent);padding-right:9px;border-right:1px solid #ffffff33}
+.review-card span,.review-tip{
+  display:block;margin-top:5px;color:#dbdbee;font-size:.93rem;line-height:1.55;overflow-wrap:anywhere
+}
+.review-tip{margin:0;font-size:.93rem;padding:2px 4px 3px;color:#e1daff}
+.review-actions{display:flex;flex-direction:column;gap:inherit}
+.review-actions .review-practice{gap:0}
+.review-actions .review-practice svg{margin-right:8px}
+.review-compare{justify-content:space-between}
+.review-compare button{
+  font-size:.87rem;min-height:36px;background:#ffffff07;
+  color:#e2ddf4;border-radius:10px;border:1px solid #ffffff23;padding:5px 10px;gap:6px
+}
+.review-compare button:first-child{flex:none}
+.review-compare button[aria-pressed=true]{border-color:#e3dfff;background:#474461;color:white}
+.review-compare small{color:#bebdd4;font-size:.8rem}
+.review-player .primary.review-practice{
+  background:var(--color);color:#17182a;font-size:1rem;min-height:48px;padding:9px;
+  width:100%;border-radius:14px
+}
+.review-note{text-align:center;color:#bdbdd6;font-size:.81rem;line-height:1.5}
+.review-marks{position:absolute;z-index:2;inset:2.3%;width:95.4%;height:95.4%;overflow:visible;pointer-events:none}
+.go .review-marks{inset:2.1%;width:95.8%;height:95.8%}
+.gomoku .review-marks{inset:2.15%;width:95.7%;height:95.7%}
+.review-board .cell.last .stone:after{display:none}
+.review-card b:before{content:"";display:inline-block;background:var(--accent);width:8px;height:8px;border-radius:50%;margin:0 6px 1px 0}
+.review-compare button:nth-child(2) svg{color:#ffab88}
+.review-compare button:nth-child(2)[aria-pressed=true]{border-color:#ffad88;background:#51373a}
+@media(hover:hover){
+  .review-card:hover,.review-switch:hover,.review-button:hover,.inspect-record:hover,.review-player button:enabled:hover{filter:brightness(1.14)}
+  .review-card:hover{border-color:var(--accent)}
+}
+@media(max-width:900px){
+  .review-view{gap:16px;grid-template-columns:minmax(0,1fr) minmax(325px,1fr)}
+  .review-player{gap:9px}
+  .review-filter button{padding-inline:8px}
+}
+@media(max-width:590px){
+  .past-tools{display:grid;gap:5px}
+  .past-extra .inspect-record{font-size:.84rem}
+}
+@media(max-width:780px) and (orientation:portrait),(max-width:665px){
+  dialog.review-dialog{width:min(520px,100vw)}
+  .review-view{gap:12px}
+  .review-player{gap:8px}
+  .review-view .replay-board{
+    width:min(100%,max(232px,calc(100dvh - 493px - env(safe-area-inset-top) - env(safe-area-inset-bottom))))
+  }
+  .review-view.shogi .replay-board{
+    width:min(100%,max(224px,calc(100dvh - 589px - env(safe-area-inset-top) - env(safe-area-inset-bottom))))
+  }
+  .review-view.shogi .tray{min-height:34px}
+  .review-view .shogi-stage{gap:6px}
+  .review-seat{font-size:.87rem;min-height:36px;padding-inline:7px}
+  .review-seat select{height:34px}
+  .review-filter button{min-height:30px;font-size:.85rem;padding-inline:9px}
+  .review-move{min-height:38px;padding-block:5px}
+  .review-options .icon,.review-nav button{min-height:36px;height:36px;min-width:36px;width:36px}
+  .review-text{gap:7px}
+  .review-text h3{font-size:1rem}
+  .review-card{padding:8px 11px;border-radius:13px}
+  .review-card strong{font-size:.96rem}
+  .review-card span,.review-tip{font-size:.885rem;line-height:1.46;margin-top:3px}
+  .review-player .primary.review-practice{min-height:44px;font-size:.97rem}
+  .review-compare button{min-height:34px;padding:5px 9px;font-size:.86rem}
+  .review-note{font-size:.775rem}
+}
+@media(max-width:520px){
+  .replay-dialog>.modal-panel>.modal-head h2{font-size:1.08rem;letter-spacing:0;gap:6px}
+  .replay-dialog>.modal-panel>.modal-head h2 svg{display:none}
+  .replay-dialog .review-switch{font-size:.84rem;margin-right:4px;padding:5px 8px;min-height:35px}
+}
+@media(max-width:371px){
+  .replay-dialog>.modal-panel>.modal-head h2{font-size:.98rem}
+  .replay-dialog .review-switch{font-size:.8rem;margin-right:0;padding:4px 8px}
+  .replay-dialog .review-switch svg{display:none}
+  .review-seat,.review-filter button,.review-compare button{font-size:.81rem}
+  .review-options,.review-filter,.review-compare{gap:4px}
+  .review-filter button{padding-inline:6px}
+  .review-compare button{padding:5px 7px}
+  .review-compare button svg{display:none}
+  .review-compare small,.review-note{font-size:.75rem}
+  .review-move{padding-inline:8px;font-size:.94rem;gap:6px}
+  .past-extra .inspect-record{font-size:.79rem;padding-inline:4px}
+  .review-card strong{font-size:.92rem}
+  .match .match-actions .review-button{font-size:.92rem;padding:8px;gap:5px}
+  .review-button span{font-size:.82rem}
+}
+@media(max-height:760px){
+  .review-view{gap:8px}
+  .review-player{gap:6px}
+  .review-text{gap:5px}
+  .review-card{padding:6px 10px}
+  .review-card span,.review-tip{font-size:.87rem}
+  .review-player .primary.review-practice{min-height:40px;padding:8px}
+}
+@media(max-height:740px) and (max-width:520px),(max-height:495px) and (min-width:666px){
+  .review-actions{flex-direction:row;align-items:stretch}
+  .review-actions .review-practice{flex:1;font-size:.9rem;min-height:38px;padding:7px}
+  .review-actions .review-practice span,.review-compare button span,.review-compare small{display:none}
+  .review-actions .review-practice svg{margin-right:5px}
+  .review-compare{gap:5px}
+  .review-compare button{min-height:38px}
+  .review-view.shogi .tray{min-height:27px;padding:1px 5px 1px 8px;border-radius:8px}
+  .review-view .in-hand button{min-height:25px}
+  .review-view .in-hand .koma{width:min(21px,76%);font-size:min(1rem,54cqw)}
+  .review-view .tray>span,.review-view .tray small{font-size:.76rem}
+}
+@media(max-height:690px) and (max-width:520px){
+  .review-view .replay-board{width:min(100%,max(217px,calc(100dvh - 425px)))}
+  .review-view.shogi .replay-board{width:min(100%,max(200px,calc(100dvh - 475px)))}
+  .review-dialog .modal-head .icon{height:36px;width:36px;min-height:36px}
+  .review-view .shogi-stage{gap:4px}
+  .review-note{font-size:.73rem}
+  .review-heading small{display:none}
+  .review-card{padding-block:5px}
+}

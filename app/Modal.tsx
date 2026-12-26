@@ -3,7 +3,7 @@ import {X} from 'lucide-react'
 // The history, replay and practice settings can be stacked. Restore body
 // scrolling only once when the final dialog closes, in any unmount order.
 let openCount=0,previousOverflow=''
-export function Modal({title,children,close,className,icon}:{title:string,children:ReactNode,close:()=>void,className?:string,icon?:ReactNode}){
+export function Modal({title,children,close,className,icon,action}:{action?:ReactNode;title:string,children:ReactNode,close:()=>void,className?:string,icon?:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const el=ref.current!
@@ -14,7 +14,7 @@ export function Modal({title,children,close,className,icon}:{title:string,childr
   },[])
   return <dialog ref={ref} className={className} onCancel={e=>{e.preventDefault();e.stopPropagation();close()}} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title}>
     <div className="modal-panel">
-      <div className="modal-head"><h2>{icon}{title}</h2><button aria-label="閉じる" className="icon" onClick={close}><X size={21}/></button></div>
+      <div className="modal-head"><h2>{icon}{title}</h2>{action}<button aria-label="閉じる" className="icon" onClick={close}><X size={21}/></button></div>
       {children}
     </div>
   </dialog>

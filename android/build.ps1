@@ -17,7 +17,7 @@ function Confirm-BanbiyoriCommand([string]$name) {
 foreach ($dir in @("$stage\assets", "$stage\classes", "$stage\dex", $keyDir, $destDir)) {
     [void](New-Item -ItemType Directory -Path $dir -Force)
 }
-foreach ($asset in @('offline.html','cpu-v1.js','favicon.svg','app.webmanifest','apple.png','icon-192.png','icon-512.png','licenses.txt','chess.webp','reversi.webp','gomoku.webp','go.webp','shogi.webp')) {
+foreach ($asset in @('offline.html','cpu-v1.js','review-v1.js','favicon.svg','app.webmanifest','apple.png','icon-192.png','icon-512.png','licenses.txt','chess.webp','reversi.webp','gomoku.webp','go.webp','shogi.webp')) {
     Copy-Item -LiteralPath "$root\public\$asset" -Destination "$stage\assets"
 }
 & "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$stage\res.zip"

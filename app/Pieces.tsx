@@ -1,6 +1,6 @@
 import type {Kind} from '../lib/game'
 
-export const pieceNames:Record<string,string>={k:'キング',q:'クイーン',b:'ビショップ',r:'ルーク',n:'ナイト',p:'ポーン'}
+export {pieceNames} from '../lib/notation'
 
 // Each silhouette shares the same base and proportions. Keep the contour
 // legible on both tile colours without relying on platform chess fonts.
@@ -41,4 +41,3 @@ export function TicketArt() {
     <path d="M19 8 Q19 17 28 18 Q20 18 19 29 Q18 19 10 18 Q18 17 19 8M99 66 Q100 78 110 79 Q100 81 99 93 Q97 81 87 79 Q97 78 99 66" fill="#ddcfff"/>
   </svg>
 }
-

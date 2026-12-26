@@ -5,7 +5,7 @@ import type {Search} from './search.ts'
 
 type Chain={color:string;points:number[];liberties:Set<number>}
 type Point={near:number[];diagonal:number[];around:{index:number;dist:number}[];edge:number;star:number}
-function grid(n:number){
+export function grid(n:number){
   const a=n===9?2:3
   return Array.from({length:n*n},(_,i)=>{
     const near:number[]=[],diagonal:number[]=[],around:Point['around']=[]
@@ -24,7 +24,7 @@ function grid(n:number){
   })
 }
 const layouts=new Map<number,Point[]>()
-function chains(cells:string[],points:Point[]){
+export function chains(cells:string[],points:Point[]){
   const at:Array<Chain|undefined>=Array(cells.length)
   for(let i=0;i<cells.length;i++)if(cells[i]&&!at[i]){
     const c:Chain={color:cells[i],points:[i],liberties:new Set()}

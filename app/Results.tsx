@@ -1,10 +1,11 @@
 import {useMemo,useState,type ReactNode} from 'react'
-import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,Trophy} from 'lucide-react'
+import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy} from 'lucide-react'
 import {titles,games,sideName,type Kind} from '../lib/game'
 import {levels,levelNames,type Level} from '../lib/cpu/level'
 import {byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {Modal} from './Modal'
 import {Replay} from './Replay'
+import {AnalysisLink,hasMoves} from './Analysis'
 import {hasLine} from '../lib/replay'
 import {Art} from './Pieces'
 import {Bot} from './Solo'
@@ -64,7 +65,7 @@ function Breakdown({rows,mode}:{rows:Result[];mode:Mode}){
   </table>
 }
 
-function PastGame({r,open}:{r:Result;open:(r:Result)=>void}){
+function PastGame({r,open}:{r:Result;open:(r:Result,analyze?:boolean)=>void}){
   const value=resultType(r)
   const shared=r.mode==='shared'
   const result=value==='draw'?'引き分け':shared?seats[r.winner!]+'勝ち':value==='win'?'勝ち':'負け'
@@ -82,14 +83,19 @@ function PastGame({r,open}:{r:Result;open:(r:Result)=>void}){
     </div>
     <div className="past-extra">
       <time dateTime={dt.toISOString()}>{date} {two(dt.getHours())+':'+two(dt.getMinutes())}</time>
-      {hasLine(r)?<button className="play-record" aria-label={titles[r.kind]+' '+r.ply+'手の棋譜を再生'} onClick={()=>open(r)}>
+      {hasLine(r)?<div className="past-tools"><button className="play-record" aria-label={titles[r.kind]+' '+r.ply+'手の棋譜を再生'} onClick={()=>open(r)}>
         <CirclePlay size={17}/>棋譜再生
-      </button>:<small>棋譜なし</small>}
+      </button>
+      {hasMoves(r)&&<button className="inspect-record" aria-label={titles[r.kind]+' '+r.ply+'手のCPU分析'} onClick={()=>open(r,true)}>
+        <ScanSearch size={16}/>CPU分析
+      </button>}
+      </div>:<small>棋譜なし</small>}
     </div>
   </li>
 }
 function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
-  const [record,open]=useState<Result|null>(null)
+  const [record,show]=useState<{r:Result;analyze:boolean}|null>(null)
+  const open=(r:Result,analyze=false)=>show({r,analyze})
   const [filter,setFilter]=useState<Level|'all'>('all')
   const [limit,setLimit]=useState(10)
   const filtered=filter==='all'?rows:rows.filter(r=>r.level===filter)
@@ -106,7 +112,7 @@ function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
     {filtered.length?<ul>{filtered.slice(0,limit).map(r=><PastGame key={r.id} r={r} open={open}/>)}</ul>:
       <div className="result-empty"><Trophy size={24}/>まだ記録がありません。<small>対局が終わると自動で記録されます。</small></div>}
     {filtered.length>limit&&<button className="link more-records" onClick={()=>setLimit(n=>n+10)}>もっと見る（残り{number(filtered.length-limit)}局）</button>}
-    {record&&<Replay r={record} t={t} close={()=>open(null)}/>}
+    {record&&<Replay {...record} t={t} close={()=>show(null)}/>}
   </section>
 }
 
@@ -146,21 +152,22 @@ export function ResultBook({t}:{t:Table}){
 
 export function ResultLink({t}:{t:Table}){
   const {pos,live,local,results}=t
-  const [open,setOpen]=useState(false)
+  const [open,setOpen]=useState<'analysis'|'replay'>()
   if(!pos?.outcome)return null
   const mode=local?.practice?'practice':local?.cpu?'cpu':live?'online':'shared'
   const rows=results.rows.filter(r=>r.kind===pos.kind&&r.mode===mode&&(!local?.cpu||r.level===local.cpu.level))
   const s=summarize(rows)
   const record=rows.find(r=>r.id===(local?.id??live?.finished?.id))
   return <>
+    {record&&hasLine(record)&&hasMoves(record)&&<AnalysisLink r={record} open={()=>setOpen('analysis')}/>}
     <div className="finish-links">
       <button className="result-link" onClick={()=>t.show('results')}>
         <ChartNoAxesColumn size={18}/>対戦成績
         {s.played>0&&<span>{mode==='shared'?'先手':local?.cpu?levelNames[local.cpu.level]+'・':''}勝率 {rateText(s)}</span>}
       </button>
-      {record&&hasLine(record)&&<button className="instant-replay" onClick={()=>setOpen(true)}><CirclePlay size={18}/>棋譜再生</button>}
+      {record&&hasLine(record)&&<button className="instant-replay" onClick={()=>setOpen('replay')}><CirclePlay size={18}/>棋譜再生</button>}
     </div>
-    {open&&record&&<Replay r={record} t={t} close={()=>setOpen(false)}/>}
+    {open&&record&&<Replay r={record} t={t} analyze={open==='analysis'} close={()=>setOpen(undefined)}/>}
     {results.volatile&&<p className="result-warning" role="alert">成績はこの画面でのみ確認できます。</p>}
   </>
 }

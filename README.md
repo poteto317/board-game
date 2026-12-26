@@ -38,6 +38,14 @@
 
 バージョン1.4からオセロ、チェス、五目並べ、囲碁、将棋の手順を記録します。旧版で終わった対局の勝敗は残り、手順は「棋譜なし」と表示されます。旧版から持ち越した対局は再開時の局面から記録します。パスは1手、オセロの自動パスや囲碁の地の確認、投了は手数に加えません。囲碁の集計は最後のパスに反映します。
 
+### CPU分析（1.5）
+1. 対局が終わると端末内で自動的に分析します。終局画面や対戦履歴の「CPU分析」から開きます。バージョン1.4で保存済みの棋譜も対象です。棋譜がない場合と、記録された着手がない場合は分析できません。
+2. 「見直し」で悪手と疑問手に絞り、「全手」でそれ以外の手も確認できます。左右の矢印で移動し、手数を押すと一覧から選べます。手番のメニューで相手や両者の手も選べます。1台での対戦は初めから両者を表示します。
+3. 「実戦」「改善案」を押して盤面と理由を比べます。「着手前」では盤上に実戦の手を紫、別の候補を緑で表示します。「応手例」は実戦の手の後に相手が指せる手の一例です。実際に選ばれた応手とは異なる場合があります。
+4. 「直前から練習」で、見直す手を自分で指し直せます。「棋譜再生」に切り替えると元の対局の同じ手数から続けられます。
+
+CPU対戦の強さにかかわらず同じ基準で比較します。オセロは角・打てる場所や終盤の石差、五目並べは五目を作る手・防ぐ手や複数の勝ち筋、囲碁は呼吸点・石の取り合いとアタリ、チェスと将棋は詰み・駒の損得などを調べます。オセロの空き8マス以下は終局まで探索します。それ以外は短い先読みが中心で、長い手順の読みや囲碁の死活・地の判断などには限界があります。
+
 ### 局面からCPUと練習する
 
 - 再生中の「この局面からCPUと対戦」から強さと手番を選びます。最初は次に着手する側が選ばれます。相手の手番を選ぶとCPUが先に動きます。詰みなどで次の手がないときは1手戻ります。投了した盤面ではそのまま続きを試せます。
@@ -57,20 +65,21 @@
 Node.js 22.13以降のx64環境を使用します。Windows on ARMではローカルのCloudflare環境に対応するx64版Node.jsを使います。
 
 1. npm ci で依存関係を導入します。
-2. node scripts/shell.mjs でAndroidとオフライン用の画面、CPUのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
+2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦と分析のWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
 3. npm run build でWeb版を生成します。
 4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行してデータベースを準備します。
 5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面を検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案や応手例の合法性を検証します。
 - npx tsc --noEmit で型を検証します。
 - ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
 - node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
 - node test/solo-layout.mjs と node test/solo.mjs でCPU対戦の画面、全30通りの設定、取り消し、中断・再開、終局を検証します。node test/solo.mjs http://127.0.0.1:8820/ offline only-matrix で通信を切った状態、末尾を fallback にするとWeb Workerが使えない場合を検証します。
 - node --experimental-strip-types test/results-browser.mjs で実際の終局と再開・再戦、node test/results-online.mjs で両者の結果と重複防止、node test/results-storage.mjs で保存制限・複数タブ、node test/results-layout.mjs で成績画面の表示と履歴の絞り込みを検証します。テストはそれぞれ独立したブラウザ環境を使用します。
 - node --experimental-strip-types test/replay-browser.mjs で全5ゲームの終局、棋譜再生、練習の中断・再開や再戦、node --experimental-strip-types test/replay-layout.mjs で表示を検証します。ローカルURLの後ろに offline または webkit を指定すると、通信を切ったChromeまたはWebKitでも確認できます。
+- node --experimental-strip-types test/analysis-browser.mjs で全5ゲームの自動分析、手番切替、実戦・改善案・応手の比較、直前からの練習と履歴を検証します。URLの後ろに offline、webkit、fallback を指定できます。127.0.0.1 のURLで webkit offline を併用すると、dist/client を検証用に配信し、読み込み後に配信を停止して調べます。node --experimental-strip-types test/analysis-layout.mjs では画面の幅と盤の縦横比を確認します。
 - 盤の画像を作り直す場合は work/ を作成します。Windowsで art/glyphs.ps1 を実行して駒の文字を準備し、go run art/covers.go art/japan.go 1220 42 の後に node scripts/art.mjs を実行します。
 
 ## Android
@@ -88,3 +97,5 @@ CPUの手は lib/cpu/engine.ts が各ゲームの思考処理を呼んで決定�
 棋譜を記録・復元する処理は lib/replay.ts にあります。通常の棋譜には採用された手を順に保存し、練習や旧版から再開した対局では開始局面も保存します。再生時に同じゲームルールを使うため、手番、持ち駒、コウ、キャスリング、同一局面の履歴も引き継がれます。オンラインではサーバーで手を確定したときに記録し、終局後に参加者へ棋譜を返します。
 
 盤面の判定は lib/game.ts・lib/go.ts・lib/shogi.ts、対戦の更新処理は lib/rooms.ts にあります。オンラインではサーバーが手番と合法手、盤面のバージョンを確認します。端末に保存した対戦用のランダムな識別子は招待URLに含めません。サーバーは照合用のハッシュを保持します。ライブラリのライセンスはアプリのヘルプから確認できます。
+
+分析は lib/review/ にあります。app/useAnalysis.ts が終局画面と分析画面で同じ計算を共有し、最近の12局分をメモリに保持します。ブラウザを閉じても元の棋譜が残り、次に開いたときに再計算できます。分析用の通信は行いません。Web Workerが無効な環境は短い処理に分けて実行します。

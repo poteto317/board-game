@@ -1,43 +1,19 @@
 import {useEffect,useMemo,useState,type CSSProperties} from 'react'
 import {createPortal} from 'react-dom'
-import {Clapperboard,Gauge,GitBranch,Pause,Play,RotateCw,SkipBack,SkipForward,StepBack,StepForward} from 'lucide-react'
-import {sideName,titles,score,square,type Position} from '../lib/game'
+import {Clapperboard,ScanSearch,Gauge,GitBranch,Pause,Play,RotateCw,SkipBack,SkipForward,StepBack,StepForward} from 'lucide-react'
+import {sideName,titles,score,type Position} from '../lib/game'
 import {levelNames} from '../lib/cpu/level'
-import {shogiSquare,symbols} from '../lib/shogi'
+import {notation} from '../lib/notation'
 import {canPractice,replayPositions} from '../lib/replay'
 import type {Result} from '../lib/results'
 import {Modal} from './Modal'
-import {Field} from './Field'
-import {GoBoard,GoTotals,pointName,ShogiBoard} from './JapaneseBoards'
-import {pieceNames} from './Pieces'
+import {Board} from './ReviewBoard'
+import {Analysis} from './Analysis'
+import {GoTotals} from './JapaneseBoards'
 import {Practice} from './Practice'
 import type {useTable} from './useTable'
 
 type Props={t:ReturnType<typeof useTable>;r:Result;close:()=>void}
-
-function notation(p:Position,previous?:Position){
-  const {kind,last}=p
-  if(!previous)return p.ply?p.ply+'手目から再生':'初期局面'
-  if(!last)return '対局を再開'
-  const {from,to,control,promotion,drop}=last
-  const side=sideName(kind,previous.turn)+' '
-  if(control==='pass')return side+'パス'
-  switch(kind){
-    case 'shogi':{
-      const piece=drop??previous.cells[from!][1]
-      return side+shogiSquare(to)+symbols[piece]+(drop?'打':promotion?'成':'')+
-        (from===undefined?'':'（'+shogiSquare(from)+'）')
-    }
-    case 'chess':{
-      const piece=previous.cells[from!][1]
-      if(piece==='k'&&Math.abs(to-from!)===2)return side+'キャスリング'
-      return side+pieceNames[piece]+' '+square(from!)+' → '+square(to)+(promotion?' ＝ '+pieceNames[promotion]:'')
-    }
-    case 'go':return side+pointName(to,p.go!.n)
-    case 'gomoku':return side+String.fromCharCode(65+to%15)+(15-Math.floor(to/15))
-    case 'reversi':return side+square(to).toUpperCase()
-  }
-}
 
 function status(r:Result,pos:Position,final:boolean){
   if(final){
@@ -50,19 +26,20 @@ function status(r:Result,pos:Position,final:boolean){
   return next
 }
 
-function Board({pos,reverse}:{pos:Position;reverse:boolean}){
-  if(pos.kind==='go')return <GoBoard pos={pos} disabled/>
-  if(pos.kind==='shogi')return <ShogiBoard pos={pos} reverse={reverse} disabled/>
-  return <Field pos={pos} reverse={reverse} disabled move={()=>{}}/>
+export type ViewProps={
+  r:Result
+  frames:Position[]
+  t:Props['t']
+  index:number
+  setIndex:(i:number)=>void
+  reverse:boolean
+  rotate:(v:boolean)=>void
 }
-
-function Player({r,frames,t}:{r:Result;frames:Position[];t:Props['t']}){
-  const [index,setIndex]=useState(0)
+function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
   const [playing,play]=useState(false)
   const [speed,setSpeed]=useState(1)
   const [settings,configure]=useState(false)
   const flip=r.kind==='chess'||r.kind==='shogi'
-  const [reverse,rotate]=useState(flip&&r.side===1)
   const end=frames.length-1,first=frames[0].ply
   const pos=frames[index],final=index===end
   const available=canPractice(pos)
@@ -84,7 +61,7 @@ function Player({r,frames,t}:{r:Result;frames:Position[];t:Props['t']}){
     if(index===end){play(false);return}
     const timer=window.setTimeout(()=>setIndex(index+1),1200/speed)
     return ()=>window.clearTimeout(timer)
-  },[index,playing,end,speed])
+  },[index,playing,end,speed,setIndex])
   useEffect(()=>{
     function key(e:KeyboardEvent){
       if(settings||e.defaultPrevented||e.altKey||e.metaKey||e.ctrlKey||e.target instanceof HTMLInputElement)return
@@ -144,9 +121,20 @@ function Player({r,frames,t}:{r:Result;frames:Position[];t:Props['t']}){
   </div>
 }
 
-export function Replay({r,t,close}:Props){
+export function Replay({r,t,close,analyze=false}:Props&{analyze?:boolean}){
   const frames=useMemo(()=>replayPositions(r),[r])
-  return createPortal(<Modal className="replay-dialog" title={titles[r.kind]+(r.size?' '+r.size+'路':'')+'・棋譜再生'} icon={<Clapperboard size={23}/>} close={close}>
-    {frames?<Player r={r} t={t} frames={frames}/>:<p role="alert">この棋譜を読み込めませんでした。対戦成績はそのまま残ります。</p>}
+  const [review,toggle]=useState(analyze)
+  const [index,setIndex]=useState(0)
+  const [reverse,rotate]=useState((r.kind==='chess'||r.kind==='shogi')&&r.side===1)
+  const title=titles[r.kind]+(r.size?' '+r.size+'路':'')+(review?'・CPU分析':'・棋譜再生')
+  const props={r,t,reverse,rotate,index,setIndex}
+  const switcher=frames&&frames.length>1&&<button className="review-switch" onClick={e=>{
+    e.currentTarget.closest('dialog')?.scrollTo(0,0)
+    toggle(!review)
+  }}>{review?<><Clapperboard size={17}/>棋譜再生</>:<><ScanSearch size={17}/>CPU分析</>}</button>
+  return createPortal(<Modal className={'replay-dialog'+(review?' review-dialog':'')} title={title}
+    icon={review?<ScanSearch size={23}/>:<Clapperboard size={23}/>} action={switcher} close={close}>
+    {!frames?<p role="alert">この棋譜を読み込めませんでした。対戦成績はそのまま残ります。</p>:
+      review?<Analysis {...props} frames={frames}/>:<Player {...props} frames={frames}/>}
   </Modal>,document.body)
 }

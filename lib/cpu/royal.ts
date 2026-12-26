@@ -3,7 +3,7 @@ import {type Position,type Action,play} from '../game.ts'
 import {declarePoints,handOrder,shogiLegal,shogiPromotion,shogiDrops} from '../shogi.ts'
 import type {Search} from './search.ts'
 
-const mate=1_000_000
+export const mate=1_000_000
 type Node={
   action:Action
   fen?:string
@@ -15,7 +15,7 @@ type Node={
   final?:number
 }
 const idx=(name:string)=>(8-Number(name[1]))*8+name.charCodeAt(0)-97
-const chessWorth:Record<string,number>={k:0,p:100,n:320,b:335,r:510,q:930}
+export const chessWorth:Record<string,number>={k:0,p:100,n:320,b:335,r:510,q:930}
 function chessValue(fen:string,white:boolean){
   let i=0,score=0,material=0,whiteKing=0,blackKing=0,whiteBishops=0,blackBishops=0
   const files=new Int8Array(16)
@@ -55,7 +55,7 @@ function chessValue(fen:string,white:boolean){
   score+=safety(whiteKing,true)-safety(blackKing,false)+(whiteBishops>1?22:0)-(blackBishops>1?22:0)
   return white?score:-score
 }
-function chessMoves(fen:string,repeats?:Record<string,number>):Node[]{
+export function chessMoves(fen:string,repeats?:Record<string,number>):Node[]{
   const game=new Chess(fen,{skipValidation:true})
   const white=game.turn()==='w'
   return game.moves({verbose:true}).map((m:Move)=>{
@@ -71,7 +71,7 @@ function chessMoves(fen:string,repeats?:Record<string,number>):Node[]{
   })
 }
 
-const shogiWorth:Record<string,number>={p:100,l:295,n:330,s:455,g:540,b:830,r:990,P:570,L:552,N:550,S:565,B:1100,R:1270,k:0}
+export const shogiWorth:Record<string,number>={p:100,l:295,n:330,s:455,g:540,b:830,r:990,P:570,L:552,N:550,S:565,B:1100,R:1270,k:0}
 function shogiValue(pos:Position){
   let score=0
   const bk=pos.cells.indexOf('bk'),wk=pos.cells.indexOf('wk')
@@ -99,7 +99,7 @@ function shogiValue(pos:Position){
   for(const p of handOrder)score+=(hands[0][p]-hands[1][p])*shogiWorth[p]*1.04
   return pos.turn===1?score:-score
 }
-function shogiMoves(pos:Position):Node[]{
+export function shogiMoves(pos:Position):Node[]{
   const list:Node[]=[]
   function add(action:Action){
     const next=play(pos,action)

@@ -1,9 +1,9 @@
-import {useMemo,useRef,useState,type KeyboardEvent} from 'react'
+import {useMemo,useRef,useState,type ReactNode,type KeyboardEvent} from 'react'
 import {Chessman,pieceNames} from './Pieces'
 import {promotionNeeded,legal,titles,size,square,type Position,type Action} from '../lib/game'
 import {Modal} from './Modal'
 
-export function Field({pos,disabled,reverse,move}:{pos:Position;disabled:boolean;reverse:boolean;move:(action:Action)=>void}){
+export function Field({pos,disabled,reverse,move,overlay}:{overlay?:ReactNode;pos:Position;disabled:boolean;reverse:boolean;move:(action:Action)=>void}){
   const [from,setFrom]=useState<number>()
   const [pending,setPending]=useState<Action>()
   const [focus,setFocus]=useState(-1)
@@ -53,6 +53,7 @@ export function Field({pos,disabled,reverse,move}:{pos:Position;disabled:boolean
         </button>
       })}
     </div>
+    {overlay}
     {pending&&<Modal title="昇格する駒を選ぶ" close={()=>setPending(undefined)}>
       <div className="promote">{['q','r','b','n'].map(p=><button key={p} type="button" onClick={()=>{move({...pending,promotion:p});setPending(undefined);setFrom(undefined)}}><Chessman piece={mine+p}/>{pieceNames[p]}</button>)}</div>
     </Modal>}

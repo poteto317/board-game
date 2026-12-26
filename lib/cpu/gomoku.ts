@@ -16,8 +16,8 @@ const lines=Array.from({length:225},(_,i)=>[[1,0],[0,1],[1,1],[1,-1]].map(([dx,d
   }
   return windows
 }))
-const win=1_000_000,forced=125_000
-function rate(board:Int8Array,i:number,player:number){
+export const win=1_000_000,forced=125_000
+export function rate(board:Int8Array,i:number,player:number){
   let total=0,fours=0,threes=0,last=-1
   for(const axis of lines[i]){
     let two=0,three=0
