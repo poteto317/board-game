@@ -1,27 +1,11 @@
 import type {Side} from '../game.ts'
+import {read,write} from './cache.ts'
 import {parseTrack,repair,startTry,type Attempt} from './track.ts'
 
 // No board or player identifier is sent to a service. Local keys have
 // the same game, seat and ply identity as the original drill markers.
 const details='banbiyori-drill-stats-v1-'
 const seats='banbiyori-drill-seat-v1-'
-const memory=new Map<string,string>()
-function read(key:string){
-  if(memory.has(key))return memory.get(key)!
-  try{return localStorage.getItem(key)}catch{return null}
-}
-function write(key:string,value:string){
-  try{
-    if(value)localStorage.setItem(key,value)
-    else localStorage.removeItem(key)
-    memory.delete(key)
-    return true
-  }catch{
-    memory.set(key,value)
-    return false
-  }
-}
-
 export function loadTrack(key?:string){
   return key?parseTrack(read(details+key)):undefined
 }

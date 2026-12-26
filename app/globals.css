@@ -9,6 +9,7 @@
 @import "./drill.css";
 @import "./training.css";
 @import "./trends.css";
+@import "./daily.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

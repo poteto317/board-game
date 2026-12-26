@@ -20,6 +20,9 @@ import {saveFirst,saveCorrection} from '../lib/training/storage'
 import {topicInfo} from '../lib/training/topics'
 import type {Attempt} from '../lib/training/track'
 import {remember} from './useDrills'
+import {dailyAnswer} from '../lib/training/dailyStore'
+import {progress} from '../lib/training/daily'
+import {DailyFeedback,type Schedule} from './DailyStatus'
 import type {useTable} from './useTable'
 
 type Table=ReturnType<typeof useTable>
@@ -33,11 +36,13 @@ export function sourceLabel(r:Result){
   return timeLabel(r)+'　'+modes[r.mode]+(r.level?'・'+levelNames[r.level]:'')
 }
 
-export function Round({questions,t,close,focused=false}:{questions:Question[];t:Table;close:()=>void;focused?:boolean}){
+type RoundProps={questions:Question[];t:Table;close:()=>void;focused?:boolean;daily?:Schedule}
+export function Round({questions,t,close,focused=false,daily}:RoundProps){
   const [list,setList]=useState(questions)
   const [index,setIndex]=useState(0)
   const [missed,setMissed]=useState<Question[]>([])
   const [round,setRound]=useState(0)
+  const summary=daily?progress(daily.day):undefined
   const q=list[index]
   const record=q?.record
   const frames=useMemo(()=>record?replayPositions(record):null,[record])
@@ -56,26 +61,31 @@ export function Round({questions,t,close,focused=false}:{questions:Question[];t:
     const dialog=anchor.current?.closest('dialog')
     if(dialog){dialog.scrollTop=0;dialog.focus({preventScroll:true})}
   },[index,round])
-  return <Modal title={focused?'重点練習':'次の一手'} icon={<Puzzle size={23}/>} close={close}
+  return <Modal title={daily?'今日の練習':focused?'重点練習':'次の一手'} icon={<Puzzle size={23}/>} close={close}
     className={'replay-dialog drill-dialog '+(q&&pos?'playing':'shelf')}
-    action={q&&<span className="drill-number">{q.sample?'例題':(index+1)+' / '+total+' 問'}</span>}>
+    action={q&&<span className="drill-number">{q.sample&&!daily?'例題':(index+1)+' / '+total+' 問'}</span>}>
     <div ref={anchor}>
-      {!q?<div className="drill-end" role="status">
+      {!q&&summary?<div className="drill-end daily-end" role="status">
+        {summary.achieved?<Trophy size={36}/>:<Puzzle size={36}/>}
+        <h3>{summary.achieved?'今日の目標達成！':'目標まであと'+summary.left+'問'}</h3>
+        <p>正解 <strong>{summary.done}</strong>問　自力正解 {summary.solo}問</p>
+        <button className="primary drill-finish" onClick={close}>今日のメニューに戻る</button>
+      </div>:!q?<div className="drill-end" role="status">
         <Trophy size={36}/><h3>{list[0].sample?'例題を解きました':'おつかれさま！'}</h3>
         <p>{focused?'自力正解':'一発正解'} <strong>{total-missed.length}</strong> / {total} 問</p>
         {!!missed.length&&<button className="primary drill-missed" onClick={()=>restart(missed)}>
           <RotateCcw size={18}/>もう一度考える（{missed.length}問）</button>}
         {(!missed.length||missed.length<total)&&<button className="sub drill-again" onClick={()=>restart(list)}>もう一周する</button>}
         <button className="link drill-finish" onClick={close}>{focused?'弱点分析に戻る':'戻る'}</button>
-      </div>:pos?<PuzzleBoard key={round+'-'+index} q={q} pos={pos} t={t} next={next} last={last} focused={focused}/>:
+      </div>:pos?<PuzzleBoard key={round+'-'+index} q={q} pos={pos} t={t} next={next} last={last} focused={focused} daily={daily}/>:
       <div className="drill-end"><p role="alert">この局面は復元できません。</p>
         <button className="sub" onClick={last?close:()=>next(false)}>{last?'戻る':'次の問題'}</button></div>}
     </div>
   </Modal>
 }
 
-type PuzzleProps={q:Question;pos:Position;t:Table;next:(first:boolean)=>void;last:boolean;focused:boolean}
-function PuzzleBoard({q,pos,t,next,last,focused}:PuzzleProps){
+type PuzzleProps={q:Question;pos:Position;t:Table;next:(first:boolean)=>void;last:boolean;focused:boolean;daily?:Schedule}
+function PuzzleBoard({q,pos,t,next,last,focused,daily}:PuzzleProps){
   const [answer,setAnswer]=useState<Answer>()
   const [reveal,show]=useState(false)
   const first=useRef<{outcome:Attempt;at:number}|undefined>(undefined)
@@ -98,6 +108,8 @@ function PuzzleBoard({q,pos,t,next,last,focused}:PuzzleProps){
     }else if(q.key&&(outcome==='solo'||outcome==='hint')&&!saveCorrection(q.key,first.current.at)){
       warn(true)
     }
+    const task=daily?.ids.get(q)??q.key
+    if(task&&!dailyAnswer(kind,task,outcome,daily?.day.date))warn(true)
     if(!remember(q,outcome==='solo'||outcome==='hint'?'solved':'review'))warn(true)
   }
   function revealAnswer(){
@@ -125,11 +137,12 @@ function PuzzleBoard({q,pos,t,next,last,focused}:PuzzleProps){
   return <div className={'drill-puzzle '+kind} ref={root}>
     <header className="drill-meta">
       <b>{titles[kind]}{pos.go?' '+pos.go.n+'路':''}・{item.ply}手目</b>
-      <span>{record?sourceLabel(record):'練習用の例題'}</span>
+      <span>{record?sourceLabel(record):daily?'今日の基礎問題':'練習用の例題'}</span>
       <strong>あなたは{sideName(kind,turn)}</strong>
     </header>
     {focused&&<div className="focus-theme">{topicInfo(kind,item.topic??'other').name}</div>}
     {open?<Solution pos={pos} item={item} answer={answer} reverse={reverse} sample={!!q.sample}>
+      {daily&&<DailyFeedback day={daily.day} id={daily.ids.get(q)}/>}
       <div className="drill-actions">
         <button className="sub drill-retry" onClick={reset}><RotateCcw size={16}/>解き直す</button>
         <button className="primary drill-next" onClick={()=>next(first.current?.outcome==='solo'||(!focused&&first.current?.outcome==='hint'))}>

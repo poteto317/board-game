@@ -5,7 +5,8 @@ import type {Question} from './questions.ts'
 
 // Opt-in examples for a new device. No Result, identity or progress key
 // is created. The final move in each short line is the move to improve.
-const samples:Record<Kind,(number|[number,number,string?])[]>={
+export type LessonMove=number|[number,number,string?]|[string,number]
+const samples:Record<Kind,LessonMove[]>={
   reversi:[19,18,17],
   chess:[[53,45],[12,28],[54,38],[1,18]],
   gomoku:[0,30,1,45,2,60,3,16],
@@ -14,7 +15,12 @@ const samples:Record<Kind,(number|[number,number,string?])[]>={
 }
 
 export function example(kind:Kind):Question{
-  const line=samples[kind].map<Action>(a=>typeof a==='number'?{to:a}:{from:a[0],to:a[1],promotion:a[2]})
+  return fromLine(kind,samples[kind])
+}
+
+export function fromLine(kind:Kind,moves:LessonMove[]):Question{
+  const line=moves.map<Action>(a=>typeof a==='number'?{to:a}:typeof a[0]==='string'?
+    {drop:a[0],to:a[1]}:{from:a[0],to:a[1],promotion:a[2]})
   const original=line.pop()!
   const sample=line.reduce((p,a)=>play(p,a),initial(kind))
   const after=play(sample,original),entry=inspectMove(sample,after)

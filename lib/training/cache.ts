@@ -1,0 +1,18 @@
+// Keep progress usable for this session if persistent storage is unavailable.
+const memory=new Map<string,string>()
+export const temporary=(key:string)=>memory.has(key)
+export function read(key:string){
+  if(memory.has(key))return memory.get(key)!
+  try{return localStorage.getItem(key)}catch{return null}
+}
+export function write(key:string,value:string){
+  try{
+    if(value)localStorage.setItem(key,value)
+    else localStorage.removeItem(key)
+    memory.delete(key)
+    return true
+  }catch{
+    memory.set(key,value)
+    return false
+  }
+}

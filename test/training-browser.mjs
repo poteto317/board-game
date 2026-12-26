@@ -51,7 +51,12 @@ const choose=async kind=>{
   await $('.weakness-dialog .training.'+kind).waitFor()
   await $('.weakness-dialog .scan-status').waitFor({state:'hidden'})
 }
-const total=()=>$('.training-totals strong').allTextContents()
+const total=async()=>{
+  // The first playable theme can appear while the rest of the games
+  // are still being analyzed after a shared seat change.
+  await $('.weakness-dialog .scan-status').waitFor({state:'hidden'})
+  return $('.training-totals strong').allTextContents()
+}
 const stat=q=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
 const original=async()=>p.evaluate(async()=>{
   const data=Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
