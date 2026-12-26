@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap} from 'lucide-react'
+import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
@@ -104,7 +104,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
     </section>
     {!t.panel&&<Notice text={t.error}/>}
     {(showResume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
-      {t.solos.map(save=><button key={save.pos.kind+String(!!save.practice)} className={'link solo-continue'+(save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
+      {t.solos.map(save=><button key={save.pos.kind+(save.coach?'coach':save.practice?'practice':'cpu')} className={'link solo-continue'+(save.coach?' coach-continue':save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.coach?'解説付き練習':save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
       {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
@@ -126,7 +126,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   if(p==='practice'&&t.local?.line?.start)return <Practice t={t} pos={t.local.line.start}
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
   if(p==='cpu-list')return <SoloList t={t}/>
-  if(p==='cpu')return <SoloSetup t={t}/>
+  if(p==='cpu'||p==='coach')return <SoloSetup key={p} t={t} coach={p==='coach'}/>
   if(p==='help')return <Modal title="ボードゲームの使い方" close={dismiss}><Help/></Modal>
   if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
   if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
@@ -139,6 +139,9 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
       <Art kind={kind}/>
       {kind==='go'&&<Sizes t={t}/>}
       <button className="cpu-entry" disabled={t.busy} onClick={()=>t.show('cpu')}><Bot/><span><b>CPUと対戦</b><small>ひとりで遊ぶ・強さは3段階</small></span></button>
+      <button className="coach-entry" disabled={t.busy} onClick={()=>t.show('coach')}><MessagesSquare/>
+        <span><b>解説付き練習</b><small>あなたとCPUの手を一手ずつ解説</small></span>
+      </button>
       <button className="mode-friend" disabled={t.busy} onClick={()=>t.show('chooseFriend')}><UsersRound/>
         <span><b>フレンドを招待</b><small>部屋番号なしで対戦{!player&&'・ログインが必要'}</small></span>
       </button>
