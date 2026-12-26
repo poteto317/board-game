@@ -1,4 +1,5 @@
-import type {Action,Position} from '../game.ts'
+import type {Position} from '../game.ts'
+import type {Decision,Variation} from './decision.ts'
 import type {Search} from './search.ts'
 
 const weights=[
@@ -64,7 +65,7 @@ function tree(pos:Position,check:()=>void){
   }
   const root=moves(side)
   let nodes=0
-  function solve(who:number,depth:number,alpha:number,beta:number,remaining:number,pass=false):number{
+  function solve(who:number,depth:number,alpha:number,beta:number,remaining:number,pass=false,line?:Variation):number{
     if((++nodes&31)===0)check()
     const list=moves(who)
     if(!list.length){
@@ -78,6 +79,7 @@ function tree(pos:Position,check:()=>void){
       change(m,who)
       const score=-solve(-who,depth-1,-beta,-alpha,remaining-1)
       change(m,who,true)
+      if(line&&score>high)line.reply={to:m.to}
       high=Math.max(score,high)
       alpha=Math.max(alpha,score)
       if(alpha>=beta)break
@@ -102,27 +104,32 @@ export function diskScores(pos:Position){
   return {exact,scores:scores.sort((a,b)=>b.value-a.value)}
 }
 
-export function reversi(pos:Position,search:Search):Action{
+export function reversi(pos:Position,search:Search):Decision{
   const {root,spaces,side,solve,change}=tree(pos,search.check)
   if(!root.length)throw Error('No legal Reversi move')
-  if(root.length===1)return {to:root[0].to}
+  if(root.length===1)return {move:{to:root[0].to},method:'only'}
   if(search.level==='easy'){
-    const play=search.random()<.52?search.pick(root):search.pick(root.sort((a,b)=>b.flips.length-a.flips.length),2)
-    return {to:play.to}
+    const random=search.random()<.52
+    const play=random?search.pick(root):search.pick(root.sort((a,b)=>b.flips.length-a.flips.length),2)
+    return {move:{to:play.to},method:random?'random':'flips'}
   }
   const depth=search.level==='normal'?2:spaces.length<=13?spaces.length:7
+  let reply:Variation['reply']
   const best=search.deepen(search.pick(root,Math.min(3,root.length)),1,depth,(d,last)=>{
     const first=root.indexOf(last)
     if(d>1&&first>0)root.unshift(...root.splice(first,1))
-    let value=-Infinity,chosen=root[0]
+    let value=-Infinity,chosen=root[0],bestLine:Variation={}
     for(const m of root){
       change(m,side)
       const noise=search.random()*(search.level==='normal'?22:.15)
-      const v=-solve(-side,d-1,-Infinity,-value+noise,spaces.length-1)+noise
+      const line:Variation={}
+      const v=-solve(-side,d-1,-Infinity,-value+noise,spaces.length-1,false,line)+noise
       change(m,side,true)
-      if(v>value){chosen=m;value=v}
+      if(v>value){chosen=m;value=v;bestLine=line}
     }
+    reply=bestLine.reply
     return chosen
   })
-  return {to:best.to}
+  const method=search.completed>=spaces.length?'endgame':search.completed>1?'search':search.completed?'onePly':'quick'
+  return {move:{to:best.to},reply,method}
 }
