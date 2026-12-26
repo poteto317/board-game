@@ -2,6 +2,7 @@ import {validId} from '../friends/types.ts'
 import {games,type Kind} from '../game.ts'
 import {validResult} from '../results.ts'
 import {isOpponent} from '../cpu/level.ts'
+import {tutorialPrefix,validProgress} from '../tutorial/progress.ts'
 import {parseTrack} from '../training/track.ts'
 import {parseJournal} from '../training/daily.ts'
 import {suspendedKey,validSave} from './suspended.ts'
@@ -11,6 +12,7 @@ export const resultPrefix='banbiyori-result-v1-'
 const question=/^banbiyori-drill-(stats-)?v1-[a-f0-9]{32}-[01]-\d{1,9}$/
 const kinds='(?:reversi|chess|gomoku|go|shogi)'
 const gameSetting=new RegExp('^banbiyori-settings-v1-'+kinds+'$')
+const tutorial=new RegExp('^'+tutorialPrefix+kinds+'$')
 const daily=new RegExp('^banbiyori-drill-daily-v1-'+kinds+'$')
 const chosenSeat=/^banbiyori-drill-seat-v1-[a-f0-9]{32}$/
 const result=/^banbiyori-result-v1-[a-f0-9]{32}$/
@@ -27,6 +29,7 @@ export function validEntry(item:Entry){
   if(daily.test(key))return value.length<=50000&&parseJournal(value).days.length>0
   try{
     const data=JSON.parse(value)
+    if(tutorial.test(key))return validProgress(data)
     if(gameSetting.test(key))return isOpponent(data)
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&

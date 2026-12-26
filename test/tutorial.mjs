@@ -5,6 +5,8 @@ import {Illegal,games,play,legal} from '../lib/game.ts'
 import {countGo} from '../lib/go.ts'
 import {shogiDrops,shogiPromotion} from '../lib/shogi.ts'
 import {courses} from '../lib/tutorial/courses.ts'
+import {firstOpen,toSummary,validProgress} from '../lib/tutorial/progress.ts'
+import {validEntry} from '../lib/player/records.ts'
 import {judge} from '../lib/tutorial/model.ts'
 
 const get=(kind,id)=>{
@@ -169,4 +171,30 @@ test('囲碁の終局は各石・各点の同等な解答を受け付けて再�
   assert.equal(resume.go.review,undefined)
   assert.equal(resume.go.passes,0)
   assert.ok(legal(resume).length>0)
+})
+
+test('順不同でも最初の未完了に戻り、最後の未完了を解いたらまとめ。復習は最終問まで進む',()=>{
+  const lessons=courses.gomoku,ids=lessons.map(l=>l.id)
+  assert.equal(firstOpen(lessons,[]),0)
+  assert.equal(firstOpen(lessons,[ids[0],ids[2]]),1)
+  assert.equal(firstOpen(lessons,ids),-1)
+  assert.equal(toSummary(lessons,ids.slice(1),0),true)
+  assert.equal(toSummary(lessons,[],2),true)
+  assert.equal(toSummary(lessons,ids,0),false)
+  assert.equal(toSummary(lessons,[ids[0],ids[2]],0),false)
+  assert.equal(toSummary(lessons,[ids[0]],1),false)
+})
+const progress='banbiyori-tutorial-v1-'
+test('保存はゲーム別の小さな固定ID配列だけに限る',()=>{
+  for(const kind of games){
+    const key=progress+kind
+    const ids=courses[kind].map(l=>l.id)
+    const entry=value=>({key,value:JSON.stringify(value),revision:0})
+    assert.ok(validEntry(entry(ids)))
+    for(const v of [null,{},['a','a'],[''],['a'.repeat(41)],['a/b'],[0],['<svg>'],Array.from({length:101},(_,i)=>'a'+i)]){
+      assert.equal(validProgress(v),false)
+      assert.equal(validEntry(entry(v)),false)
+    }
+    assert.equal(validEntry({...entry(ids),key:key+'-extra'}),false)
+  }
 })
