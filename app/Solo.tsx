@@ -6,6 +6,7 @@ import {goSizes} from '../lib/go'
 import {lastOpponent,type useTable} from './useTable'
 import {Art} from './Pieces'
 import {Modal} from './Modal'
+import {byLevel,rateText} from '../lib/results'
 
 type Props={t:ReturnType<typeof useTable>}
 export function Bot({level='normal'}:{level?:Level}){
@@ -59,9 +60,10 @@ export function SoloSetup({t}:Props){
   const kind=t.selected
   const [{level,human},setOptions]=useState(()=>lastOpponent(kind))
   const [confirm,setConfirm]=useState(false)
+  const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),level)
   const saved=t.solos.find(s=>s.pos.kind===kind)
   if(confirm&&saved)return <Modal title="新しく始めますか？" close={()=>setConfirm(false)}>
-    <p>{titles[kind]}のCPU対戦（{saved.pos.ply}手目）を上書きします。他のゲームの記録は残ります。</p>
+    <p>{titles[kind]}のCPU対戦（{saved.pos.ply}手目）を上書きします。対戦成績はそのまま残ります。</p>
     <div className="row"><button className="sub" onClick={()=>setConfirm(false)}>キャンセル</button>
       <button className="primary replace-game" onClick={()=>t.startLocal({level,human})}>新しく始める</button></div>
   </Modal>
@@ -78,6 +80,7 @@ export function SoloSetup({t}:Props){
           </button>)}
         </div>
         <p className="cpu-hint" aria-live="polite">{level==='easy'?'まずは気軽に。ルールを覚えたい人向け。':level==='normal'?'攻めと守りを練習したい人向け。':hints[kind]}</p>
+        {scores.played>0&&<div className="personal-best" aria-live="polite"><b>これまでの成績</b><span>{scores.wins}勝 {scores.losses}敗 {scores.draws}分</span><strong>勝率 {rateText(scores)}</strong></div>}
       </section>
       <section>
         <h3>あなたの手番</h3>

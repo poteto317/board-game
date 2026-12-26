@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House} from 'lucide-react'
+import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
@@ -9,6 +9,7 @@ import {Waiting,Install,useDevice} from './Share'
 import {Match,Notice} from './Match'
 import {Rules,Help} from './Guide'
 import {Modal} from './Modal'
+import {ResultBook} from './Results'
 
 type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
@@ -95,6 +96,7 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
+  if(p==='results')return <ResultBook t={t}/>
   if(p==='cpu-list')return <SoloList t={t}/>
   if(p==='cpu')return <SoloSetup t={t}/>
   if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
@@ -148,6 +150,7 @@ export default function BoardApp(){
       <div className="top-inner">
         <button className="brand" aria-label="盤日和 ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>盤日和</button>
         <nav aria-label="設定">
+          {!t.pos&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
           {!device.installed&&!t.pos&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
           <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
           <button className="icon" aria-label="ヘルプ" onClick={()=>t.show('help')}><CircleHelp/></button>

@@ -5,10 +5,12 @@ import { play, games, Illegal, type Kind, type Action } from '../lib/game'
 import {cpuTurn,localTurn,start,surrender,takeBack,type Local} from '../lib/local'
 import {isOpponent,type Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
+import {localResult,newResultId,onlineResult} from '../lib/results'
+import {useResults} from './useResults'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
 const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind
@@ -57,6 +59,8 @@ function setRoomURL(code?:string){
   if(location.href!==url.href)history.replaceState(history.state,'',url)
 }
 export function useTable() {
+  const results=useResults()
+  const {record}=results
   const [selected,setSelected]=useState<Kind>('reversi')
   const [goSize,setGoSize]=useState<GoSize>(9)
   const [live,setLive]=useState<Live|null>(null)
@@ -86,10 +90,12 @@ export function useTable() {
     setSolos(savedSoloGames());setCpuFailed(false)
   }
   const saveLocal=useCallback((t:Local)=>{
-    const next=t.cpu?{...t,updated:Date.now()}:t
+    // A game resumed from a previous release may not have an ID yet.
+    const next={...t,id:t.id??newResultId(),...(t.cpu?{updated:Date.now()}:{})}
+    if(next.pos.outcome)record(localResult(next))
     store(t.cpu?cpuKey(t.pos.kind):localKey,t.pos.outcome?null:next)
     setLocal(next);setPanel(null);setError('');setCpuFailed(false)
-  },[])
+  },[record])
   function startLocal(cpu?:Opponent){
     if(cpu)store(preferenceKey(selected),cpu)
     saveLocal(start(selected,selected==='go'?goSize:undefined,cpu))
@@ -118,7 +124,8 @@ export function useTable() {
     setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
     store(savedKey,next)
     store('seat-'+next.code,next.token)
-  },[])
+    if(next.game.outcome)record(onlineResult(next))
+  },[record])
   const run=useCallback(async(task:()=>Promise<void>)=>{
     if(lock.current)return
     const id=epoch.current
@@ -182,6 +189,7 @@ export function useTable() {
   useEffect(()=>{
     setReady(true);setSolos(savedSoloGames())
     const last=read<Live>(savedKey),saved=read<Local>(localKey)
+    if(last?.game?.outcome)record(onlineResult(last))
     if(last&&last.expires>Date.now())setResume(last)
     else if(last)store(savedKey,null)
     if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
@@ -191,7 +199,7 @@ export function useTable() {
       setPanel('join')
       if(last?.code===id && last.expires>Date.now())void connect('read',last.token,undefined,id)
     }
-  },[connect])
+  },[connect,record])
   const room=live?.code,key=live?.token
   useEffect(()=>{
     if(!room||!key)return
@@ -224,7 +232,7 @@ export function useTable() {
     window.addEventListener('online',wake)
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept])
-  return {pos,live,local,selected,goSize,setGoSize,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
+  return {pos,live,local,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
     join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

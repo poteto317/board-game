@@ -1,10 +1,11 @@
 import type { GoSize } from './go'
+import {newResultId,type Finish} from './results'
 import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game'
 
-type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number }
+type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish }
 type Row = {code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
 type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
-export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[] }
+export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish }
 const duration=24*60*60*1000
 const messages={
   update:'囲碁と将棋に対応した最新版で開き直してください。',
@@ -29,7 +30,7 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
 }
 function snapshot(row:Row,state:Stored,identity:string):Snapshot{
   return {code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
-    expires:row.expires,game:state.game,round:state.round,rematch:state.rematch}
+    expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished}
 }
 async function handle(request:Request,db:D1Database) {
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')||
@@ -85,11 +86,17 @@ async function handle(request:Request,db:D1Database) {
     if(!state.rematch.includes(side))state.rematch.push(side)
     if(state.rematch.length===2){
       state.round++
+      delete state.finished
       state.rematch=[]
       state.hostSide=other(state.hostSide)
       state.game=initial(state.game.kind,state.game.go?.n)
     }
   }else return failure('invalid')
+  // Attach one stable completion ID per round. Reconnecting, polling and
+  // voting to replay must not create new results or change the end time.
+  if(state.game.outcome&&(cmd.op==='move'||cmd.op==='resign')){
+    state.finished={id:newResultId(),at:now}
+  }
   // A turn only commits against the exact room and position that was read.
   const updated=await db.prepare('UPDATE rooms SET state=?,revision=revision+1,expires=? WHERE code=? AND host=? AND guest=? AND revision=? RETURNING *')
     .bind(JSON.stringify(state),now+duration,row.code,row.host,row.guest,row.revision).first<Row>()

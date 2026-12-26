@@ -1,9 +1,10 @@
 import {Illegal,initial,other,play,type Action,type Kind,type Position} from './game.ts'
 import type {GoSize} from './go.ts'
 import type {Opponent} from './cpu/level.ts'
+import {newResultId} from './results.ts'
 
-export type Local={pos:Position;history:Position[];cpu?:Opponent;updated?:number}
-export const start=(kind:Kind,n?:GoSize,cpu?:Opponent):Local=>({pos:initial(kind,n),history:[],cpu})
+export type Local={id?:string;pos:Position;history:Position[];cpu?:Opponent;updated?:number}
+export const start=(kind:Kind,n?:GoSize,cpu?:Opponent):Local=>({id:newResultId(),pos:initial(kind,n),history:[],cpu})
 
 export function cpuTurn(local:Local|null){
   return !!local?.cpu&&!local.pos.outcome&&!local.pos.go?.review&&local.pos.turn!==local.cpu.human
