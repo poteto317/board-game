@@ -13,6 +13,7 @@
 @import "./player.css";
 @import "./friends.css";
 @import "./push.css";
+@import "./tutorial.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

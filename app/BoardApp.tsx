@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target} from 'lucide-react'
+import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
@@ -20,6 +20,7 @@ import {FriendDialog} from './Friends'
 import {FriendWaiting} from './FriendWaiting'
 import {useFriends,type Friends} from './useFriends'
 import {Practice} from './Practice'
+import {Tutorial} from './Tutorial'
 
 type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
@@ -78,8 +79,11 @@ function CodeForm({t}:{t:Table}){
 function Lobby({t,friends}:{t:Table;friends:Friends}){
   const showResume=t.resume&&(!t.resume.inviteId||friends.offline||friends.highlight?.invite?.id!==t.resume.inviteId)
   return <main className="lobby">
-    <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg>
-      <DailyShortcut t={t}/>
+    <div className="lobby-heading"><h1>ゲームを選ぶ</h1>
+      <div className="learn-shortcuts">
+        <button className="tutorial-open" disabled={t.busy} onClick={()=>t.show('tutorial')}><GraduationCap size={21}/>チュートリアル</button>
+        <DailyShortcut t={t}/>
+      </div>
       <button className="weakness-open" disabled={t.busy} onClick={()=>t.show('weakness')}><Target size={20}/>弱点分析</button>
       <button className="drill-open" disabled={t.busy} onClick={()=>t.show('drill')}><Puzzle size={20}/>次の一手</button>
       <button className="solo-shortcut" disabled={t.busy} onClick={()=>t.show('cpu-list')}><Bot/>CPUと対戦</button>
@@ -117,6 +121,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
+  if(p==='tutorial'||p==='learn')return <Tutorial initialKind={p==='learn'?kind:undefined} close={dismiss} open={t.open}/>
   if(p==='drill')return <Drills t={t} close={dismiss}/>
   if(p==='practice'&&t.local?.line?.start)return <Practice t={t} pos={t.local.line.start}
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
@@ -142,7 +147,10 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
       </button>
       <button className="mode" disabled={t.busy} onClick={()=>t.startLocal()}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
       <Notice text={t.error}/>
-      <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
+      <div className="mode-guides">
+        <button className="link" onClick={()=>t.show('learn')}><GraduationCap size={20}/>チュートリアル</button>
+        <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
+      </div>
     </div>
   </Modal>
   const leave=p==='leave'
