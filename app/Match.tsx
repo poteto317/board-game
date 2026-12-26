@@ -10,7 +10,8 @@ import type {useTable} from './useTable'
 import {ResultLink} from './Results'
 import {useHint} from './useHint'
 import {HintButton,HintPanel} from './Hint'
-import {Diagram} from './ReviewBoard'
+import {Board,Diagram} from './ReviewBoard'
+import {CoachCard,goAdvice,useCoach} from './Coach'
 import {hintPlaces} from '../lib/places'
 import {usePlayer} from './usePlayer'
 import {tagText} from '../lib/player/identity'
@@ -61,8 +62,10 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const [flipped,setFlipped]=useState(false)
   const cpu=local?.cpu,side=live?.side??cpu?.human
   const waiting=side!==undefined&&side!==turn&&!pos.go?.review
-  const disabled=busy||!!waiting||!!outcome
-  const canHint=!!cpu&&!live&&!outcome&&!pos.go?.review
+  const card=useCoach(local,pos)
+  const shown=card?.board??pos
+  const disabled=busy||!!waiting||!!outcome||!!card
+  const canHint=!!cpu&&!live&&!outcome&&!card&&!pos.go?.review
   const hintEnabled=canHint&&!disabled&&!t.thinking&&!t.cpuFailed&&!t.panel
   const hint=useHint(pos,hintEnabled)
   const advice=hint.current?.result
@@ -71,13 +74,13 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const overlay=advice&&advice.move.to>=0&&<Diagram pos={pos} reverse={reverse} guide={guide}
     marks={{view:'better',move:advice.move,better:advice.move}}/>
   const boardKey=[kind,live?.round,pos.ply,Number(!!outcome),live?.version].join('/')
-  const scores=score(pos)
+  const scores=score(shown)
   const voted=live?.rematch.includes(live.side)
   const sides:Side[]=side!==undefined?[side,other(side)]:[0,1]
   const isDone=!!outcome
-  return <main data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')}>
+  return <main data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')+(local?.coach?' coached':'')+(card?' explaining':'')}>
     <section className="match-heading">
-      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
+      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.coach?'解説付き練習・':local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
       <div className="board-tools">
         {kind==='shogi'&&local&&!cpu&&<button className="icon" aria-label="盤を反転" title="盤を反転" onClick={()=>setFlipped(!flipped)}><RotateCw size={19}/></button>}
         <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
@@ -93,40 +96,49 @@ export function Match({t,pos}:{t:Table;pos:Position}){
         <div className="seats">
           {sides.map(s=>{
             const light=sideName(kind,s)==='白'
-            return <div key={s} className={'seat '+((outcome?outcome.winner:turn)===s?'active':'')}>
+            return <div key={s} className={'seat '+((shown.outcome?shown.outcome.winner:card?card.step.actor:turn)===s?'active':'')}>
               {kind==='shogi'?<Koma piece={s?'wk':'bk'}/>:kind==='chess'?<Chessman piece={light?'wk':'bk'}/>:<span className={'stone '+(light?'w':'b')}/>}
               <span>{side!==undefined?s===side?'あなた':cpu?'CPU':'相手':s?'後手':'先手'}{(kind!=='shogi'||side!==undefined)&&<small>{sideName(kind,s)}</small>}</span>
-              {pos.go&&<span className="go-captures">取石 {pos.go.captures[s]}</span>}
+              {shown.go&&<span className="go-captures">取石 {shown.go.captures[s]}</span>}
               {kind==='reversi'&&<b>{scores[s]}</b>}
             </div>
           })}
         </div>
-        <div className="state" role="status">
+        {card&&!outcome?<div className="coach-view" role="status">
+          {card.label}
+        </div>:<div className="state" role="status">
           <div className={'turn-row'+(canHint?' has-hint':'')}>
             <h2>{outcome&&outcome.winner!==null&&<Trophy size={24}/>} {t.cpuFailed?'CPUの対戦を中断':status(pos,side,!!cpu)}{t.thinking&&!t.cpuFailed&&<i className="waiting-dots" aria-hidden="true"><i/><i/><i/></i>}</h2>
             <span>{pos.ply}手</span>
             {canHint&&<HintButton hint={hint} enabled={hintEnabled}/>}
           </div>
           {hint.current?<HintPanel hint={hint} pos={pos} reverse={reverse} guide={guide}/>:
-            <p>{t.cpuFailed?'再試行または一手戻すことができます。':instruction(pos,side,!!cpu)}</p>}
-        </div>
-        {pos.go?.review&&<GoTotals pos={pos}/>}
+            <p>{t.cpuFailed?'再試行または一手戻すことができます。':!outcome&&goAdvice(local)||instruction(pos,side,!!cpu)}</p>}
+        </div>}
+        {card&&<CoachCard card={card} advance={t.advanceCoach}/>}
+        {shown.go?.review&&<GoTotals pos={shown}/>}
       </aside>
-      {kind==='go'?<GoBoard overlay={overlay} key={boardKey} t={t} pos={pos} disabled={disabled}/>:
+      {card?<Board pos={shown} reverse={reverse} guide={card.guide} marks={card.step.move.to<0?undefined:card.example?{
+        view:'reply',move:card.note.move,reply:card.step.move
+      }:{
+        view:'better',move:card.step.move,better:card.step.move
+      }}/>:
+       kind==='go'?<GoBoard overlay={overlay} key={boardKey} t={t} pos={pos} disabled={disabled}/>:
        kind==='shogi'?<ShogiBoard overlay={overlay} hintDrop={advice?.move.drop} key={boardKey} t={t} pos={pos} disabled={disabled} reverse={side!==undefined?side===1:flipped}/>:
       <Field overlay={overlay} key={[kind,live?.round,Number(isDone)].join('/')} pos={pos} disabled={busy||!!waiting||isDone} reverse={kind==='chess'&&side===1} move={t.move}/>}
       <div className="match-actions">
         {offline&&<p className="sync"><WifiOff size={18}/>再接続しています…</p>}
         {t.panel===null&&<Notice text={t.error}/>}
         {t.cpuFailed&&<button className="primary" onClick={t.retryCpu}>もう一度試す</button>}
-        {!outcome&&pos.go&&<GoButtons t={t} pos={pos}/>}
-        {!outcome&&pos.shogi&&<ShogiDeclare t={t} pos={pos}/>}
+        {!outcome&&!card&&pos.go&&<GoButtons t={t} pos={pos}/>}
+        {!outcome&&!card&&pos.shogi&&<ShogiDeclare t={t} pos={pos}/>}
         {outcome&&<ResultLink t={t}/>}
         {outcome&&live&&!voted&&live.rematch.length>0&&<p>相手が再戦を希望しています。</p>}
         {outcome&&<button className="primary" disabled={busy||voted} onClick={()=>live?t.submit('rematch'):t.replay()}>
-          <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}
+          <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.coach?'もう一度練習する':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}
         </button>}
         {cpu&&outcome&&<button className="sub change-level" onClick={()=>{
+          if(local?.coach){t.home();t.open(kind,true);t.show('coach');return}
           if(local?.practice){t.show('practice');return}
           t.home();if(pos.go)t.setGoSize(pos.go.n);t.open(kind,true)
         }}>強さ・手番を変更</button>}

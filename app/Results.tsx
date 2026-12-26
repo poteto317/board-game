@@ -154,7 +154,7 @@ export function ResultBook({t}:{t:Table}){
       {results.ready||rows.length?<>
         <Totals kind={kind} s={summary} shared={mode==='shared'}/>
         <Breakdown rows={rows} mode={mode}/>
-        <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'?'先手と後手は同じ対局の成績です。':mode==='practice'?'棋譜から始めたCPU対戦だけを集計しています。':''}</p>
+        <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'?'先手と後手は同じ対局の成績です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}</p>
         <Log key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
       <p className="result-storage">{player?player.profile.name+' のアカウントの対局を表示しています。':'ゲストとしてこのアプリまたはブラウザに保存した対局を表示しています。'}</p>

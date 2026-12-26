@@ -14,6 +14,7 @@
 @import "./friends.css";
 @import "./push.css";
 @import "./tutorial.css";
+@import "./coach.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
