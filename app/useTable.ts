@@ -251,31 +251,37 @@ export function useTable() {
     else if(local)saveLocal(surrender(local))
   }
   useEffect(()=>{
-    setReady(true);setSolos(savedSoloGames())
-    const last=read<Live>(savedKey),saved=read<Local>(localKey)
-    if(last?.game?.outcome)record(onlineResult(last))
-    if(last&&last.expires>Date.now())setResume(last)
-    else if(last)store(savedKey,null)
-    if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
-    const url=new URL(location.href)
-    const id=url.searchParams.get('room'),inviteId=url.searchParams.get('match')
-    if(activeBook()&&validId(inviteId)){
-      void connect('openInvite','',{inviteId})
-      return
-    }
-    if(activeBook()&&url.searchParams.get('friends')==='1'){
-      const settings=url.searchParams.get('notifications')==='1'
-      url.searchParams.delete('notifications')
-      url.searchParams.delete('friends')
-      history.replaceState(history.state,'',url)
-      setPanel(settings?'notifications':'friends')
-      return
-    }
-    if(id&&/^\d{6}$/.test(id)){
-      setCode(id)
-      setPanel('join')
-      if(last?.code===id && last.expires>Date.now())void connect('read',last.token??'',{code:id})
-    }
+    // Only the active mount may restore browser state or follow an invitation.
+    let active=true
+    queueMicrotask(()=>{
+      if(!active)return
+      setReady(true);setSolos(savedSoloGames())
+      const last=read<Live>(savedKey),saved=read<Local>(localKey)
+      if(last?.game?.outcome)record(onlineResult(last))
+      if(last&&last.expires>Date.now())setResume(last)
+      else if(last)store(savedKey,null)
+      if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
+      const url=new URL(location.href)
+      const id=url.searchParams.get('room'),inviteId=url.searchParams.get('match')
+      if(activeBook()&&validId(inviteId)){
+        void connect('openInvite','',{inviteId})
+        return
+      }
+      if(activeBook()&&url.searchParams.get('friends')==='1'){
+        const settings=url.searchParams.get('notifications')==='1'
+        url.searchParams.delete('notifications')
+        url.searchParams.delete('friends')
+        history.replaceState(history.state,'',url)
+        setPanel(settings?'notifications':'friends')
+        return
+      }
+      if(id&&/^\d{6}$/.test(id)){
+        setCode(id)
+        setPanel('join')
+        if(last?.code===id && last.expires>Date.now())void connect('read',last.token??'',{code:id})
+      }
+    })
+    return ()=>{active=false}
   },[connect,record])
   const room=live?.code,key=live?.token
   useEffect(()=>{
