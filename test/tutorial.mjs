@@ -6,7 +6,9 @@ import {countGo} from '../lib/go.ts'
 import {shogiDrops,shogiPromotion} from '../lib/shogi.ts'
 import {courses} from '../lib/tutorial/courses.ts'
 import {firstOpen,toSummary,validProgress} from '../lib/tutorial/progress.ts'
+import {completeLesson,readDone} from '../lib/tutorial/storage.ts'
 import {validEntry} from '../lib/player/records.ts'
+import {openBook,activeBook} from '../lib/player/book.ts'
 import {judge} from '../lib/tutorial/model.ts'
 
 const get=(kind,id)=>{
@@ -197,4 +199,40 @@ test('保存はゲーム別の小さな固定ID配列だけに限る',()=>{
     }
     assert.equal(validEntry({...entry(ids),key:key+'-extra'}),false)
   }
+})
+test('ゲストの壊れた値・未知のID・書き込み拒否と、ログインした本人の記録を分離する',t=>{
+  const rows=new Map([[progress+'chess','{'],[progress+'go','["turn","retired"]'],['banbiyori-audio','off']])
+  let deny=false
+  const existing=Object.getOwnPropertyDescriptor(globalThis,'localStorage')
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>rows.get(key)??null,
+    setItem(key,value){if(deny)throw new Error('quota');rows.set(key,value)}
+  }})
+  t.after(()=>{if(existing)Object.defineProperty(globalThis,'localStorage',existing);else delete globalThis.localStorage})
+  assert.deepEqual(readDone('chess'),[])
+  assert.deepEqual(readDone('go'),['turn'])
+  const updated=completeLesson('go',['turn'],'first')
+  assert.deepEqual(updated,{before:['turn'],after:['turn','first'],saved:true})
+  assert.deepEqual(new Set(JSON.parse(rows.get(progress+'go'))),new Set(['first','turn','retired']))
+  assert.deepEqual(new Set(readDone('go')),new Set(['first','turn']))
+  assert.deepEqual(readDone('shogi'),[])
+  deny=true
+  assert.equal(completeLesson('chess',[],'first').saved,false)
+  assert.deepEqual(readDone('chess'),['first'])
+  assert.equal(rows.get(progress+'chess'),'{')
+  assert.equal(rows.get('banbiyori-audio'),'off')
+  // A second guest tab can save while this one has only a temporary copy.
+  assert.equal(completeLesson('shogi',[],'first').saved,false)
+  rows.set(progress+'shogi','["take","future-id"]')
+  deny=false
+  const recovered=completeLesson('shogi',['first'],'pawn')
+  assert.equal(recovered.saved,true)
+  assert.deepEqual(new Set(recovered.after),new Set(['first','take','pawn']))
+  assert.deepEqual(new Set(JSON.parse(rows.get(progress+'shogi'))),new Set(['first','take','future-id','pawn']))
+  openBook({tag:'local-test',name:'学習者'},[{key:progress+'go',value:'["ko"]',revision:1}])
+  assert.deepEqual(readDone('chess'),[])
+  assert.deepEqual(readDone('go'),['ko'])
+  activeBook().close()
+  assert.equal(completeLesson('go',[],'ko').saved,false)
+  assert.deepEqual(new Set(JSON.parse(rows.get(progress+'go'))),new Set(['first','turn','retired']))
 })

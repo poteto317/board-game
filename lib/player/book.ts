@@ -57,6 +57,9 @@ export class Book{
     }
     return true
   }
+  hasConflict(key:string){
+    return this.lost.has(key)
+  }
   changed(){
     return this.pending.size!==0
   }
