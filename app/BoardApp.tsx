@@ -25,11 +25,12 @@ type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
 
 function useSound(t:Table){
-  const [enabled,setEnabled]=useState(true)
+  const [enabled,setEnabled]=useState(()=>{
+    try{return localStorage.getItem('banbiyori-audio')!=='off'}catch{return true}
+  })
   const audio=useRef<AudioContext|null>(null)
   const lastPly=useRef<number|undefined>(undefined)
   useEffect(()=>{
-    try{setEnabled(localStorage.getItem('banbiyori-audio')!=='off')}catch{}
     function ready(){
       if(!window.AudioContext)return
       try{
