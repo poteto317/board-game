@@ -66,7 +66,8 @@ export function GoBoard({t,pos,disabled,overlay}:BoardProps){
       {overlay}
     </div>
     {confirm&&<div className="confirm-point" aria-live="polite">
-      <span>{aim===undefined?'交点を選択':pointName(aim,n)+' を選択中'}</span>
+      <span title={aim===undefined?undefined:pointName(aim,n)}>{aim===undefined?'交点を選択':
+        <><i className="aim-sample" aria-hidden="true"/>青い輪の場所を選択中</>}</span>
       <button className="primary" disabled={aim===undefined} onClick={()=>{if(aim!==undefined)tap(aim)}}><Check size={18}/>ここに打つ</button>
     </div>}
   </div>

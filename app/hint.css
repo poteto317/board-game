@@ -17,7 +17,6 @@
 .hint-row,.hint-wait{display:flex;align-items:center;justify-content:space-between;gap:5px 8px;flex-wrap:wrap}
 .hint-wait{font-size:.91rem;margin-top:10px;color:#e0dff1}
 .hint-move{color:#8dfbd9;font-size:1.13rem;font-variant-numeric:tabular-nums}
-.hint-move:before{content:"";display:inline-block;width:.57em;height:.57em;border:2px solid #57ffce;border-radius:50%;margin-right:7px}
 .hint-link{flex:none;min-height:38px;gap:2px;color:#eee8ff;background:#ffffff0e;padding:7px 6px 7px 10px;margin-left:auto}
 .state .hint-reason{color:#e0e7ef;font-size:.95rem;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}
 .hint-reason b{color:#fff}

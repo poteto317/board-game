@@ -2,6 +2,8 @@ import {useEffect,useMemo,useState} from 'react'
 import {Check,ChevronDown,ChevronLeft,ChevronRight,GitBranch,RotateCw,ScanSearch,Undo2,CornerDownRight} from 'lucide-react'
 import {play,sideName,type Side} from '../lib/game'
 import {moveText} from '../lib/notation'
+import {analysisPlaces} from '../lib/places'
+import {usePlaces,MoveKey,PlaceHelp,PlaceText} from './Places'
 import {flagged,gradeNames,type Entry} from '../lib/review/types'
 import type {Result} from '../lib/results'
 import {Board,type Comparison} from './ReviewBoard'
@@ -58,6 +60,8 @@ function Report({r,frames,t,entries,index,setIndex,reverse,rotate}:ViewProps&{en
   const item=pool.find(e=>e.index===index)??focus(entries,scope)
   const i=pool.indexOf(item)
   const before=frames[item.index-1]
+  const guide=usePlaces(useMemo(()=>analysisPlaces(before,item),[before,item]))
+  function compare(next:Comparison){guide.clear();show(next)}
   // Replay and review share the selected move. All variations are
   // read-only and start from the original, unmodified position.
   const actual=useMemo(()=>play(before,item.move),[before,item])
@@ -67,7 +71,7 @@ function Report({r,frames,t,entries,index,setIndex,reverse,rotate}:ViewProps&{en
 
   function select(entry:Entry){
     setIndex(entry.index)
-    show('actual')
+    compare('actual')
   }
   function change(side:Scope){
     const target=focus(entries,side)
@@ -101,7 +105,7 @@ function Report({r,frames,t,entries,index,setIndex,reverse,rotate}:ViewProps&{en
   const label=view==='before'?'着手前':view==='better'?'改善案 '+better:view==='reply'?'相手の応手例 '+answer:'実戦 '+action
   return <div className={'replay-view review-view '+r.kind}>
     <div className={'replay-board review-board '+view} role="group" aria-label={label}>
-      <Board pos={pos} reverse={reverse} marks={{...item,view}}/>
+      <Board pos={pos} reverse={reverse} guide={guide} marks={{...item,view}}/>
     </div>
     <section className="review-player" aria-label="棋譜の分析結果">
       <div className="review-options">
@@ -132,22 +136,31 @@ function Report({r,frames,t,entries,index,setIndex,reverse,rotate}:ViewProps&{en
       </div>
       <div className="review-text" aria-live="polite">
         <div className="review-heading">
-          <h3>{item.title}</h3>
+          <h3><PlaceText pos={before} guide={guide} text={item.title}/></h3>
           {issues.length>1&&<small>悪手 {issues.filter(e=>e.grade==='blunder').length}・疑問手 {issues.filter(e=>e.grade==='mistake').length}</small>}
         </div>
-        <button className="review-card actual" aria-pressed={view==='actual'} onClick={()=>show('actual')}>
-          <strong><b>実戦</b>{action}{view==='actual'&&<Check size={17}/>}</strong>
-          <span>{item.reason}</span>
-        </button>
-        {better?<button className="review-card better" aria-pressed={view==='better'} onClick={()=>show('better')}>
-          <strong><b>{flagged(item)?'改善案':'別案'}</b>{better}{view==='better'&&<Check size={17}/>}</strong>
-          <span>{item.tip}</span>
-        </button>:<p className="review-tip">{item.tip}</p>}
+        <div className="review-card actual" data-active={view==='actual'}>
+          <strong title={action}>
+            <button className="review-select" aria-pressed={view==='actual'} aria-label={'実戦 '+action} onClick={()=>compare('actual')}>実戦</button>
+            <MoveKey pos={before} move={item.move} guide={guide}/>{view==='actual'&&<Check size={17}/>}
+          </strong>
+          <p><PlaceText pos={before} guide={guide} text={item.reason}/></p>
+        </div>
+        {item.better?<div className="review-card better" data-active={view==='better'}>
+          <strong title={better}>
+            <button className="review-select" aria-pressed={view==='better'} aria-label={(flagged(item)?'改善案 ':'別案 ')+better} onClick={()=>compare('better')}>
+              {flagged(item)?'改善案':'別案'}
+            </button>
+            <MoveKey pos={before} move={item.better} guide={guide}/>{view==='better'&&<Check size={17}/>}
+          </strong>
+          <p><PlaceText pos={before} guide={guide} text={item.tip}/></p>
+        </div>:<p className="review-tip"><PlaceText pos={before} guide={guide} text={item.tip}/></p>}
+        <PlaceHelp guide={guide}/>
       </div>
       <div className="review-actions">
         <div className="review-compare" role="group" aria-label="盤面の比較">
-          <button aria-pressed={view==='before'} onClick={()=>show('before')}><Undo2 size={16}/>着手前</button>
-          {answer&&<button aria-pressed={view==='reply'} aria-label={'応手例 '+answer} onClick={()=>show('reply')}><CornerDownRight size={16}/>応手例<span>{answer}</span></button>}
+          <button aria-pressed={view==='before'} onClick={()=>compare('before')}><Undo2 size={16}/>着手前</button>
+          {item.reply&&<button aria-pressed={view==='reply'} aria-label={'応手例 '+answer} onClick={()=>compare('reply')}><CornerDownRight size={16}/>応手例<span><MoveKey pos={actual} move={item.reply} guide={guide} passive/></span></button>}
           {!answer&&better&&<small>実戦と{flagged(item)?'改善案':'別案'}を押して比較</small>}
         </div>
         <button className="primary review-practice" onClick={()=>configure(true)}><GitBranch size={19}/><span>{item.ply}手目の</span>直前から練習</button>

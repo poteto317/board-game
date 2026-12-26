@@ -63,7 +63,7 @@ async function request(i){
   await p.waitForFunction(i=>window.requests.length===i+1,i)
 }
 async function checkHidden(){
-  assert.equal(await $('.hint-card,.hint-wait,.review-marks').count(),0)
+  assert.equal(await $('.hint-card,.hint-wait,.review-marks,.board-spots').count(),0)
   assert.equal(await $('.hint-button').getAttribute('aria-pressed'),'false')
 }
 try{
@@ -100,7 +100,9 @@ try{
   await p.evaluate(()=>window.deliver(4,999))
   await stopped(4)
   await $('.hint-card').waitFor()
-  assert.equal(await $('.hint-move').innerText(),'H8')
+  assert.equal(await $('.hint-move').getAttribute('title'),'H8')
+  assert.equal(await $('.hint-move .point-key').getAttribute('data-point'),'112')
+  assert.equal(await $('.board-spots [data-spot="112"]').count(),1)
   assert.doesNotMatch(await $('.hint-reason').innerText(),/expired/)
   // The player can ignore the suggestion without accepting or closing it.
   await cell(3);await ply(2)

@@ -1,5 +1,7 @@
 import type {Action,Position} from '../lib/game'
 import {Field} from './Field'
+import {pointXY} from '../lib/places'
+import {SpotLayer,type Guide} from './Places'
 import {GoBoard,ShogiBoard} from './JapaneseBoards'
 
 export type Comparison='before'|'actual'|'reply'|'better'
@@ -8,10 +10,7 @@ type Marks={view:Comparison;move:Action;better?:Action;reply?:Action}
 // The overlay shares the grid's square and rotation. It never intercepts
 // input or alters pieces, selections, game rules or the saved position.
 export function Marks({marks,n,reverse,stones}:{marks:Marks;n:number;reverse:boolean;stones:boolean}){
-  function centre(i:number){
-    const j=reverse?n*n-1-i:i
-    return [j%n+.5,Math.floor(j/n)+.5]
-  }
+  const centre=(i:number)=>pointXY(i,n,reverse)
   function mark(a:Action|undefined,ink:string){
     if(!a||a.to<0)return null
     const [x,y]=centre(a.to)
@@ -36,8 +35,16 @@ export function Marks({marks,n,reverse,stones}:{marks:Marks;n:number;reverse:boo
   </svg>
 }
 
-export function Board({pos,reverse,marks}:{pos:Position;reverse:boolean;marks?:Marks}){
-  const overlay=marks&&<Marks marks={marks} n={Math.sqrt(pos.cells.length)} reverse={reverse} stones={!pos.shogi&&!pos.fen}/>
+export function Diagram({pos,reverse,marks,guide}:{pos:Position;reverse:boolean;marks?:Marks;guide?:Guide}){
+  return <>
+    {marks&&<Marks marks={marks} n={Math.sqrt(pos.cells.length)} reverse={reverse} stones={!pos.shogi&&!pos.fen}/>}
+    {guide&&<SpotLayer pos={pos} reverse={reverse} guide={guide}
+      active={marks?.view==='better'?marks.better:marks?.view==='actual'?marks.move:marks?.view==='reply'?marks.reply:undefined}/>}
+  </>
+}
+
+export function Board({pos,reverse,marks,guide}:{pos:Position;reverse:boolean;marks?:Marks;guide?:Guide}){
+  const overlay=<Diagram pos={pos} reverse={reverse} marks={marks} guide={guide}/>
   if(pos.kind==='go')return <GoBoard pos={pos} disabled overlay={overlay}/>
   if(pos.kind==='shogi')return <ShogiBoard pos={pos} reverse={reverse} disabled overlay={overlay}/>
   return <Field pos={pos} reverse={reverse} disabled move={()=>{}} overlay={overlay}/>

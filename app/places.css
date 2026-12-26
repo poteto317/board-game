@@ -1,0 +1,94 @@
+/* The SVG is a sibling of the input grid. It must never become a
+   clickable hint or change the action the player takes on the board. */
+.board-spots{
+  position:absolute;inset:2.3%;width:95.4%;height:95.4%;z-index:3;
+  pointer-events:none;overflow:visible;user-select:none
+}
+.go .board-spots{inset:2.1%;width:95.8%;height:95.8%}
+.gomoku .board-spots{inset:2.15%;width:95.7%;height:95.7%}
+.board-spots .spot-wave{transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:no-preference){
+  .spot-wave{animation:spot-wave 1.15s ease-out 3 forwards}
+  .spotlight{animation:spotlight-in .14s ease-out}
+  @keyframes spot-wave{0%{transform:scale(.72);opacity:1}100%{transform:scale(1.66);opacity:0}}
+  @keyframes spotlight-in{from{opacity:0}to{opacity:1}}
+}
+.move-keys,.point-key,.point-help{display:inline-flex;align-items:center;vertical-align:middle}
+.move-keys{gap:4px;flex-wrap:wrap}
+.move-keys>svg{color:#d1d2e3;flex:none}
+.point-key{
+  position:relative;z-index:1;vertical-align:middle;justify-content:center;
+  color:#f7f7ff;gap:5px;line-height:1.3;border:1px solid #ffffff30;
+  border-color:color-mix(in srgb,var(--spot) 46%,transparent);
+  border-radius:8px;background:#101726;min-width:29px;min-height:26px;
+  padding:2px 5px;margin:1px 2px;font-weight:650;white-space:nowrap
+}
+.point-key svg{display:block;width:17px;height:17px;flex:none;pointer-events:none}
+.point-key.named{margin:0;padding:6px 8px;min-height:36px;font-size:.96rem;letter-spacing:0}
+.point-key[aria-pressed=true]{
+  border-color:var(--spot);box-shadow:0 0 0 2px var(--spot);background:#101322
+}
+@media(hover:hover){
+  .point-key:enabled:hover{border-color:var(--spot);background:#2c3046}
+}
+.point-key.passive{pointer-events:none;border:none;min-width:auto;min-height:0;background:none;padding:0;margin:0;font-style:normal}
+.point-key.passive svg{width:14px;height:14px}
+.point-help,.hint-view-info .point-help{
+  display:flex;justify-content:flex-start;gap:4px;margin:6px 0 0;color:#b4ccda;
+  font-size:.8rem;font-weight:500;line-height:1.4;letter-spacing:0;text-align:left
+}
+.review-text .point-help{margin:0 3px;color:#c2c2d9}
+.review-card{position:relative}
+.review-card .review-select{position:static;align-self:stretch;min-height:31px;font-weight:700;letter-spacing:0;gap:0}
+.review-card .review-select::after{content:"";position:absolute;inset:0;border-radius:14px}
+.review-card .review-select:active:not(:disabled):not(.cell){transform:none}
+.review-card .review-select:focus-visible{outline-offset:1px}
+.review-card strong{flex-wrap:wrap;gap:5px 8px}
+.review-card>.move-keys,.review-card .point-key{z-index:1}
+.review-card .point-key.named,.move-name .point-key.named,.hint-line .point-key.named{min-height:30px;padding:4px 6px;font-size:.9rem}
+.review-compare button .move-keys{margin-left:1px}
+.review-compare .move-keys>svg{width:13px}
+.hint-line .move-keys,.move-name .move-keys{margin-left:-5px}
+.hint-line .point-key svg,.move-name .point-key svg,.review-card .point-key svg{width:15px;height:15px}
+.hint-card .hint-row{gap:4px}
+.hint-card .hint-link{background:#ffffff10}
+.state .hint-reason{line-height:1.55}
+.hint-line .move-keys{font-size:.95rem;color:var(--ink)}
+.hint-view-info .hint-line>span{color:#deddef}
+@media(max-width:850px) and (orientation:portrait),(max-width:699px),(max-height:680px) and (orientation:landscape){
+  .hint-card .point-key.named{min-height:32px;padding:4px 6px;font-size:.92rem}
+  .point-key{min-width:27px;min-height:24px;margin:1px 2px;padding:2px 4px;gap:4px}
+  .point-key svg{width:15px;height:15px}
+  .point-help,.hint-view-info .point-help{margin-top:4px;font-size:.77rem}
+  .state .hint-reason{line-height:1.5}
+}
+@media(max-width:520px),(max-height:615px){
+  .hint-line .point-key.named,.review-card .point-key.named,.move-name .point-key.named{
+    font-size:.87rem;min-height:28px;padding:3px 5px
+  }
+  .hint-view-info p{line-height:1.47}
+  .hint-view-info{gap:8px}
+  .move-keys{gap:3px}
+  .review-card strong{gap:4px}
+  .review-card .review-select{font-size:.8rem;padding-right:5px}
+  .review-card .point-key,.review-tip .point-key{min-width:25px;min-height:23px}
+  .review-card .review-select{min-height:28px}
+  .review-card p{margin-top:2px}
+  .review-card{padding-block:6px}
+  .review-compare button>span{display:none}
+}
+@media(max-width:380px){
+  .hint-card .hint-link{font-size:.8rem;padding-inline:4px;gap:0}
+  .hint-card .point-key.named{font-size:.86rem;padding:4px 5px}
+  .hint-card .move-keys>svg{width:13px}
+  .move-name .point-key.named{font-size:.8rem;padding:3px 4px;gap:2px}
+  .point-key svg,.hint-line .point-key svg,.move-name .point-key svg,.review-card .point-key svg{width:14px;height:14px}
+  .point-help,.hint-view-info .point-help{font-size:.745rem}
+  .review-card .point-key.named{font-size:.8rem}
+  .review-card .point-key,.review-tip .point-key{margin-inline:1px}
+  .review-card strong>svg{width:14px}
+  .review-view .review-card{padding-block:4px}
+  .review-card .point-key{margin-block:0}
+  .review-view .review-card p{line-height:1.42}
+  .review-view .review-text .point-help{margin-block:1px}
+}

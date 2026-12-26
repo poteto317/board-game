@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useMemo,useState} from 'react'
 import {Field} from './Field'
 import { GoBoard, GoTotals, GoButtons, ShogiBoard, ShogiDeclare, Koma } from './JapaneseBoards'
 import { RotateCw, BookOpen, Flag, Undo2, Repeat2, Trophy, House, WifiOff, CircleAlert } from 'lucide-react'
@@ -10,7 +10,9 @@ import type {useTable} from './useTable'
 import {ResultLink} from './Results'
 import {useHint} from './useHint'
 import {HintButton,HintPanel} from './Hint'
-import {Marks} from './ReviewBoard'
+import {Diagram} from './ReviewBoard'
+import {hintPlaces} from '../lib/places'
+import {usePlaces} from './Places'
 
 type Table=ReturnType<typeof useTable>
 export function Notice({text}:{text:string}){
@@ -62,8 +64,9 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const hint=useHint(pos,hintEnabled)
   const advice=hint.current?.result
   const reverse=(kind==='shogi'||kind==='chess')&&side===1
-  const overlay=advice&&advice.move.to>=0&&<Marks n={Math.sqrt(pos.cells.length)} reverse={reverse}
-    stones={!pos.fen&&!pos.shogi} marks={{view:'better',move:advice.move,better:advice.move}}/>
+  const guide=usePlaces(useMemo(()=>hintPlaces(pos,advice),[pos,advice]))
+  const overlay=advice&&advice.move.to>=0&&<Diagram pos={pos} reverse={reverse} guide={guide}
+    marks={{view:'better',move:advice.move,better:advice.move}}/>
   const boardKey=[kind,live?.round,pos.ply,Number(!!outcome),live?.version].join('/')
   const scores=score(pos)
   const voted=live?.rematch.includes(live.side)
@@ -96,7 +99,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
             <span>{pos.ply}手</span>
             {canHint&&<HintButton hint={hint} enabled={hintEnabled}/>}
           </div>
-          {hint.current?<HintPanel hint={hint} pos={pos} reverse={reverse}/>:
+          {hint.current?<HintPanel hint={hint} pos={pos} reverse={reverse} guide={guide}/>:
             <p>{t.cpuFailed?'再試行または一手戻すことができます。':instruction(pos,side,!!cpu)}</p>}
         </div>
         {pos.go?.review&&<GoTotals pos={pos}/>}

@@ -184,3 +184,26 @@ test('Shogi can declare a winning entering king without placing a piece',()=>{
   assert.equal(hintName(p,h.move),'入玉宣言')
   assert.equal(play(p,h.move).outcome.winner,0)
 })
+
+test('Shogi checks escaping a threatened gold even when many drops rank higher',()=>{
+  // The gold on 4二 can move to 3二, beyond the normal 32-candidate limit.
+  const p=initial('shogi')
+  p.turn=1
+  p.ply=107
+  p.cells=[
+    'wl wn wn wg -- -- wk -- wl',
+    '-- -- ws wl -- wg -- wb --',
+    '-- wg -- wp wp wp -- ws wp',
+    'wp -- -- -- bn -- -- -- --',
+    'wg -- wR bp -- -- bp br --',
+    '-- -- -- -- bp -- wn -- bp',
+    '-- -- -- bs -- -- -- -- wB',
+    'bs -- bp -- -- -- -- -- --',
+    '-- -- bk -- -- wL -- -- --'
+  ].join(' ').split(' ').map(c=>c==='--'?'':c)
+  p.shogi.hands[0].p=1
+  p.shogi.hands[1].p=7
+  const hint=inspect(p)
+  assert.deepEqual(hint.move,{from:14,to:15})
+  assert.match(hint.reason,/金将/)
+})

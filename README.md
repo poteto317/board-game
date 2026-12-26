@@ -20,6 +20,13 @@
 - CPUは端末内で動作します。Android版は初回から、Web版はオンラインで最初の読み込みと保存が終わった後にオフラインで使えます。
 - 囲碁ではプレイヤーがパスするとCPUもパスします。地の確認で死に石とセキを指定し、「この結果で終局」を押します。「対局を再開」も選べます。
 
+### 盤と説明を見比べる（1.7）
+
+- ヒントと「手順を見る」、CPU分析、棋譜再生では、説明文と盤の同じ場所を色と形で対応付けています。説明に出てくる印を押すと盤上のその場所が光り、同じ印をもう一度押すと元に戻ります。印を押しても対局や棋譜は進みません。
+- ヒントの緑の丸が置く場所や移動先、チェスと将棋の黄色い三角が動かす駒です。矢印で移動を示します。理由に登場する石、相手の駒、次の狙いにも印が付きます。CPU分析では実戦の着手先に紫の四角を使います。同じ場所を繰り返し示すときは印を共有します。
+- 対局では盤に触れると通常どおり着手できます。囲碁の13路と19路は青い輪で選択中の交点を示します。棋譜の自動再生中に印を押したいときは、一時停止してください。
+- 座標の表記はツールチップと読み上げ用のラベルに残しています。過去の記録もそのまま利用できます。
+
 ### 対局中のヒント（1.6）
 
 CPU対戦と棋譜からの練習では、自分の手番に「ヒント」を押せます。すべてのゲームで、相手の強さに関係なく同じ局面には同じ候補を提案します。回数に制限はありません。
@@ -81,7 +88,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs test/hints.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案やヒントと応手例の合法性を検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs test/hints.mjs test/places.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案やヒントと応手例の合法性、全マスの位置と印の対応を検証します。
 - npx tsc --noEmit で型を検証します。
 - ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
 - node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
@@ -89,7 +96,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 - node --experimental-strip-types test/results-browser.mjs で実際の終局と再開・再戦、node test/results-online.mjs で両者の結果と重複防止、node test/results-storage.mjs で保存制限・複数タブ、node test/results-layout.mjs で成績画面の表示と履歴の絞り込みを検証します。テストはそれぞれ独立したブラウザ環境を使用します。
 - node --experimental-strip-types test/replay-browser.mjs で全5ゲームの終局、棋譜再生、練習の中断・再開や再戦、node --experimental-strip-types test/replay-layout.mjs で表示を検証します。ローカルURLの後ろに offline または webkit を指定すると、通信を切ったChromeまたはWebKitでも確認できます。
 - node --experimental-strip-types test/analysis-browser.mjs で全5ゲームの自動分析、手番切替、実戦・改善案・応手の比較、直前からの練習と履歴を検証します。URLの後ろに offline、webkit、fallback を指定できます。127.0.0.1 のURLで webkit offline を併用すると、dist/client を検証用に配信し、読み込み後に配信を停止して調べます。node --experimental-strip-types test/analysis-layout.mjs では画面の幅と盤の縦横比を確認します。
-- node --experimental-strip-types test/hints-browser.mjs で全ゲームの両手番、ヒントの表示・取り消し、応手例、保存データと操作の独立性を確認します。URLの後ろに full（全30設定）、offline、webkit、fallback を指定できます。node --experimental-strip-types test/hint-layout.mjs で練習局面の詰み、持ち駒、成り、囲碁の確定操作、縦・横画面を確認します。node --experimental-strip-types test/hint-lifecycle.mjs はヒントの中断、手番変更後に届く応答、応答が不正または遅い場合の再計算を確認します。
+- node --experimental-strip-types test/hints-browser.mjs で全ゲームの両手番、ヒントの表示・取り消し、反転を含む盤上の印とマスの実位置、強調表示、応手例、保存データと操作の独立性を確認します。URLの後ろに full（全30設定）、offline、webkit、fallback を指定できます。node --experimental-strip-types test/hint-layout.mjs で練習局面の詰み、持ち駒、成り、囲碁の確定操作、縦・横画面を確認します。node --experimental-strip-types test/hint-lifecycle.mjs はヒントの中断、手番変更後に届く応答、応答が不正または遅い場合の再計算を確認します。
 - 盤の画像を作り直す場合は work/ を作成します。Windowsで art/glyphs.ps1 を実行して駒の文字を準備し、go run art/covers.go art/japan.go 1220 42 の後に node scripts/art.mjs を実行します。
 
 ## Android

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {checkPlaces,checkReason} from './places-check.mjs'
+import {hintPlaces} from '../lib/places.ts'
 import {chromium,webkit,devices} from 'playwright-core'
 import {start,localTurn,practice} from '../lib/local.ts'
 import {suggest} from '../lib/hint/suggest.ts'
@@ -74,8 +76,9 @@ try{
     await click('.hint-button:enabled')
     await $('.hint-card').waitFor()
     const name=kind+'-'+(pos.go?.n||pos.ply)
-    assert.equal(await $('.hint-move').innerText(),hintName(pos,advice.move))
-    assert.ok((await $('.hint-reason').innerText()).includes(advice.reason))
+    assert.equal(await $('.hint-move').getAttribute('title'),hintName(pos,advice.move))
+    await checkReason(p,pos,advice)
+    await checkPlaces(p,'main.match','.hint-card',hintPlaces(pos,advice))
     if(advice.move.drop){
       const icon=$('.tray.mine [data-suggested=true]')
       assert.equal(await icon.getAttribute('data-drop'),advice.move.drop)
@@ -91,6 +94,13 @@ try{
       assert.ok(top>=-1&&lower.y+lower.height<=641,name+' must keep the explanation and playing area in view')
     }
     await measure(name,false)
+    if(process.argv.includes('shots')){
+      await p.setViewportSize({width:390,height:844})
+      await $('.hint-card button.point-key').last().click()
+      await p.waitForTimeout(320)
+      await p.screenshot({path:'work/places-'+name+'-'+(wk?'wk':'ch')+'.png'})
+      await $('.hint-card button.point-key').last().click()
+    }
     await click('.hint-link')
     await $('.hint-view').waitFor()
     await measure(name,true)
@@ -109,6 +119,9 @@ try{
     if(pos.go){
       await cell(a.to)
       assert.ok(await $('.confirm-point .primary').isEnabled())
+      assert.equal(await $('.confirm-point span').innerText(),'青い輪の場所を選択中')
+      assert.equal(await $('.cell.aim').getAttribute('data-idx'),String(a.to))
+      if(process.argv.includes('shots'))await p.screenshot({path:'work/places-aim-'+pos.go.n+'-'+(wk?'wk':'ch')+'.png'})
       assert.equal(await saved(),before)
       await click('.confirm-point .primary')
     }else await cell(a.to)

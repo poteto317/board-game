@@ -62,12 +62,12 @@ dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
   transition:background .16s,border-color .16s
 }
 .review-card.better{--accent:var(--hint)}
-.review-card[aria-pressed=true]{background:#463a65b0;border-color:var(--accent)}
-.review-card.better[aria-pressed=true]{background:#264447;border-color:var(--accent)}
+.review-card[data-active=true]{background:#463a65b0;border-color:var(--accent)}
+.review-card.better[data-active=true]{background:#264447;border-color:var(--accent)}
 .review-card strong{font-size:1rem;line-height:1.45}
-.review-card strong svg{margin-left:auto;color:var(--accent)}
-.review-card b{flex:none;font-size:.82rem;color:var(--accent);padding-right:9px;border-right:1px solid #ffffff33}
-.review-card span,.review-tip{
+.review-card strong>svg{margin-left:auto;color:var(--accent)}
+.review-card .review-select{flex:none;font-size:.82rem;color:var(--accent);padding-right:9px;border-right:1px solid #ffffff33}
+.review-card p,.review-tip{
   display:block;margin-top:5px;color:#dbdbee;font-size:.93rem;line-height:1.55;overflow-wrap:anywhere
 }
 .review-tip{margin:0;font-size:.93rem;padding:2px 4px 3px;color:#e1daff}
@@ -91,7 +91,6 @@ dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
 .go .review-marks{inset:2.1%;width:95.8%;height:95.8%}
 .gomoku .review-marks{inset:2.15%;width:95.7%;height:95.7%}
 .review-board .cell.last .stone:after{display:none}
-.review-card b:before{content:"";display:inline-block;background:var(--accent);width:8px;height:8px;border-radius:50%;margin:0 6px 1px 0}
 .review-compare button:nth-child(2) svg{color:#ffab88}
 .review-compare button:nth-child(2)[aria-pressed=true]{border-color:#ffad88;background:#51373a}
 @media(hover:hover){
@@ -128,7 +127,7 @@ dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
   .review-text h3{font-size:1rem}
   .review-card{padding:8px 11px;border-radius:13px}
   .review-card strong{font-size:.96rem}
-  .review-card span,.review-tip{font-size:.885rem;line-height:1.46;margin-top:3px}
+  .review-card p,.review-tip{font-size:.885rem;line-height:1.46;margin-top:3px}
   .review-player .primary.review-practice{min-height:44px;font-size:.97rem}
   .review-compare button{min-height:34px;padding:5px 9px;font-size:.86rem}
   .review-note{font-size:.775rem}
@@ -159,10 +158,10 @@ dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
   .review-player{gap:6px}
   .review-text{gap:5px}
   .review-card{padding:6px 10px}
-  .review-card span,.review-tip{font-size:.87rem}
+  .review-card p,.review-tip{font-size:.87rem}
   .review-player .primary.review-practice{min-height:40px;padding:8px}
 }
-@media(max-height:740px) and (max-width:520px),(max-height:495px) and (min-width:666px){
+@media(max-height:920px) and (max-width:520px),(max-height:495px) and (min-width:666px){
   .review-actions{flex-direction:row;align-items:stretch}
   .review-actions .review-practice{flex:1;font-size:.9rem;min-height:38px;padding:7px}
   .review-actions .review-practice span,.review-compare button span,.review-compare small{display:none}
@@ -182,4 +181,6 @@ dialog.review-dialog{width:min(1040px,calc(100vw - 36px))}
   .review-note{font-size:.73rem}
   .review-heading small{display:none}
   .review-card{padding-block:5px}
+  .review-view{gap:6px}
+  .review-player,.review-text{gap:4px}
 }

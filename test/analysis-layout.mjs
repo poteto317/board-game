@@ -60,7 +60,7 @@ try{
       if(kind==='chess'||kind==='shogi')for(const [w,h] of [[320,640],[360,740],[375,812],[430,930],[765,1024],[844,390],[1360,900]])await shot(kind+'-'+w,w,h)
       else await shot(kind+'-320',320,640)
     }
-    if(await $('.review-card.better').count()){await click('.review-card.better');await shot(kind+'-choice')}
+    if(await $('.review-card.better').count()){await click('.review-card.better .review-select');await shot(kind+'-choice')}
     await click('.review-filter button:last-child')
     await $('.review-move select').selectOption({index:0})
     await shot(kind+'-all')

@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,type CSSProperties} from 'react'
+import {useCallback,useEffect,useMemo,useState,type CSSProperties} from 'react'
 import {createPortal} from 'react-dom'
 import {Clapperboard,ScanSearch,Gauge,GitBranch,Pause,Play,RotateCw,SkipBack,SkipForward,StepBack,StepForward} from 'lucide-react'
 import {sideName,titles,score,type Position} from '../lib/game'
@@ -8,6 +8,8 @@ import {canPractice,replayPositions} from '../lib/replay'
 import type {Result} from '../lib/results'
 import {Modal} from './Modal'
 import {Board} from './ReviewBoard'
+import {movePlaces} from '../lib/places'
+import {MoveKey,usePlaces} from './Places'
 import {Analysis} from './Analysis'
 import {GoTotals} from './JapaneseBoards'
 import {Practice} from './Practice'
@@ -43,23 +45,29 @@ function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
   const end=frames.length-1,first=frames[0].ply
   const pos=frames[index],final=index===end
   const available=canPractice(pos)
-  const caption=notation(pos,frames[index-1])
+  const previous=frames[index-1]
+  const last=previous&&pos.last
+  const caption=notation(pos,previous)
+  const guide=usePlaces(useMemo(()=>movePlaces(pos,last),[pos,last]))
   const mode=r.mode==='practice'?'練習':r.mode==='cpu'?'CPU対戦':r.mode==='online'?'オンライン':'1台で対戦'
   const tally=pos.go?.captures??(pos.kind==='reversi'?score(pos):null)
 
-  function seek(n:number){
+  const seek=useCallback((n:number)=>{
     play(false)
     setIndex(Math.max(0,Math.min(end,n)))
-  }
+  },[end,setIndex])
   function toggle(){
     if(!end)return
+    guide.clear()
     if(final)setIndex(0)
     play(!playing)
   }
   useEffect(()=>{
-    if(!playing)return
-    if(index===end){play(false);return}
-    const timer=window.setTimeout(()=>setIndex(index+1),1200/speed)
+    if(!playing||index===end)return
+    const timer=window.setTimeout(()=>{
+      if(index+1===end)play(false)
+      setIndex(index+1)
+    },1200/speed)
     return ()=>window.clearTimeout(timer)
   },[index,playing,end,speed,setIndex])
   useEffect(()=>{
@@ -75,9 +83,10 @@ function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
       window.removeEventListener('keydown',key)
       document.removeEventListener('visibilitychange',hide)
     }
-  },[index,end,settings])
+  },[index,end,settings,seek])
   return <div className={'replay-view '+r.kind}>
-    <div className="replay-board"><Board pos={pos} reverse={reverse}/></div>
+    <div className="replay-board"><Board pos={pos} reverse={reverse} guide={guide}
+      marks={last&&last.to>=0?{view:'better',move:last,better:last}:undefined}/></div>
     <section className="replay-player" aria-label="棋譜の操作">
       <div className="replay-meta">
         <span>{mode}{r.level?'・'+levelNames[r.level]:''}</span>
@@ -88,7 +97,8 @@ function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
         {flip&&<button className="icon" aria-label="盤を反転" aria-pressed={reverse} onClick={()=>rotate(!reverse)}><RotateCw size={18}/></button>}
       </div>
       <div className="replay-position" aria-live={playing?'off':'polite'}>
-        <div><strong className="move-name">{caption}</strong>
+        <div><strong className="move-name" title={caption}>{last?
+            <>{sideName(r.kind,previous.turn)}　<MoveKey pos={previous} move={last} guide={guide} passive={playing}/></>:caption}</strong>
           <span className="replay-count"><b>{pos.ply}</b> / {r.ply}手</span>
         </div>
         <div className="replay-state">

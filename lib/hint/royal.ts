@@ -32,7 +32,15 @@ function compare(p:Position,moves:Node[],limit:number):Choice{
   for(const {m,ceiling} of options){
     // Opponent's tactics only reduce this bound. This avoids enumerating
     // hundreds of quiet shogi drops after finding a sound alternative.
-    if(ceiling<=high||visited>=limit)break
+    if(ceiling<=high)break
+    if(visited>=limit){
+      // Quiet drops can fill the entire shortlist. If the current choice
+      // leaves a piece hanging, still examine up to five direct escapes
+      // or captures of its attacker, as in the postgame review.
+      const attack:Action|undefined=result?.danger.reply
+      if(!p.shogi||!attack||visited>=limit+5)break
+      if(m.action.from!==attack.to&&m.action.to!==attack.from)continue
+    }
     visited++
     const after=m.shogi??play(p,m.action)
     const answers=after.outcome?[]:list(after)

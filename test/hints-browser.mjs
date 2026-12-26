@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {checkPlaces,checkReason} from './places-check.mjs'
+import {hintPlaces} from '../lib/places.ts'
 import {chromium,webkit,devices} from 'playwright-core'
 import {suggest} from '../lib/hint/suggest.ts'
 import {hintName,hintLine} from '../lib/hint/types.ts'
@@ -76,8 +78,9 @@ async function inspect(pos,note,reverse,kind){
   await click('.hint-button')
   await $('.hint-move').waitFor()
   assert.equal(await count(),start+(fallback?0:1))
-  assert.equal(await $('.hint-move').innerText(),hintName(pos,note.move))
-  assert.ok((await $('.hint-reason').innerText()).includes(note.reason))
+  assert.equal(await $('.hint-move').getAttribute('title'),hintName(pos,note.move))
+  await checkReason(p,pos,note)
+  await checkPlaces(p,'main.match','.hint-card',hintPlaces(pos,note))
   assert.equal(await $('.hint-button').getAttribute('aria-pressed'),'true')
   const mark=$('main .review-marks')
   assert.equal(await mark.getAttribute('data-to'),String(note.move.to))
@@ -101,7 +104,8 @@ async function inspect(pos,note,reverse,kind){
     assert.equal(await $('.hint-steps button').nth(i).getAttribute('aria-pressed'),'true')
     const idx=Math.max(0,i-1)
     const action=moves[idx]
-    assert.ok((await $('.hint-line strong').innerText()).includes(hintName(frames[idx],action)))
+    assert.equal(await $('.hint-line strong').getAttribute('title'),hintName(frames[idx],action))
+    await checkPlaces(p,'.hint-view','.hint-view-info',hintPlaces(pos,note,action),i===1&&!full)
     if(i&&action.to>=0)assert.equal(await $('.hint-dialog .cell.last').getAttribute('data-idx'),String(action.to))
     if(i===1&&!reverse)await shot(kind+'-line')
     await checkWidth()
@@ -112,7 +116,7 @@ async function inspect(pos,note,reverse,kind){
   assert.equal(await p.evaluate(()=>document.body.style.overflow),'')
   assert.equal(await snapshot(),saved)
   await click('.hint-button')
-  assert.equal(await $('.hint-card,main .review-marks').count(),0)
+  assert.equal(await $('.hint-card,main .review-marks,main .board-spots').count(),0)
   await click('.hint-button')
   await $('.hint-card').waitFor()
   assert.equal(await count(),start+(fallback?0:1))
@@ -130,7 +134,7 @@ async function match(kind,human,level){
   if(pos.go?.n>9)await cell(move.to)
   await ply(human+1)
   assert.ok(await $('.hint-button').isDisabled())
-  assert.equal(await $('.hint-card,main .review-marks').count(),0)
+  assert.equal(await $('.hint-card,main .review-marks,main .board-spots').count(),0)
   await ply(human+2)
   await label('あなたの番')
   const t=await read(kind)
@@ -141,7 +145,7 @@ async function match(kind,human,level){
   await click('.hint-button');await $('.hint-card').waitFor()
   await click('.match-actions .row button:first-child')
   await ply(human)
-  assert.equal(await $('.hint-card,main .review-marks').count(),0)
+  assert.equal(await $('.hint-card,main .review-marks,main .board-spots').count(),0)
   assert.deepEqual((await read(kind)).pos,pos)
   if(kind==='go'){
     await click('.pass');await label('地の確認')

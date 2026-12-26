@@ -16,7 +16,8 @@
 .go .cell .stone.w{background:radial-gradient(ellipse at 32% 24%,white 12%,#faf9f0 47%,#e2e0d9 71%,#b4a99e 96%)}
 .go .cell .stone.b{background:radial-gradient(ellipse at 35% 25%,#505463,#252836 45%,#121420 75%,#363543)}
 .go .cell.aim{background:#fff6bfad;border-radius:40%}
-.go .cell.aim .stone{opacity:.66;box-shadow:0 0 0 2px #1d77bb}
+.go .cell.aim .stone{opacity:.84;box-shadow:0 0 0 1px white,0 0 0 4px #086dda,0 0 0 5px #ffffffaa}
+.confirm-point .aim-sample{display:inline-block;vertical-align:middle;width:14px;height:14px;margin:-2px 7px 0 1px;border-radius:100%;border:3px solid #388fe8;box-shadow:0 0 0 1px #fff}
 .go .cell:focus-visible,.shogi .cell:focus-visible{outline:2px solid #135983;outline-offset:0!important}
 .go .dead .stone{opacity:.6}
 .dead-mark,.neutral-mark,.territory{position:absolute;z-index:4;pointer-events:none}

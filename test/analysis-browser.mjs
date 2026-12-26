@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {checkPlaces} from './places-check.mjs'
 import {chromium,webkit,devices} from 'playwright-core'
 import {offlineOrigin} from './offline-origin.mjs'
 
@@ -103,21 +104,41 @@ try{
     assert.ok(await $('.review-card.better').isVisible())
     assert.match(await $('.review-move .grade').innerText(),/悪手|疑問手/)
     const pre=positions[idx-1]
+    await checkPlaces(p,'.review-view','.review-text')
+    const active=await $('.review-card.actual strong .point-key').last().getAttribute('data-point')
+    assert.equal(active,await target())
+    const next=await $('.review-card.better strong .point-key').last().getAttribute('data-point')
+    assert.equal(next,String(recommend.at(-1)))
+    if(kind==='shogi'||kind==='chess'){
+      await click('.review-options .icon')
+      await checkPlaces(p,'.review-view','.review-text')
+      await click('.review-options .icon')
+    }
+    await $('.review-card.better strong .point-key').last().click()
+    assert.equal(await $('.review-view .board-spots').getAttribute('data-focus'),next)
+    assert.equal(await target(),active)
     await click('.review-compare button:first-child')
     assert.equal(await target(),String(pre.last.to))
+    assert.equal(await $('.review-view .board-spots').getAttribute('data-focus'),null)
+    await checkPlaces(p,'.review-view','.review-text',undefined,false)
     assert.equal(await $('.review-marks > g').count(),2)
-    await click('.review-card.better')
+    await click('.review-card.better .review-select')
     assert.equal(await $('.review-marks > g').count(),1)
     assert.equal(await target(),String(recommend.at(-1)))
     assert.equal(await $('.review-board .cell.enabled').count(),0)
     if(response!==undefined){
       await click('.review-compare button:nth-child(2)')
       assert.equal(await target(),String(response))
-      await click('.review-card.actual')
+      await click('.review-card.actual .review-select')
     }
     await click('.review-switch')
     await at(idx)
+    await checkPlaces(p,'.replay-view','.move-name')
+    assert.equal(await $('.move-name .point-key').last().getAttribute('data-point'),active)
+    await $('.move-name .point-key').last().click()
+    assert.equal(await $('.replay-view .board-spots').getAttribute('data-focus'),active)
     await transport('1手戻る');await at(idx-1)
+    assert.equal(await $('.replay-view .board-spots').getAttribute('data-focus'),null)
     await transport('1手進む');await at(idx)
     await click('.review-switch')
     await $('.review-nav').waitFor()
@@ -140,7 +161,7 @@ try{
     await click('.past-game.'+kind+' .inspect-record')
     await $('.review-nav').waitFor()
     await choose(idx)
-    await click('.review-card.better')
+    await click('.review-card.better .review-select')
     await click('.review-practice')
     assert.ok((await $('.practice-start').innerText()).includes((idx-1)+'手目'))
     await click('.practice-dialog .level.easy')
