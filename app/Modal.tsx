@@ -1,15 +1,16 @@
-import {useEffect,useRef,type ReactNode} from 'react'
+import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {X} from 'lucide-react'
 // The history, replay and practice settings can be stacked. Restore body
 // scrolling only once when the final dialog closes, in any unmount order.
 let openCount=0,previousOverflow=''
 export function Modal({title,children,close,className,icon,action}:{action?:ReactNode;title:string,children:ReactNode,close:()=>void,className?:string,icon?:ReactNode}){
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=ref.current!
     if(openCount++===0)previousOverflow=document.body.style.overflow
     if(!el.open)el.showModal()
     document.body.style.overflow='hidden'
+    // Close before React removes the dialog so native focus restoration still works.
     return ()=>{el.close();if(--openCount===0)document.body.style.overflow=previousOverflow}
   },[])
   return <dialog ref={ref} className={className} onCancel={e=>{e.preventDefault();e.stopPropagation();close()}} onClick={e=>{if(e.target===ref.current)close()}} aria-label={title}>
