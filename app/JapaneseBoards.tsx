@@ -13,7 +13,7 @@ type Props={t:Table;pos:Position;disabled:boolean}
 type BoardInput={move:(action:Action)=>void;setError:(message:string)=>void}&Partial<Pick<Table,'live'|'local'>>
 type BoardProps={pos:Position;overlay?:ReactNode}&({t:BoardInput;disabled:boolean}|{t?:never;disabled:true})
 
-function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
+export function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
   const offset:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-n,ArrowDown:n}
   if(!Object.hasOwn(offset,e.key))return
   e.preventDefault()
@@ -23,7 +23,7 @@ function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
   target?.focus()
 }
 
-function star(n:GoSize,x:number,y:number){
+export function star(n:GoSize,x:number,y:number){
   const c=(n-1)/2,edge=n===9?2:3
   const anchors=[edge,n-edge-1]
   if(n===19)anchors.push(c)
