@@ -1,11 +1,13 @@
+import type { GoSize } from './go'
 import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game'
 
 type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number }
 type Row = {code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
-type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action }
+type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
 export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[] }
 const duration=24*60*60*1000
 const messages={
+  update:'囲碁と将棋に対応した最新版で開き直してください。',
   invalid:'入力内容を確認してください。',missing:'この部屋は見つからないか、有効期限が切れています。',
   full:'この部屋はすでに満員です。',denied:'この端末は対戦に参加していません。',
   turn:'相手の手番です。',illegal:'そこには置けません。',conflict:'盤面が更新されました。もう一度お試しください。',
@@ -45,7 +47,7 @@ async function handle(request:Request,db:D1Database) {
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
-    const state:Stored={game:initial(cmd.kind),hostSide:0,rematch:[],round:1}
+    const state:Stored={game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1}
     for(let i=0;i<6;i++){
       const code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)
       const row=await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
@@ -58,6 +60,7 @@ async function handle(request:Request,db:D1Database) {
   const row=await db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?').bind(cmd.code,now).first<Row>()
   if(!row)return failure('missing',404)
   const state:Stored=JSON.parse(row.state)
+  if((state.game.kind==='go'||state.game.kind==='shogi')&&cmd.edition!==2&&cmd.op==='join')return failure('update',409)
   const member=id===row.host||id===row.guest
   if(cmd.op==='join'&&!member) {
     if(row.guest)return failure('full',409)
@@ -74,8 +77,8 @@ async function handle(request:Request,db:D1Database) {
   if(!row.guest||row.revision!==cmd.version)return failure('conflict',409)
   const side=id===row.host?state.hostSide:other(state.hostSide)
   if(cmd.op==='move'&&!state.game.outcome){
-    if(state.game.turn!==side)return failure('turn',403)
-    state.game=play(state.game,cmd.action)
+    if(state.game.turn!==side&&!state.game.go?.review)return failure('turn',403)
+    state.game=play(state.game,cmd.action,side)
   }else if(cmd.op==='resign'&&!state.game.outcome) {
     state.game.outcome={winner:other(side),reason:'投了'}
   }else if(cmd.op==='rematch'&&state.game.outcome){
@@ -84,7 +87,7 @@ async function handle(request:Request,db:D1Database) {
       state.round++
       state.rematch=[]
       state.hostSide=other(state.hostSide)
-      state.game=initial(state.game.kind)
+      state.game=initial(state.game.kind,state.game.go?.n)
     }
   }else return failure('invalid')
   // A turn only commits against the exact room and position that was read.
@@ -96,10 +99,9 @@ export async function roomApi(request:Request,db?:D1Database) {
   if(!db)return failure('unavailable',503)
   try{return await handle(request,db)}
   catch(e){
-    if(e instanceof Illegal)return failure('illegal')
+    if(e instanceof Illegal)return e.message?reply({error:'illegal',message:e.message},400):failure('illegal')
     if(e instanceof SyntaxError)return failure('invalid')
     console.error('Room write or read failed',e instanceof Error?e.name:'database')
     return failure('unavailable',503)
   }
 }
-

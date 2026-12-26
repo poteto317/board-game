@@ -1,4 +1,4 @@
-// Offline renderer for the three game covers. Run from the project root.
+// Offline renderer for the game covers. Run from the project root.
 package main
 
 import (
@@ -42,6 +42,7 @@ type Body struct {
 	parts []Part
 }
 type Scene struct {
+	wood               []Koma
 	b                  []Body
 	name               string
 	angle, tilt, scale float64
@@ -80,7 +81,9 @@ func (s *Scene) hit(o, d V) H {
 		if t > 0 {
 			p := o.add(d.mul(t))
 			u, v := p.x+4, p.z+4
-			if u > 0 && u < 8 && v > 0 && v < 8 {
+			if s.name == "go" || s.name == "shogi" {
+				a = s.woodenBoard(p, t, d)
+			} else if u > 0 && u < 8 && v > 0 && v < 8 {
 				c := rgb(0x17ad75)
 				gap := math.Min(math.Abs(u-math.Round(u)), math.Abs(v-math.Round(v)))
 				n := y
@@ -117,6 +120,9 @@ func (s *Scene) hit(o, d V) H {
 				a = H{t + .28/-d.y, y, s.bg, .02}
 			}
 		}
+	}
+	for i := range s.wood {
+		s.wood[i].hit(o, d, &a)
 	}
 	for i := range s.b {
 		b := &s.b[i]
@@ -219,7 +225,9 @@ func (s *Scene) init() {
 	s.scale = 5.74
 	s.center = V{0, .62, -1.13}
 	s.bg = rgb(0x70eac0)
-	if s.name == "reversi" {
+	if s.name == "go" || s.name == "shogi" {
+		s.japanese()
+	} else if s.name == "reversi" {
 		for _, pt := range [][3]int{{-2, -3, 0}, {-1, -3, 1}, {-2, -2, 1}, {-1, -2, 0}, {0, -2, 1}, {1, -2, 0}, {-2, -1, 0}, {-1, -1, 1}, {0, -1, 0}, {1, -1, 1}, {2, -1, 1}, {-1, 0, 0}, {0, 0, 1}, {1, 0, 1}, {2, 0, 0}, {0, 1, 0}, {1, 1, 0}} {
 			c := white
 			if pt[2] == 0 {
@@ -294,7 +302,11 @@ func (s *Scene) render(n, samples int) {
 func main() {
 	n, _ := strconv.Atoi(os.Args[1])
 	samples, _ := strconv.Atoi(os.Args[2])
-	for _, name := range []string{"reversi", "chess", "gomoku"} {
+	names := []string{"reversi", "chess", "gomoku", "go", "shogi"}
+	if len(os.Args) > 3 {
+		names = os.Args[3:]
+	}
+	for _, name := range names {
 		s := Scene{name: name}
 		s.render(n, samples)
 	}

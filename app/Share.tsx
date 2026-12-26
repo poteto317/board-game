@@ -59,7 +59,7 @@ export function Install({install}:{install?:()=>void}){
 
 export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   const live=t.live!
-  const title=titles[live.game.kind]
+  const title=titles[live.game.kind]+(live.game.go?' '+live.game.go.n+'路':'')
   const url=location.origin+'/?room='+live.code
   const [copied,setCopied]=useState('')
   const [fallback,setFallback]=useState(false)
@@ -97,4 +97,3 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
     <button className="link cancel-room" disabled={t.busy} onClick={()=>t.submit('cancel')}>部屋を閉じる</button>
   </main>
 }
-

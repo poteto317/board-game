@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
             String mime;
             switch (name) {
                 case "": name = "offline.html"; mime = "text/html"; break;
-                case "chess.webp": case "reversi.webp": case "gomoku.webp": mime = "image/webp"; break;
+                case "chess.webp": case "reversi.webp": case "gomoku.webp": case "go.webp": case "shogi.webp": mime = "image/webp"; break;
                 case "apple.png": case "icon-192.png": case "icon-512.png": mime = "image/png"; break;
                 case "app.webmanifest": mime = "application/manifest+json"; break;
                 case "favicon.svg": mime = "image/svg+xml"; break;
@@ -126,4 +126,3 @@ public final class MainActivity extends Activity {
         }
     }
 }
-

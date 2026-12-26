@@ -17,7 +17,7 @@ function Confirm-BanbiyoriCommand([string]$name) {
 foreach ($dir in @("$stage\assets", "$stage\classes", "$stage\dex", $keyDir, $destDir)) {
     [void](New-Item -ItemType Directory -Path $dir -Force)
 }
-foreach ($asset in @('offline.html','favicon.svg','app.webmanifest','apple.png','icon-192.png','icon-512.png','licenses.txt','chess.webp','reversi.webp','gomoku.webp')) {
+foreach ($asset in @('offline.html','favicon.svg','app.webmanifest','apple.png','icon-192.png','icon-512.png','licenses.txt','chess.webp','reversi.webp','gomoku.webp','go.webp','shogi.webp')) {
     Copy-Item -LiteralPath "$root\public\$asset" -Destination "$stage\assets"
 }
 & "$tools\aapt2.exe" compile --dir "$PSScriptRoot\res" -o "$stage\res.zip"
@@ -59,4 +59,3 @@ Confirm-BanbiyoriCommand 'verify'
 Copy-Item -LiteralPath "$stage\Banbiyori.apk" -Destination $apk -Force
 Get-Item -LiteralPath $apk | Select-Object FullName,Length
 Get-FileHash -LiteralPath $apk -Algorithm SHA256 | Select-Object Hash
-

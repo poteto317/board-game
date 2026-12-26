@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House} from 'lucide-react'
+import {goSizes} from '../lib/go'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
 import {Art,TicketArt} from './Pieces'
@@ -10,7 +11,7 @@ import {Rules,Help} from './Guide'
 import {Modal} from './Modal'
 
 type Table=ReturnType<typeof useTable>
-const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分'}
+const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
 
 function useSound(t:Table){
   const [enabled,setEnabled]=useState(true)
@@ -73,10 +74,10 @@ function Lobby({t}:{t:Table}){
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
-    </section>
     <section className="join-section" aria-label="部屋に参加">
       <div className="join-copy"><TicketArt/><div><h2>部屋に参加</h2><p>友だちから届いた部屋番号を入力</p></div></div>
       <CodeForm t={t}/>
+    </section>
     </section>
     {!t.panel&&<Notice text={t.error}/>}
     {(t.resume||t.savedLocal)&&<section className="resumes" aria-label="前回の対戦">
@@ -100,6 +101,12 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   if(p==='pick')return <Modal title={title} close={dismiss}>
     <div className={'modes '+kind}>
       <Art kind={kind}/>
+      {kind==='go'&&<div className="go-options">
+        <div><b>碁盤のサイズ</b><small>コミ 6目半</small></div>
+        <div className="sizes" role="group" aria-label="碁盤のサイズ">
+          {goSizes.map(n=><button key={n} className="sub" aria-pressed={n===t.goSize} disabled={t.busy} onClick={()=>t.setGoSize(n)}>{n}路</button>)}
+        </div>
+      </div>}
       <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
         <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
       </button>
@@ -150,4 +157,3 @@ export default function BoardApp(){
     <Panels t={t} install={device.install}/>
   </div>
 }
-

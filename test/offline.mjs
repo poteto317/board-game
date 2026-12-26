@@ -17,7 +17,7 @@ try {
     console.log('offline',offline,'via worker',r.fromServiceWorker())
     await page.locator('input[name=code]:enabled').waitFor()
     await page.waitForFunction(()=>[...document.images].every(img=>img.complete&&img.naturalWidth>0))
-    assert.equal(await page.locator('.game-card').count(),3)
+    assert.equal(await page.locator('.game-card').count(),5)
     await page.locator('.game-card.chess').click()
     await page.locator('.mode:not(.online)').click()
     for(const i of [52,36])await page.locator('[data-idx="'+i+'"]').click()
@@ -25,6 +25,14 @@ try {
     await page.getByText('一手戻す',{exact:true}).click()
     await page.getByText('0手',{exact:true}).waitFor()
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth))
+    for(const [kind,first] of [['go',[40]],['shogi',[56,47]]]){
+      await page.getByRole('button',{name:'ホーム',exact:true}).click()
+      await page.locator('dialog .primary').click()
+      await page.locator('.game-card.'+kind).click()
+      await page.locator('.mode:not(.online)').click()
+      for(const i of first)await page.locator('[data-idx="'+i+'"]').click()
+      await page.getByText('1手',{exact:true}).waitFor()
+    }
   }
   console.log('app shell images & game logic online / offline PASS')
 }finally{await browser.close()}

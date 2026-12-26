@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { initial, play, other, type Kind, type Position, type Action } from '../lib/game'
+import type {GoSize} from '../lib/go'
+import { initial, play, other, Illegal, type Kind, type Position, type Action } from '../lib/game'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
@@ -26,7 +27,7 @@ async function request(op:string,ticket:string,fields:Record<string,unknown>):Pr
   const timeout=setTimeout(()=>controller.abort(),11500)
   try{
     const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...fields,op,token:ticket})})
+      body:JSON.stringify({...fields,op,token:ticket,edition:2})})
     const data=await res.json() as Snapshot & {error:string;message:string}
     if(!res.ok)throw new RoomError(data.error,data.message)
     if(op!=='cancel'&&!data.game)throw new Error()
@@ -44,6 +45,7 @@ function setRoomURL(code?:string){
 }
 export function useTable() {
   const [selected,setSelected]=useState<Kind>('reversi')
+  const [goSize,setGoSize]=useState<GoSize>(9)
   const [live,setLive]=useState<Live|null>(null)
   const [local,setLocal]=useState<Local|null>(null)
   const [panel,setPanel]=useState<Panel>(null)
@@ -69,7 +71,7 @@ export function useTable() {
     setPanel(null);setError('')
   }
   function startLocal(){
-    saveLocal({pos:initial(selected),history:[]})
+    saveLocal({pos:initial(selected,selected==='go'?goSize:undefined),history:[]})
     setRoomURL()
   }
   function undo(){
@@ -99,9 +101,9 @@ export function useTable() {
       setError(e instanceof Error?e.message:'もう一度お試しください。')
     }finally{lock.current=false;setBusy(false)}
   },[])
-  const connect=useCallback((op:'create'|'join'|'read',key:string,kind?:Kind,room?:string)=>run(async()=>{
+  const connect=useCallback((op:'create'|'join'|'read',key:string,kind?:Kind,room?:string,size?:GoSize)=>run(async()=>{
     const current=epoch.current
-    const next=await request(op,key,{kind,code:room})
+    const next=await request(op,key,{kind,code:room,size})
     if(epoch.current!==current)return
     previous.current=null;accept(next);setPanel(null);setRoomURL(next.code)
   }),[accept,run])
@@ -112,7 +114,7 @@ export function useTable() {
     store('seat-'+code,key)
     void connect('join',key,undefined,code)
   }
-  function create(){void connect('create',token(),selected)}
+  function create(){void connect('create',token(),selected,undefined,selected==='go'?goSize:undefined)}
   function resumeRoom(){
     if(!resume)return
     setRoomURL(resume.code)
@@ -131,10 +133,18 @@ export function useTable() {
   }
   function move(a:Action){
     if(!pos||busy||pos.outcome)return
-    if(live){
-      if(live.side===pos.turn&&live.paired)void submit('move',a)
-    }else if(local){
-      saveLocal({pos:play(pos,a),history:[...local.history.slice(-99),pos]})
+    try{
+      if(live){
+        if(!live.paired||(!pos.go?.review&&live.side!==pos.turn))return
+        if(pos.go)play(pos,a,live.side)
+        void submit('move',a)
+      }else if(local){
+        const limit=pos.shogi?39:99
+        saveLocal({pos:play(pos,a),history:[...local.history.slice(-limit),pos]})
+      }
+    }catch(e){
+      if(!(e instanceof Illegal))throw e
+      setError(e.message||'その手は指せません。')
     }
   }
   function resign(){
@@ -186,7 +196,6 @@ export function useTable() {
     window.addEventListener('online',wake)
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept])
-  return {pos,live,local,selected,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
+  return {pos,live,local,selected,goSize,setGoSize,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
     join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline}
 }
-

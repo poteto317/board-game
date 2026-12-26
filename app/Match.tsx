@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, type KeyboardEvent } from 'react'
-import { BookOpen, Flag, Undo2, Repeat2, Trophy, House, WifiOff, CircleAlert } from 'lucide-react'
+import { GoBoard, GoTotals, GoButtons, ShogiBoard, ShogiDeclare, Koma } from './JapaneseBoards'
+import { RotateCw, BookOpen, Flag, Undo2, Repeat2, Trophy, House, WifiOff, CircleAlert } from 'lucide-react'
 import { Chessman, pieceNames } from './Pieces'
 import { initial, other, score, promotionNeeded, sideName, legal, titles, size, square, type Position, type Side, type Action } from '../lib/game'
 import type {useTable} from './useTable'
@@ -72,30 +73,46 @@ function status(pos:Position,side?:Side){
     if(side===undefined)return sideName(pos.kind,winner)+'の勝ち'
     return side===winner?'あなたの勝ち':'相手の勝ち'
   }
+  if(pos.go?.review)return '地の確認'
   if(side===undefined)return sideName(pos.kind,pos.turn)+'の番'
   return pos.turn===side?'あなたの番':'相手の番'
 }
 function instruction(pos:Position,side?:Side){
   const {kind,outcome,passed,check,turn}=pos
   if(outcome)return outcome.reason
+  if(pos.go?.review){
+    if(side!==undefined&&pos.go.review.agreed.includes(side))return '相手の同意で終局します。'
+    if(side!==undefined&&pos.go.review.agreed.includes(other(side)))return '相手が同意しました。'
+    return '死に石は石を、セキの地は空点をタップ。同じ場所を押すと戻せます。'
+  }
+  if(pos.go?.passes)return sideName(kind,other(turn))+'がパスしました。続けてパスすると地を確認します。'
+  if(pos.shogi&&check!==undefined)return '王手！ '+sideName(kind,turn)+'は玉を守ってください。'
   if(passed!==undefined)return sideName(kind,passed)+'は自動パス。'+sideName(kind,turn)+'が続けて打ちます。'
   if(check!==undefined)return 'チェック！ '+sideName(kind,turn)+'のキングが狙われています。'
   if(side!==undefined&&turn!==side)return '相手の手を待っています。'
+  if(pos.go)return pos.go.n>9?'交点を選び、もう一度タップして確定します。':'線の交点に打ちます。打たないときはパス。'
+  if(pos.shogi)return '盤上の駒や持ち駒を選び、行き先をタップします。'
   return kind==='chess'?'駒を選び、移動先をタップします。':kind==='reversi'?'丸い印のあるマスに置けます。':'線の交点に石を置きます。'
 }
 
 export function Match({t,pos}:{t:Table;pos:Position}){
   const {live,local,busy,offline}=t
   const {kind,turn,outcome}=pos
-  const waiting=live&&live.side!==turn
+  const [flipped,setFlipped]=useState(false)
+  const waiting=live&&live.side!==turn&&!pos.go?.review
+  const disabled=busy||!!waiting||!!outcome
+  const boardKey=[kind,live?.round,pos.ply,Number(!!outcome),live?.version].join('/')
   const scores=score(pos)
   const voted=live?.rematch.includes(live.side)
   const sides:Side[]=live?[live.side,other(live.side)]:[0,1]
   const isDone=!!outcome
-  return <main className={'match '+kind}>
+  return <main className={'match '+kind+(pos.go?.review?' counting':'')}>
     <section className="match-heading">
-      <div><h1>{titles[kind]}</h1><span className="match-mode">{live?'部屋 '+live.code:'1台で対戦'}</span></div>
-      <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
+      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?'部屋 '+live.code:'1台で対戦'}</span></div>
+      <div className="board-tools">
+        {kind==='shogi'&&local&&<button className="icon" aria-label="盤を反転" title="盤を反転" onClick={()=>setFlipped(!flipped)}><RotateCw size={19}/></button>}
+        <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
+      </div>
     </section>
     <div className="game-layout">
       <aside className="game-info">
@@ -103,8 +120,9 @@ export function Match({t,pos}:{t:Table;pos:Position}){
           {sides.map(s=>{
             const light=sideName(kind,s)==='白'
             return <div key={s} className={'seat '+((outcome?outcome.winner:turn)===s?'active':'')}>
-              {kind==='chess'?<Chessman piece={light?'wk':'bk'}/>:<span className={'stone '+(light?'w':'b')}/>}
-              <span>{live?s===live.side?'あなた':'相手':s?'後手':'先手'}<small>{sideName(kind,s)}</small></span>
+              {kind==='shogi'?<Koma piece={s?'wk':'bk'}/>:kind==='chess'?<Chessman piece={light?'wk':'bk'}/>:<span className={'stone '+(light?'w':'b')}/>}
+              <span>{live?s===live.side?'あなた':'相手':s?'後手':'先手'}{(kind!=='shogi'||live)&&<small>{sideName(kind,s)}</small>}</span>
+              {pos.go&&<span className="go-captures">取石 {pos.go.captures[s]}</span>}
               {kind==='reversi'&&<b>{scores[s]}</b>}
             </div>
           })}
@@ -116,13 +134,18 @@ export function Match({t,pos}:{t:Table;pos:Position}){
           </div>
           <p>{instruction(pos,live?.side)}</p>
         </div>
+        {pos.go?.review&&<GoTotals pos={pos}/>}
       </aside>
-      <Field key={[kind,live?.round,Number(isDone)].join('/')} pos={pos} disabled={busy||!!waiting||isDone} reverse={kind==='chess'&&live?.side===1} move={t.move}/>
+      {kind==='go'?<GoBoard key={boardKey} t={t} pos={pos} disabled={disabled}/>:
+       kind==='shogi'?<ShogiBoard key={boardKey} t={t} pos={pos} disabled={disabled} reverse={live?live.side===1:flipped}/>:
+      <Field key={[kind,live?.round,Number(isDone)].join('/')} pos={pos} disabled={busy||!!waiting||isDone} reverse={kind==='chess'&&live?.side===1} move={t.move}/>}
       <div className="match-actions">
         {offline&&<p className="sync"><WifiOff size={18}/>再接続しています…</p>}
         {t.panel===null&&<Notice text={t.error}/>}
+        {!outcome&&pos.go&&<GoButtons t={t} pos={pos}/>}
+        {!outcome&&pos.shogi&&<ShogiDeclare t={t} pos={pos}/>}
         {outcome&&live&&!voted&&live.rematch.length>0&&<p>相手が再戦を希望しています。</p>}
-        {outcome&&<button className="primary" disabled={busy||voted} onClick={()=>live?t.submit('rematch'):t.saveLocal({pos:initial(kind),history:[]})}>
+        {outcome&&<button className="primary" disabled={busy||voted} onClick={()=>live?t.submit('rematch'):t.saveLocal({pos:initial(kind,pos.go?.n),history:[]})}>
           <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':'もう一度遊ぶ'}
         </button>}
         <div className="row">
@@ -134,4 +157,3 @@ export function Match({t,pos}:{t:Table;pos:Position}){
     </div>
   </main>
 }
-

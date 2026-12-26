@@ -1,7 +1,7 @@
 {
   "name":"盤日和",
   "short_name":"盤日和",
-  "description":"オセロ・チェス・五目並べをふたりで遊ぼう。",
+  "description":"オセロ・チェス・五目並べ・囲碁・将棋をふたりで遊ぼう。",
   "lang":"ja",
   "id":"/",
   "start_url":"/",
