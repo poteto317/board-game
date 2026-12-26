@@ -28,10 +28,12 @@ function Matrix({url,label}:{url:string;label:string}){
 
 export function useDevice(){
   const [event,setEvent]=useState<InstallEvent|null>(null)
-  const [installed,setInstalled]=useState(false)
+  const [installed,setInstalled]=useState(()=>typeof window!=='undefined'&&(
+    !!window.Banbiyori||matchMedia('(display-mode: standalone)').matches||
+    !!(navigator as Navigator&{standalone?:boolean}).standalone
+  ))
   useEffect(()=>{
     const native=!!window.Banbiyori
-    if(native||matchMedia('(display-mode: standalone)').matches||(navigator as Navigator&{standalone?:boolean}).standalone)setInstalled(true)
     const capture=(e:Event)=>{e.preventDefault();setEvent(e as InstallEvent)}
     const done=()=>{setInstalled(true);setEvent(null)}
     window.addEventListener('beforeinstallprompt',capture)
