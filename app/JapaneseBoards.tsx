@@ -8,6 +8,7 @@ import {Modal} from './Modal'
 
 type Table=ReturnType<typeof useTable>
 type Props={t:Table;pos:Position;disabled:boolean}
+type BoardProps=Props|{t?:never;pos:Position;disabled:true}
 
 function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
   const offset:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-n,ArrowDown:n}
@@ -25,8 +26,8 @@ function star(n:GoSize,x:number,y:number){
   if(n===19)anchors.push(c)
   return (x===c&&y===c)||(anchors.includes(x)&&anchors.includes(y))
 }
-const pointName=(i:number,n:number)=>'ABCDEFGHJKLMNOPQRST'[i%n]+String(n-Math.floor(i/n))
-export function GoBoard({t,pos,disabled}:Props){
+export const pointName=(i:number,n:number)=>'ABCDEFGHJKLMNOPQRST'[i%n]+String(n-Math.floor(i/n))
+export function GoBoard({t,pos,disabled}:BoardProps){
   const [aim,setAim]=useState<number>()
   const {n,review}=pos.go!
   const [focus,setFocus]=useState((n*n-1)/2)
@@ -52,7 +53,7 @@ export function GoBoard({t,pos,disabled}:Props){
             x===0&&'left-edge',x===n-1&&'right-edge',y===0&&'top-edge',y===n-1&&'bottom-edge',
             a&&'aim',dead&&'dead',neutral&&'neutral'].filter(Boolean).join(' ')
           const label=pointName(i,n)+' '+(cell?cell==='b'?'黒石':'白石':'空き')+(dead?' 死に石':owner?owner==='b'?' 黒の地':' 白の地':review&&!cell?' 中立':'')
-          return <button key={i} className={cls} data-idx={i} aria-label={label} tabIndex={i===focus?0:-1} aria-disabled={disabled||!mark} type="button"
+          return <button key={i} className={cls} data-idx={i} aria-label={label} tabIndex={t&&i===focus?0:-1} aria-disabled={disabled||!mark} type="button"
             onFocus={()=>setFocus(i)} onKeyDown={e=>navigate(e,n,i)} onClick={()=>tap(i)}>
             {(cell||a)&&<span className={'stone '+(cell||who)}/>}
             {owner&&!dead&&<span className={'territory '+owner}/>}
@@ -98,7 +99,7 @@ export function Koma({piece,back=false}:{piece:string;back?:boolean}){
   return <span aria-hidden="true" className={'koma'+(back?' back':'')+(k===k.toUpperCase()?' red':'')}><span>{symbol}</span></span>
 }
 
-export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
+export function ShogiBoard({pos,t,disabled,reverse}:BoardProps&{reverse:boolean}){
   const [origin,setOrigin]=useState<number>()
   const [drop,setDrop]=useState<string>()
   const [pending,setPending]=useState<Action>()
@@ -110,10 +111,10 @@ export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
   function chooseHand(piece:string){
     setOrigin(undefined)
     setDrop(drop===piece?undefined:piece)
-    t.setError('')
+    t?.setError('')
   }
   function clear(){setOrigin(undefined);setDrop(undefined);setPending(undefined)}
-  function commit(action:Action){clear();t.move(action)}
+  function commit(action:Action){clear();t?.move(action)}
   function tap(i:number){
     if(disabled)return
     t.setError('')
@@ -137,7 +138,7 @@ export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
     const pieces=handOrder.filter(p=>hand[p]>0)
     const active=!disabled&&turn===s
     return <div className={'tray '+(active?'mine':'')} aria-label={sideName('shogi',s)+'の持ち駒'} role="group">
-      <span>{t.live?s===t.live.side?'自分':'相手':t.local?.cpu?s===t.local.cpu.human?'自分':'CPU':sideName('shogi',s)}の持ち駒</span>
+      <span>{t?.live?s===t.live.side?'自分':'相手':t?.local?.cpu?s===t.local.cpu.human?'自分':'CPU':sideName('shogi',s)}の持ち駒</span>
       {!pieces.length&&<small>なし</small>}
       <div className="in-hand">{pieces.map(p=><button key={p} disabled={!active} data-drop={p} aria-label={shogiNames[p]+' '+hand[p]+'枚を選ぶ'} aria-pressed={active&&drop===p} onClick={()=>chooseHand(p)}>
         <Koma piece={stone(s)+p}/>{hand[p]>1&&<b>{hand[p]}</b>}
@@ -155,7 +156,7 @@ export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
           const enabled=!disabled&&(own||target)
           const cls=['cell',i===origin&&'chosen',i===pos.last?.to&&'last',i===pos.last?.from&&'depart',target&&(v?'capture':'hint'),enabled&&'enabled',pos.check===i&&'check'].filter(Boolean).join(' ')
           const label=shogiSquare(i)+' '+(v?(v[0]==='b'?'先手':'後手')+' '+shogiNames[v[1]]:'空き')+(target?' 候補':'')
-          return <button key={j} type="button" data-idx={i} aria-disabled={!enabled} onClick={()=>tap(i)} className={cls} aria-label={label} tabIndex={focus===i?0:-1}
+          return <button key={j} type="button" data-idx={i} aria-disabled={!enabled} onClick={()=>tap(i)} className={cls} aria-label={label} tabIndex={t&&focus===i?0:-1}
             onFocus={()=>setFocus(i)} onKeyDown={e=>{if(e.key==='Escape')clear();else navigate(e,9,j)}}>
             {v&&<Koma piece={v} back={v[0]!==stone(near)}/>}
           </button>

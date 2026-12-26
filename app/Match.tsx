@@ -1,73 +1,18 @@
-import { useState, useMemo, useRef, type KeyboardEvent } from 'react'
+import {useState} from 'react'
+import {Field} from './Field'
 import { GoBoard, GoTotals, GoButtons, ShogiBoard, ShogiDeclare, Koma } from './JapaneseBoards'
 import { RotateCw, BookOpen, Flag, Undo2, Repeat2, Trophy, House, WifiOff, CircleAlert } from 'lucide-react'
-import { Chessman, pieceNames } from './Pieces'
+import { Chessman } from './Pieces'
 import { levelNames } from '../lib/cpu/level'
 import { Bot } from './Solo'
-import { other, score, promotionNeeded, sideName, legal, titles, size, square, type Position, type Side, type Action } from '../lib/game'
+import { other, score, sideName, titles, type Position, type Side } from '../lib/game'
 import type {useTable} from './useTable'
-import {Modal} from './Modal'
 import {ResultLink} from './Results'
 
 type Table=ReturnType<typeof useTable>
 export function Notice({text}:{text:string}){
   if(!text)return null
   return <p role="alert" className="notice"><CircleAlert size={18}/>{text}</p>
-}
-function Field({pos,disabled,reverse,move}:{pos:Position;disabled:boolean;reverse:boolean;move:(action:Action)=>void}){
-  const [from,setFrom]=useState<number>()
-  const [pending,setPending]=useState<Action>()
-  const [focus,setFocus]=useState(-1)
-  const grid=useRef<HTMLDivElement>(null)
-  const {cells,kind,last}=pos
-  const n=size(kind),chess=kind==='chess',go=kind==='gomoku'
-  const choices=useMemo(()=>new Set(legal(pos,from)),[pos,from])
-  const mine=pos.turn===0?'w':'b'
-  const display=(i:number)=>reverse?cells.length-1-i:i
-  const canClick=(i:number)=>!disabled&&!pos.outcome&&(choices.has(i)||chess&&cells[i][0]===mine)
-  function tap(i:number){
-    if(disabled||pos.outcome)return
-    if(chess&&cells[i][0]===mine){setFrom(from===i?undefined:i);return}
-    if(!choices.has(i)){setFrom(undefined);return}
-    if(chess&&from!==undefined){
-      const action={from,to:i}
-      if(promotionNeeded(pos,from,i)){setPending(action);return}
-      move(action)
-    }else move({to:i})
-    setFrom(undefined)
-  }
-  function navigate(e:KeyboardEvent,i:number){
-    if(e.key==='Escape'){setFrom(undefined);return}
-    const k=display(i), x=k%n, y=Math.floor(k/n)
-    const target:Record<string,number>={ArrowLeft:x>0?k-1:k,ArrowRight:x<n-1?k+1:k,ArrowUp:y>0?k-n:k,ArrowDown:y<n-1?k+n:k}
-    if(target[e.key]===undefined)return
-    e.preventDefault()
-    const next=display(target[e.key])
-    setFocus(next)
-    grid.current?.querySelector<HTMLButtonElement>('[data-idx="'+next+'"]')?.focus()
-  }
-  const first=focus===-1?(go?112:chess?(reverse?12:52):legal(pos)[0]??0):focus
-  return <div className={'board-frame '+kind}>
-    <div ref={grid} aria-label={titles[kind]+'の盤面'} role="group" className="grid">
-      {cells.map((_,j)=>{
-        const i=display(j), v=cells[i], x=i%n, y=Math.floor(i/n)
-        const active=canClick(i)
-        const isLast=last?.to===i
-        const hint=!go&&!disabled&&choices.has(i)
-        const star=go&&((x===7&&y===7)||([3,11].includes(x)&&[3,11].includes(y)))
-        const label=(go?String.fromCharCode(65+x)+(15-y):square(i))+' '+(v?(v[0]==='b'?'黒':'白')+(chess?pieceNames[v[1]]:'石'):'空き')+(hint?' 候補':'')
-        const flags=['cell',(x+y)%2?'odd':'',isLast?'last':'',last?.from===i?'depart':'',i===from?'chosen':'',active?'enabled':'',star?'star':'',pos.check===i?'check':'',pos.line?.includes(i)?'winning':'',hint?v?'capture':'hint':''].join(' ')
-        return <button type="button" className={flags} data-idx={i} key={j} aria-label={label} tabIndex={first===i?0:-1} aria-disabled={!active} onKeyDown={e=>navigate(e,i)} onFocus={()=>setFocus(i)} onClick={()=>tap(i)}>
-          {v&&(chess?<Chessman piece={v}/>:<span key={v} className={'stone '+v+(pos.flips?.includes(i)?' turned':'')}/>)}
-          {chess&&j%8===0&&<small className="rank">{8-y}</small>}
-          {chess&&j>=56&&<small className="file">{'abcdefgh'[x]}</small>}
-        </button>
-      })}
-    </div>
-    {pending&&<Modal title="昇格する駒を選ぶ" close={()=>setPending(undefined)}>
-      <div className="promote">{['q','r','b','n'].map(p=><button key={p} type="button" onClick={()=>{move({...pending,promotion:p});setPending(undefined);setFrom(undefined)}}><Chessman piece={mine+p}/>{pieceNames[p]}</button>)}</div>
-    </Modal>}
-  </div>
 }
 function status(pos:Position,side?:Side,cpu=false){
   if(pos.outcome){
@@ -116,7 +61,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const isDone=!!outcome
   return <main className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')}>
     <section className="match-heading">
-      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{'CPU・'+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
+      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
       <div className="board-tools">
         {kind==='shogi'&&local&&!cpu&&<button className="icon" aria-label="盤を反転" title="盤を反転" onClick={()=>setFlipped(!flipped)}><RotateCw size={19}/></button>}
         <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
@@ -156,9 +101,10 @@ export function Match({t,pos}:{t:Table;pos:Position}){
         {outcome&&<ResultLink t={t}/>}
         {outcome&&live&&!voted&&live.rematch.length>0&&<p>相手が再戦を希望しています。</p>}
         {outcome&&<button className="primary" disabled={busy||voted} onClick={()=>live?t.submit('rematch'):t.replay()}>
-          <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':'もう一度遊ぶ'}
+          <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}
         </button>}
         {cpu&&outcome&&<button className="sub change-level" onClick={()=>{
+          if(local?.practice){t.show('practice');return}
           t.home();if(pos.go)t.setGoSize(pos.go.n);t.open(kind,true)
         }}>強さ・手番を変更</button>}
         <div className="row">

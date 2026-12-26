@@ -2,28 +2,52 @@ import {Illegal,initial,other,play,type Action,type Kind,type Position} from './
 import type {GoSize} from './go.ts'
 import type {Opponent} from './cpu/level.ts'
 import {newResultId} from './results.ts'
+import {appendStep,beginLine,canPractice,type Line} from './replay.ts'
 
-export type Local={id?:string;pos:Position;history:Position[];cpu?:Opponent;updated?:number}
-export const start=(kind:Kind,n?:GoSize,cpu?:Opponent):Local=>({id:newResultId(),pos:initial(kind,n),history:[],cpu})
+export type Local={
+  id?:string;pos:Position;history:Position[];cpu?:Opponent;updated?:number
+  line?:Line;offsets?:number[];practice?:boolean
+}
+export const start=(kind:Kind,n?:GoSize,cpu?:Opponent):Local=>({
+  id:newResultId(),pos:initial(kind,n),history:[],offsets:[],cpu,line:beginLine()
+})
+export function practice(pos:Position,cpu:Opponent):Local{
+  if(!canPractice(pos))throw new Illegal()
+  return {id:newResultId(),pos,history:[],offsets:[],cpu,line:beginLine(pos),practice:true}
+}
+export function restart(t:Local):Local{
+  return t.practice&&t.line?.start&&t.cpu?practice(t.line.start,t.cpu):start(t.pos.kind,t.pos.go?.n,t.cpu)
+}
 
 export function cpuTurn(local:Local|null){
   return !!local?.cpu&&!local.pos.outcome&&!local.pos.go?.review&&local.pos.turn!==local.cpu.human
 }
 
-// A solo undo returns to the last human decision, including when an
-// automatic pass allowed the opponent to make several moves in a row.
+// Keep one line of moves, with a cursor for each undo snapshot. The line
+// remains complete even after older snapshots fall out of the undo window.
 export function localTurn(table:Local,a:Action,byCpu=false):Local{
   if(byCpu!==cpuTurn(table))throw new Illegal()
-  const {pos,cpu,history}=table
+  const {pos,cpu,history,offsets=[]}=table
   const actor=cpu?(byCpu?other(cpu.human):cpu.human):pos.turn
+  const old=table.line??beginLine(pos)
   let next=play(pos,a,actor)
-  if(cpu&&pos.go?.review&&a.control==='accept')next=play(next,a,other(actor))
+  let line=appendStep(old,pos,a,actor,next)
+  if(cpu&&pos.go?.review&&a.control==='accept'){
+    const final=play(next,a,other(actor))
+    line=appendStep(line,next,a,other(actor),final)
+    next=final
+  }
   const limit=pos.shogi?39:99
-  return {...table,pos:next,history:byCpu?history:[...history.slice(-limit),pos]}
+  return {...table,pos:next,line,history:byCpu?history:[...history.slice(-limit),pos],
+    offsets:byCpu?offsets:[...offsets.slice(-limit),old.steps.length]}
 }
 export function takeBack(t:Local):Local{
-  return t.history.length?{...t,pos:t.history[t.history.length-1],history:t.history.slice(0,-1)}:t
+  if(!t.history.length)return t
+  const pos=t.history[t.history.length-1],offsets=t.offsets??[]
+  const end=offsets[offsets.length-1]
+  const line=t.line&&end!==undefined?{...t.line,steps:t.line.steps.slice(0,end)}:beginLine(pos)
+  return {...t,pos,history:t.history.slice(0,-1),line,offsets:offsets.slice(0,-1)}
 }
 export function surrender(t:Local):Local{
-  return {...t,pos:{...t.pos,outcome:{winner:other(t.cpu?.human??t.pos.turn),reason:'投了'}}}
+  return {...t,line:t.line??beginLine(t.pos),pos:{...t.pos,outcome:{winner:other(t.cpu?.human??t.pos.turn),reason:'投了'}}}
 }

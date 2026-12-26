@@ -1,10 +1,11 @@
 import {games,type Kind,type Position,type Side} from './game.ts'
 import {levels,type Level} from './cpu/level.ts'
 import {goSizes,type GoSize} from './go.ts'
+import type {Line} from './replay.ts'
 import type {Local} from './local.ts'
 import type {Snapshot} from './rooms.ts'
 
-export const modes=['cpu','online','shared'] as const
+export const modes=['cpu','online','shared','practice'] as const
 export type Mode=typeof modes[number]
 export type Finish={id:string;at:number}
 export type Result=Finish&{
@@ -16,6 +17,7 @@ export type Result=Finish&{
   size?:GoSize
   ply:number
   reason:string
+  line?:Line
 }
 export type Summary={played:number;wins:number;losses:number;draws:number;rate:number|null}
 
@@ -23,20 +25,19 @@ export function newResultId(){
   return Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('')
 }
 
-// A result is a small, independent record. Exclude the full board,
-// previous moves and every room identifier or credential.
-function result(pos:Position,finish:Finish,mode:Mode,side:Side,level?:Level):Result|null{
+// Copy only gameplay data. Room identifiers and credentials stay out of history.
+function result(pos:Position,finish:Finish,mode:Mode,side:Side,level?:Level,line?:Line):Result|null{
   if(!pos.outcome)return null
   return {id:finish.id,at:finish.at,kind:pos.kind,mode,side,winner:pos.outcome.winner,
-    ...(level?{level}:{}),...(pos.go?{size:pos.go.n}:{}),ply:pos.ply,reason:pos.outcome.reason}
+    ...(line?{line}:{}),...(level?{level}:{}),...(pos.go?{size:pos.go.n}:{}),ply:pos.ply,reason:pos.outcome.reason}
 }
 export function localResult(game:Local,at=Date.now()){
   if(!game.id)return null
-  return result(game.pos,{id:game.id,at},game.cpu?'cpu':'shared',game.cpu?.human??0,game.cpu?.level)
+  return result(game.pos,{id:game.id,at},game.practice?'practice':game.cpu?'cpu':'shared',game.cpu?.human??0,game.cpu?.level,game.line)
 }
 export function onlineResult(live:Snapshot){
   if(!live.paired||!live.finished)return null
-  return result(live.game,live.finished,'online',live.side)
+  return result(live.game,live.finished,'online',live.side,undefined,live.line)
 }
 export function validResult(data:unknown):data is Result{
   const r=data as Result
@@ -44,7 +45,7 @@ export function validResult(data:unknown):data is Result{
     Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&
     games.includes(r.kind)&&modes.includes(r.mode)&&(r.side===0||r.side===1)&&
     (r.mode!=='shared'||r.side===0)&&(r.winner===0||r.winner===1||r.winner===null)&&
-    (r.mode==='cpu'?levels.some(l=>l===r.level):r.level===undefined)&&
+    ((r.mode==='cpu'||r.mode==='practice')?levels.some(l=>l===r.level):r.level===undefined)&&
     (r.kind==='go'?goSizes.some(n=>n===r.size):r.size===undefined)&&
     Number.isSafeInteger(r.ply)&&r.ply>=0&&typeof r.reason==='string'&&r.reason.length<=150
 }
@@ -69,4 +70,4 @@ export function summarize(rows:Result[],side?:Side):Summary{
   return {played:rows.length,wins,losses,draws,rate:decided?wins/decided:null}
 }
 export const rateText=(s:Summary)=>s.rate===null?'—':Math.round(s.rate*1000)/10+'%'
-export const byLevel=(rows:Result[],level:Level)=>summarize(rows.filter(r=>r.mode==='cpu'&&r.level===level))
+export const byLevel=(rows:Result[],level:Level,mode:'cpu'|'practice'='cpu')=>summarize(rows.filter(r=>r.mode===mode&&r.level===level))

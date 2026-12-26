@@ -1,8 +1,8 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type {GoSize} from '../lib/go'
-import { play, games, Illegal, type Kind, type Action } from '../lib/game'
-import {cpuTurn,localTurn,start,surrender,takeBack,type Local} from '../lib/local'
+import { play, games, Illegal, type Kind, type Action, type Position } from '../lib/game'
+import {cpuTurn,localTurn,practice,restart,start,surrender,takeBack,type Local} from '../lib/local'
 import {isOpponent,type Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
 import {localResult,newResultId,onlineResult} from '../lib/results'
@@ -10,17 +10,22 @@ import {useResults} from './useResults'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
 const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind
+const practiceKey=(kind:Kind)=>'banbiyori-practice-v1-'+kind
 export const preferenceKey=(kind:Kind)=>'banbiyori-settings-v1-'+kind
 export function lastOpponent(kind:Kind):Opponent{
   const saved=read<Opponent>(preferenceKey(kind))
   return isOpponent(saved)?saved:{level:'normal',human:0}
 }
+export function savedPractice(kind:Kind){
+  const t=read<Local>(practiceKey(kind))
+  return t?.practice&&t.pos?.kind===kind&&!t.pos.outcome&&isOpponent(t.cpu)&&Array.isArray(t.history)?t:null
+}
 function savedSoloGames(){
-  return games.map(kind=>read<Local>(cpuKey(kind)))
+  return games.flatMap(kind=>[read<Local>(cpuKey(kind)),savedPractice(kind)])
     .filter((t):t is Local=>!!t?.pos&&!t.pos.outcome&&isOpponent(t.cpu)&&Array.isArray(t.history))
     .sort((a,b)=>(b.updated??0)-(a.updated??0))
 }
@@ -93,7 +98,7 @@ export function useTable() {
     // A game resumed from a previous release may not have an ID yet.
     const next={...t,id:t.id??newResultId(),...(t.cpu?{updated:Date.now()}:{})}
     if(next.pos.outcome)record(localResult(next))
-    store(t.cpu?cpuKey(t.pos.kind):localKey,t.pos.outcome?null:next)
+    store(t.practice?practiceKey(t.pos.kind):t.cpu?cpuKey(t.pos.kind):localKey,t.pos.outcome?null:next)
     setLocal(next);setPanel(null);setError('');setCpuFailed(false)
   },[record])
   function startLocal(cpu?:Opponent){
@@ -101,11 +106,17 @@ export function useTable() {
     saveLocal(start(selected,selected==='go'?goSize:undefined,cpu))
     setRoomURL()
   }
+  function startPractice(position:Position,cpu:Opponent){
+    const next=practice(position,cpu)
+    home()
+    setSelected(position.kind)
+    saveLocal(next)
+  }
   function undo(){
     if(local?.history.length)saveLocal(takeBack(local))
   }
   function replay(){
-    if(local)saveLocal(start(local.pos.kind,local.pos.go?.n,local.cpu))
+    if(local)saveLocal(restart(local))
   }
   const thinking=cpuTurn(local)
   useEffect(()=>{
@@ -119,6 +130,7 @@ export function useTable() {
   const accept=useCallback((next:Live)=>{
     const old=previous.current
     if(old?.token===next.token && old.code===next.code && old.version>next.version)return
+    if(old?.token===next.token&&old.round!==next.round)setPanel(null)
     if(old!==next)previous.current=next
     setOffline(false)
     setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
@@ -232,7 +244,7 @@ export function useTable() {
     window.addEventListener('online',wake)
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept])
-  return {pos,live,local,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
+  return {pos,live,local,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startPractice,undo,show,panel,move,resign,
     join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

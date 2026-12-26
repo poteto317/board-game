@@ -1,11 +1,12 @@
 import type { GoSize } from './go'
+import {appendStep,beginLine,type Line} from './replay'
 import {newResultId,type Finish} from './results'
 import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game'
 
-type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish }
+type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
 type Row = {code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
 type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
-export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish }
+export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 const duration=24*60*60*1000
 const messages={
   update:'囲碁と将棋に対応した最新版で開き直してください。',
@@ -30,7 +31,8 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
 }
 function snapshot(row:Row,state:Stored,identity:string):Snapshot{
   return {code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
-    expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished}
+    expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished,
+    ...(state.finished&&state.line?{line:state.line}:{})}
 }
 async function handle(request:Request,db:D1Database) {
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')||
@@ -48,7 +50,7 @@ async function handle(request:Request,db:D1Database) {
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
-    const state:Stored={game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1}
+    const state:Stored={game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
     for(let i=0;i<6;i++){
       const code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)
       const row=await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
@@ -79,14 +81,18 @@ async function handle(request:Request,db:D1Database) {
   const side=id===row.host?state.hostSide:other(state.hostSide)
   if(cmd.op==='move'&&!state.game.outcome){
     if(state.game.turn!==side&&!state.game.go?.review)return failure('turn',403)
-    state.game=play(state.game,cmd.action,side)
+    const next=play(state.game,cmd.action,side)
+    state.line=appendStep(state.line??beginLine(state.game),state.game,cmd.action,side,next)
+    state.game=next
   }else if(cmd.op==='resign'&&!state.game.outcome) {
-    state.game.outcome={winner:other(side),reason:'投了'}
+    state.line??=beginLine(state.game)
+    state.game={...state.game,outcome:{winner:other(side),reason:'投了'}}
   }else if(cmd.op==='rematch'&&state.game.outcome){
     if(!state.rematch.includes(side))state.rematch.push(side)
     if(state.rematch.length===2){
       state.round++
       delete state.finished
+      state.line=beginLine()
       state.rematch=[]
       state.hostSide=other(state.hostSide)
       state.game=initial(state.game.kind,state.game.go?.n)

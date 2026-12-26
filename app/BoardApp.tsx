@@ -10,6 +10,7 @@ import {Match,Notice} from './Match'
 import {Rules,Help} from './Guide'
 import {Modal} from './Modal'
 import {ResultBook} from './Results'
+import {Practice} from './Practice'
 
 type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
@@ -84,7 +85,7 @@ function Lobby({t}:{t:Table}){
     </section>
     {!t.panel&&<Notice text={t.error}/>}
     {(t.resume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
-      {t.solos.map(save=><button key={save.pos.kind} className="link solo-continue" disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・CPU対戦を再開（{save.pos.ply}手）</button>)}
+      {t.solos.map(save=><button key={save.pos.kind+String(!!save.practice)} className={'link solo-continue'+(save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
       {t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・部屋 {t.resume.code} に戻る</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
@@ -97,6 +98,8 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
   if(p==='results')return <ResultBook t={t}/>
+  if(p==='practice'&&t.local?.line?.start)return <Practice t={t} pos={t.local.line.start}
+    level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
   if(p==='cpu-list')return <SoloList t={t}/>
   if(p==='cpu')return <SoloSetup t={t}/>
   if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
@@ -137,7 +140,8 @@ export default function BoardApp(){
   }
   useEffect(()=>{
     window.banbiyoriBack=()=>{
-      const modal=document.querySelector('dialog[open]')
+      const dialogs=document.querySelectorAll('dialog[open]')
+      const modal=dialogs[dialogs.length-1]
       if(modal){modal.dispatchEvent(new Event('cancel',{cancelable:true}));return true}
       if(t.pos){goHome();return true}
       return false

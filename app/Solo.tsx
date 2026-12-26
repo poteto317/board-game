@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Check,History,Play} from 'lucide-react'
-import {games,sideName,titles} from '../lib/game'
+import {games,sideName,titles,type Kind,type Side} from '../lib/game'
 import {levelNames,levels,type Level} from '../lib/cpu/level'
 import {goSizes} from '../lib/go'
 import {lastOpponent,type useTable} from './useTable'
@@ -39,7 +39,7 @@ export function SoloList({t}:Props){
   return <Modal title="CPUと対戦" close={()=>t.show(null)}>
     <div className="solo-list">
       {games.map(kind=>{
-        const saved=t.solos.find(s=>s.pos.kind===kind)
+        const saved=t.solos.find(s=>!s.practice&&s.pos.kind===kind)
         return <button key={kind} className={'solo-game '+kind} onClick={()=>t.open(kind,true)}>
           <Art kind={kind}/><b>{titles[kind]}</b>
           {saved&&<small><History size={15}/>{saved.pos.ply}手</small>}
@@ -48,6 +48,21 @@ export function SoloList({t}:Props){
       })}
     </div>
   </Modal>
+}
+export function LevelPicker({level,choose}:{level:Level;choose:(level:Level)=>void}){
+  return <div className="levels" role="group" aria-label="CPUの強さ">
+    {levels.map(l=><button key={l} className={'level '+l} aria-pressed={level===l} onClick={()=>choose(l)}>
+      <Bot level={l}/>{levelNames[l]}{level===l&&<Check size={16} strokeWidth={3} aria-hidden="true"/>}
+    </button>)}
+  </div>
+}
+export function SidePicker({kind,human,choose}:{kind:Kind;human:Side;choose:(side:Side)=>void}){
+  return <div className="side-picker" role="group" aria-label="あなたの手番">
+    {([0,1] as const).map(s=><button className="sub" key={s} aria-pressed={human===s} onClick={()=>choose(s)}>
+      {s===0?'先手':'後手'}{kind!=='shogi'&&<small>{sideName(kind,s)}</small>}
+      {human===s&&<Check size={17} strokeWidth={3} aria-hidden="true"/>}
+    </button>)}
+  </div>
 }
 const hints={
   reversi:'角をねらい、相手の置ける場所を減らします。',
@@ -61,7 +76,7 @@ export function SoloSetup({t}:Props){
   const [{level,human},setOptions]=useState(()=>lastOpponent(kind))
   const [confirm,setConfirm]=useState(false)
   const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),level)
-  const saved=t.solos.find(s=>s.pos.kind===kind)
+  const saved=t.solos.find(s=>!s.practice&&s.pos.kind===kind)
   if(confirm&&saved)return <Modal title="新しく始めますか？" close={()=>setConfirm(false)}>
     <p>{titles[kind]}のCPU対戦（{saved.pos.ply}手目）を上書きします。対戦成績はそのまま残ります。</p>
     <div className="row"><button className="sub" onClick={()=>setConfirm(false)}>キャンセル</button>
@@ -74,22 +89,13 @@ export function SoloSetup({t}:Props){
       </button>}
       <section>
         <h3>CPUの強さ</h3>
-        <div className="levels" role="group" aria-label="CPUの強さ">
-          {levels.map(l=><button key={l} className={'level '+l} aria-pressed={level===l} onClick={()=>setOptions({level:l,human})}>
-            <Bot level={l}/>{levelNames[l]}{level===l&&<Check size={16} strokeWidth={3} aria-hidden="true"/>}
-          </button>)}
-        </div>
+        <LevelPicker level={level} choose={level=>setOptions({level,human})}/>
         <p className="cpu-hint" aria-live="polite">{level==='easy'?'まずは気軽に。ルールを覚えたい人向け。':level==='normal'?'攻めと守りを練習したい人向け。':hints[kind]}</p>
         {scores.played>0&&<div className="personal-best" aria-live="polite"><b>これまでの成績</b><span>{scores.wins}勝 {scores.losses}敗 {scores.draws}分</span><strong>勝率 {rateText(scores)}</strong></div>}
       </section>
       <section>
         <h3>あなたの手番</h3>
-        <div className="side-picker" role="group" aria-label="あなたの手番">
-          {([0,1] as const).map(s=><button className="sub" key={s} aria-pressed={human===s} onClick={()=>setOptions({human:s,level})}>
-            {s===0?'先手':'後手'}{kind!=='shogi'&&<small>{sideName(kind,s)}</small>}
-            {human===s&&<Check size={17} strokeWidth={3} aria-hidden="true"/>}
-          </button>)}
-        </div>
+        <SidePicker kind={kind} human={human} choose={human=>setOptions({level,human})}/>
       </section>
       {kind==='go'&&<Sizes t={t}/>}
       <button className="primary start-cpu" onClick={()=>saved?setConfirm(true):t.startLocal({level,human})}>

@@ -2,6 +2,7 @@
 @import "./japan.css";
 @import "./solo.css";
 @import "./results.css";
+@import "./replay.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
