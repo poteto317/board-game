@@ -1,0 +1,151 @@
+import {useEffect,useRef,useState} from 'react'
+import {ArrowRight,Check,ChevronLeft,ChevronRight,GraduationCap,List,Medal,Play,RotateCcw} from 'lucide-react'
+import {games,titles,type Kind} from '../lib/game'
+import {courses} from '../lib/tutorial/courses'
+import {firstOpen,toSummary} from '../lib/tutorial/progress'
+import {completeLesson,progressConflict,readDone,temporaryDone} from '../lib/tutorial/storage'
+import {Art} from './Pieces'
+import {Modal} from './Modal'
+import {usePlayer} from './usePlayer'
+import {TutorialLesson} from './TutorialLesson'
+
+type Progress=Record<Kind,string[]>
+type Page=number|'index'|'summary'
+const intro:Record<Kind,string>={
+  reversi:'石をはさんで裏返す',
+  gomoku:'相手を止めて5つ並べる',
+  chess:'駒の動きからチェックメイトまで',
+  shogi:'駒の向きから成り、持ち駒、詰みまで',
+  go:'9路盤で石の取り方から得点計算まで'
+}
+
+function Meter({kind,count}:{kind:Kind;count:number}){
+  const total=courses[kind].length
+  return <span className="tutorial-meter">
+    <progress aria-label={titles[kind]+'の進み具合'} value={count} max={total}/>
+    <span>{count===total?<><Check size={15}/>完了</>:count+' / '+total+'問'}</span>
+  </span>
+}
+
+function Courses({all,choose}:{all:Progress;choose:(kind:Kind)=>void}){
+  return <div className="tutorial-courses">
+    <p>ゲームを選んで、盤を動かしながら遊び方を覚えよう。</p>
+    {games.map(kind=><button key={kind} data-course={kind} className="tutorial-course" onClick={()=>choose(kind)}>
+      <Art kind={kind}/>
+      <span className="tutorial-course-label">
+        <b>{titles[kind]}</b><small>{intro[kind]}</small>
+        <Meter kind={kind} count={all[kind].length}/>
+      </span>
+      <ChevronRight size={20}/>
+    </button>)}
+  </div>
+}
+
+function Index({kind,done,go}:{kind:Kind;done:string[];go:(i:number)=>void}){
+  const lessons=courses[kind],start=firstOpen(lessons,done)
+  const chapters=[...new Set(lessons.map(l=>l.chapter))]
+  return <div className="tutorial-index">
+    <div className="tutorial-banner">
+      <Art kind={kind}/>
+      <div><h3>{titles[kind]}</h3><p>{intro[kind]}</p><Meter kind={kind} count={done.length}/></div>
+    </div>
+    <button className="tutorial-start primary" onClick={()=>go(Math.max(0,start))}>
+      {start<0?<><RotateCcw size={18}/>最初から復習する</>:<><Play size={17} fill="currentColor"/>
+        {done.length?'続きから学ぶ（'+(start+1)+'問目）':'最初から始める'}</>}
+    </button>
+    <p className="tutorial-index-note">好きな問題から選べます。練習用の例図で、成績には残りません。</p>
+    {chapters.map((chapter,order)=><section key={chapter}>
+      <h3>第{order+1}章　{chapter}</h3>
+      {lessons.map((l,i)=>l.chapter===chapter&&<button key={l.id} data-lesson={l.id} onClick={()=>go(i)}
+        className={'tutorial-row'+(done.includes(l.id)?' finished':'')}>
+        <span className="tutorial-number">{done.includes(l.id)?<Check aria-label="完了" size={17}/>:i+1}</span>
+        <span>{l.title}</span><ChevronRight size={17}/>
+      </button>)}
+    </section>)}
+  </div>
+}
+
+function Summary({kind,count,start,go,play}:{kind:Kind;count:number;start:number;go:(page:Page)=>void;play:()=>void}){
+  return <div className="tutorial-summary">
+    <Medal size={60} strokeWidth={1.6}/>
+    <h3>{start<0?titles[kind]+'の全問クリア！':'ここまでの振り返り'}</h3>
+    <p>{courses[kind].length}問中、{count}問を学びました。</p>
+    {start<0?<button className="tutorial-play primary" onClick={play}>{titles[kind]}の対戦方法を選ぶ<ArrowRight size={18}/></button>:
+      <button className="primary" onClick={()=>go(start)}>残りの問題へ<ArrowRight size={18}/></button>}
+    <button className="link" onClick={()=>go('index')}><List size={19}/>目次に戻る</button>
+  </div>
+}
+
+function SyncNotice({kind,temporary}:{kind?:Kind;temporary:boolean}){
+  const sync=usePlayer()?.sync
+  const message=kind&&progressConflict(kind)?'別の画面の記録と重なり、このゲームの進み具合を保存できませんでした。':
+    temporary?'進み具合を保存できません。この画面では続けられます。':
+    sync==='conflict'?'別の画面で更新された記録があります。古い内容は上書きしていません。':
+    sync==='retry'?'同期できませんでした。自動で再試行します。':''
+  return message?<p className="tutorial-sync" role="status">{message}</p>:null
+}
+
+function loadProgress(){
+  return Object.fromEntries(games.map(kind=>[kind,readDone(kind)])) as Progress
+}
+
+type Props={initialKind?:Kind;close:()=>void;open:(kind:Kind)=>void}
+export function Tutorial({initialKind,close,open}:Props){
+  const [kind,select]=useState(initialKind)
+  const [all,update]=useState(loadProgress)
+  const [page,setPage]=useState<Page>('index')
+  const [attempt,retry]=useState(0)
+  const [next,setNext]=useState<Page>()
+  const [failed,setFailed]=useState<Kind[]>([])
+  const content=useRef<HTMLDivElement>(null)
+  const atStep=typeof page==='number'
+  const lessons=kind?courses[kind]:[]
+  const done=kind?all[kind]:[]
+  const title=kind&&atStep?titles[kind]+'　'+(page+1)+' / '+lessons.length:'チュートリアル'
+
+  useEffect(()=>{
+    const el=content.current
+    if(!el)return
+    const dialog=el.closest('dialog')
+    if(dialog)dialog.scrollTop=0
+    el.focus({preventScroll:true})
+  },[kind,page,attempt])
+  useEffect(()=>{
+    if(next===undefined)return
+    const nav=content.current?.querySelector('.tutorial-nav')
+    if(nav)nav.scrollIntoView({block:'nearest'})
+  },[next])
+  function go(to:Page){
+    setNext(undefined)
+    setPage(to)
+    retry(n=>n+1)
+  }
+  function complete(){
+    if(!kind||!atStep||next!==undefined)return
+    const {before,after,saved}=completeLesson(kind,done,lessons[page].id)
+    setNext(toSummary(lessons,before,page)?'summary':page+1)
+    update({...all,[kind]:after})
+    setFailed(list=>saved?list.filter(k=>k!==kind):[...new Set([...list,kind])])
+  }
+  const back=kind&&(atStep?<button className="link" onClick={()=>go('index')}><List size={18}/>目次</button>:
+    page==='index'?<button className="link" onClick={()=>select(undefined)}><ChevronLeft size={17}/>一覧</button>:null)
+  return <Modal className={'tutorial'+(atStep?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
+    <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
+      aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
+      <SyncNotice kind={kind} temporary={kind?failed.includes(kind)||temporaryDone(kind):false}/>
+      {!kind?<Courses all={all} choose={select}/>:
+        page==='index'?<Index kind={kind} done={done} go={go}/>:
+        page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:
+        <>
+          <TutorialLesson key={attempt} lesson={lessons[page]} solved={complete}/>
+          <div className="tutorial-nav">
+            <button className="link" onClick={()=>go(page===0?'index':page-1)}><ChevronLeft size={18}/>{page===0?'目次へ':'前へ'}</button>
+            <button className="link" onClick={()=>go(page)}><RotateCcw size={16}/>やり直す</button>
+            <button className="tutorial-next primary" disabled={next===undefined} onClick={()=>next!==undefined&&go(next)}>
+              {next==='summary'?'まとめへ':'次へ'}<ArrowRight size={18}/>
+            </button>
+          </div>
+        </>}
+    </div>
+  </Modal>
+}
