@@ -7,7 +7,7 @@ type Marks={view:Comparison;move:Action;better?:Action;reply?:Action}
 
 // The overlay shares the grid's square and rotation. It never intercepts
 // input or alters pieces, selections, game rules or the saved position.
-function Marks({marks,n,reverse,stones}:{marks:Marks;n:number;reverse:boolean;stones:boolean}){
+export function Marks({marks,n,reverse,stones}:{marks:Marks;n:number;reverse:boolean;stones:boolean}){
   function centre(i:number){
     const j=reverse?n*n-1-i:i
     return [j%n+.5,Math.floor(j/n)+.5]
@@ -28,7 +28,8 @@ function Marks({marks,n,reverse,stones}:{marks:Marks;n:number;reverse:boolean;st
     </g>
   }
   const {view,move,better,reply}=marks
-  return <svg className="review-marks" viewBox={'0 0 '+n+' '+n} aria-hidden="true">
+  const active=view==='actual'?move:view==='reply'?reply:view==='better'?better:undefined
+  return <svg className="review-marks" data-from={active?.from} data-to={active?.to} viewBox={'0 0 '+n+' '+n} aria-hidden="true">
     {(view==='actual'||view==='before')&&mark(move,'#d6baff')}
     {(view==='better'||view==='before')&&mark(better,'#57ffce')}
     {view==='reply'&&mark(reply,'#ff9970')}

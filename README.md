@@ -20,6 +20,15 @@
 - CPUは端末内で動作します。Android版は初回から、Web版はオンラインで最初の読み込みと保存が終わった後にオフラインで使えます。
 - 囲碁ではプレイヤーがパスするとCPUもパスします。地の確認で死に石とセキを指定し、「この結果で終局」を押します。「対局を再開」も選べます。
 
+### 対局中のヒント（1.6）
+
+CPU対戦と棋譜からの練習では、自分の手番に「ヒント」を押せます。すべてのゲームで、相手の強さに関係なく同じ局面には同じ候補を提案します。回数に制限はありません。
+
+- 緑の印が打つ場所や移動先です。チェスと将棋では矢印で移動元も示します。持ち駒を打つ場合は使う駒にも印が付きます。
+- 手の名前と理由を読み、「手順を見る」で着手前・着手後を比較できます。応手があるときは一例を表示します。五目並べで二つの勝ち筋ができる場合は、相手が片方を止めた後の勝ち方も確認できます。
+- 「対局に戻る」で元の盤に戻ります。自動では着手しません。ヒントの表示や手順の確認で対局、棋譜、成績は変わりません。別の手を指しても構いません。
+- 着手や「一手戻す」でヒントは閉じます。CPUの手番、地の確認、終局後、1台での対人戦やオンライン対戦では使えません。端末内での短い先読みなので、提案は目安です。
+
 ### 対戦成績
 
 ホーム上部のトロフィーか終局画面の「対戦成績」を押します。対戦方法とゲームを選ぶと、通算の勝ち・負け・引き分け・勝率と、新しい対局から順に履歴を確認できます。
@@ -65,14 +74,14 @@ CPU対戦の強さにかかわらず同じ基準で比較します。オセロ�
 Node.js 22.13以降のx64環境を使用します。Windows on ARMではローカルのCloudflare環境に対応するx64版Node.jsを使います。
 
 1. npm ci で依存関係を導入します。
-2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦と分析のWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
+2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦・分析・ヒントのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
 3. npm run build でWeb版を生成します。
 4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行してデータベースを準備します。
 5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案や応手例の合法性を検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs test/hints.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案やヒントと応手例の合法性を検証します。
 - npx tsc --noEmit で型を検証します。
 - ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
 - node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
@@ -80,6 +89,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 - node --experimental-strip-types test/results-browser.mjs で実際の終局と再開・再戦、node test/results-online.mjs で両者の結果と重複防止、node test/results-storage.mjs で保存制限・複数タブ、node test/results-layout.mjs で成績画面の表示と履歴の絞り込みを検証します。テストはそれぞれ独立したブラウザ環境を使用します。
 - node --experimental-strip-types test/replay-browser.mjs で全5ゲームの終局、棋譜再生、練習の中断・再開や再戦、node --experimental-strip-types test/replay-layout.mjs で表示を検証します。ローカルURLの後ろに offline または webkit を指定すると、通信を切ったChromeまたはWebKitでも確認できます。
 - node --experimental-strip-types test/analysis-browser.mjs で全5ゲームの自動分析、手番切替、実戦・改善案・応手の比較、直前からの練習と履歴を検証します。URLの後ろに offline、webkit、fallback を指定できます。127.0.0.1 のURLで webkit offline を併用すると、dist/client を検証用に配信し、読み込み後に配信を停止して調べます。node --experimental-strip-types test/analysis-layout.mjs では画面の幅と盤の縦横比を確認します。
+- node --experimental-strip-types test/hints-browser.mjs で全ゲームの両手番、ヒントの表示・取り消し、応手例、保存データと操作の独立性を確認します。URLの後ろに full（全30設定）、offline、webkit、fallback を指定できます。node --experimental-strip-types test/hint-layout.mjs で練習局面の詰み、持ち駒、成り、囲碁の確定操作、縦・横画面を確認します。node --experimental-strip-types test/hint-lifecycle.mjs はヒントの中断、手番変更後に届く応答、応答が不正または遅い場合の再計算を確認します。
 - 盤の画像を作り直す場合は work/ を作成します。Windowsで art/glyphs.ps1 を実行して駒の文字を準備し、go run art/covers.go art/japan.go 1220 42 の後に node scripts/art.mjs を実行します。
 
 ## Android
@@ -97,5 +107,7 @@ CPUの手は lib/cpu/engine.ts が各ゲームの思考処理を呼んで決定�
 棋譜を記録・復元する処理は lib/replay.ts にあります。通常の棋譜には採用された手を順に保存し、練習や旧版から再開した対局では開始局面も保存します。再生時に同じゲームルールを使うため、手番、持ち駒、コウ、キャスリング、同一局面の履歴も引き継がれます。オンラインではサーバーで手を確定したときに記録し、終局後に参加者へ棋譜を返します。
 
 盤面の判定は lib/game.ts・lib/go.ts・lib/shogi.ts、対戦の更新処理は lib/rooms.ts にあります。オンラインではサーバーが手番と合法手、盤面のバージョンを確認します。端末に保存した対戦用のランダムな識別子は招待URLに含めません。サーバーは照合用のハッシュを保持します。ライブラリのライセンスはアプリのヘルプから確認できます。
+
+ヒントは lib/hint/ にあります。app/useHint.ts から対戦相手とは別のWeb Workerに現在の局面だけを渡します。Web Workerが使えない場合は同じ処理を画面側で行います。候補、応手、その次の手は通常と同じルールで検証し、別の盤で表示します。計算中に局面が変わると処理を中断します。ヒントは端末の外へ送信せず、棋譜にも書き込みません。
 
 分析は lib/review/ にあります。app/useAnalysis.ts が終局画面と分析画面で同じ計算を共有し、最近の12局分をメモリに保持します。ブラウザを閉じても元の棋譜が残り、次に開いたときに再計算できます。分析用の通信は行いません。Web Workerが無効な環境は短い処理に分けて実行します。

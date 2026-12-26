@@ -1,14 +1,12 @@
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
-await build({
-  entryPoints:['lib/cpu/worker.ts'],outfile:'public/cpu-v1.js',bundle:true,
-  target:['chrome90','safari15.4'],platform:'browser',minify:true,legalComments:'inline'
-})
-await build({
-  entryPoints:['lib/review/worker.ts'],outfile:'public/review-v1.js',bundle:true,
-  target:['chrome90','safari15.4'],platform:'browser',minify:true,legalComments:'inline'
-})
+for(const engine of ['cpu','review','hint']){
+  await build({
+    entryPoints:['lib/'+engine+'/worker.ts'],outfile:'public/'+engine+'-v1.js',bundle:true,
+    target:['chrome90','safari15.4'],platform:'browser',minify:true,legalComments:'inline'
+  })
+}
 const result=await build({
   stdin:{contents:`import {createRoot} from 'react-dom/client'
 import BoardApp from './app/BoardApp'
@@ -26,7 +24,7 @@ const notices=await Promise.all(libraries.map(async name=>{
   return name.split('/')[0]+'\n\n'+await readFile('node_modules/'+name,'utf8')
 }))
 await writeFile('public/licenses.txt',notices.join('\n\n==================\n\n'))
-const files=['/offline.html','/cpu-v1.js','/review-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
+const files=['/offline.html','/cpu-v1.js','/review-v1.js','/hint-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
 const hash=createHash('sha256')
 for(const file of files)hash.update(await readFile('public'+file))
 const prefix='banbiyori-shell-'

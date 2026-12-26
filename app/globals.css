@@ -4,6 +4,7 @@
 @import "./results.css";
 @import "./replay.css";
 @import "./analysis.css";
+@import "./hint.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

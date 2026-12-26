@@ -36,7 +36,7 @@ export function chains(cells:string[],points:Point[]){
   }
   return at
 }
-function rank(pos:Position,points:Point[],strong:boolean){
+export function rank(pos:Position,points:Point[],strong:boolean){
   const {cells,turn}=pos
   const team=stone(turn),enemy=stone(other(turn)),at=chains(cells,points)
   const ranked:{to:number;score:number;next:Position}[]=[]
@@ -112,14 +112,19 @@ function rank(pos:Position,points:Point[],strong:boolean){
   }
   return ranked.sort((a,b)=>b.score-a.score)
 }
+export function goGrid(n:number){
+  let points=layouts.get(n)
+  if(!points){points=grid(n);layouts.set(n,points)}
+  return points
+}
+
 const pass:Action={to:-1,control:'pass'}
 export function go(pos:Position,search:Search):Action{
   const {passes,n}=pos.go!
   // A pass by the human proposes scoring. They can edit dead groups
   // or resume before accepting, including on a very early pass.
   if(passes)return pass
-  let points=layouts.get(n)
-  if(!points){points=grid(n);layouts.set(n,points)}
+  const points=goGrid(n)
   const strong=search.level==='hard'
   const moves=rank(pos,points,strong)
   const best=moves[0]

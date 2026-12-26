@@ -101,7 +101,7 @@ export function Koma({piece,back=false}:{piece:string;back?:boolean}){
   return <span aria-hidden="true" className={'koma'+(back?' back':'')+(k===k.toUpperCase()?' red':'')}><span>{symbol}</span></span>
 }
 
-export function ShogiBoard({pos,t,disabled,reverse,overlay}:BoardProps&{reverse:boolean}){
+export function ShogiBoard({pos,t,disabled,reverse,overlay,hintDrop}:BoardProps&{reverse:boolean;hintDrop?:string}){
   const [origin,setOrigin]=useState<number>()
   const [drop,setDrop]=useState<string>()
   const [pending,setPending]=useState<Action>()
@@ -142,7 +142,7 @@ export function ShogiBoard({pos,t,disabled,reverse,overlay}:BoardProps&{reverse:
     return <div className={'tray '+(active?'mine':'')} aria-label={sideName('shogi',s)+'の持ち駒'} role="group">
       <span>{t?.live?s===t.live.side?'自分':'相手':t?.local?.cpu?s===t.local.cpu.human?'自分':'CPU':sideName('shogi',s)}の持ち駒</span>
       {!pieces.length&&<small>なし</small>}
-      <div className="in-hand">{pieces.map(p=><button key={p} disabled={!active} data-drop={p} aria-label={shogiNames[p]+' '+hand[p]+'枚を選ぶ'} aria-pressed={active&&drop===p} onClick={()=>chooseHand(p)}>
+      <div className="in-hand">{pieces.map(p=><button key={p} disabled={!active} data-drop={p} data-suggested={active&&hintDrop===p||undefined} aria-label={shogiNames[p]+' '+hand[p]+'枚を選ぶ'} aria-pressed={active&&drop===p} onClick={()=>chooseHand(p)}>
         <Koma piece={stone(s)+p}/>{hand[p]>1&&<b>{hand[p]}</b>}
       </button>)}</div>
     </div>

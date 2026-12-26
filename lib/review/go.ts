@@ -1,10 +1,9 @@
 import {Illegal,play,stone,type Position,type Action} from '../game.ts'
 import {placeGo} from '../go.ts'
 import {pointName} from '../notation.ts'
-import {chains,grid} from '../cpu/go.ts'
+import {chains,goGrid} from '../cpu/go.ts'
 import type {Insight} from './types.ts'
 
-const boards=new Map<number,ReturnType<typeof grid>>()
 const pass:Action={to:-1,control:'pass'}
 const only=(s:Set<number>)=>s.values().next().value!
 
@@ -19,9 +18,7 @@ function take(pos:Position,to:number){
 
 export function reviewGo(before:Position,after:Position):Insight{
   const n=before.go!.n,side=before.turn,team=stone(side)
-  let gridPoints=boards.get(n)
-  if(!gridPoints){gridPoints=grid(n);boards.set(n,gridPoints)}
-  const points=gridPoints
+  const points=goGrid(n)
   const name=(i:number)=>i===-1?'パス':pointName(i,n)
   const at=after.last!.to
   if(at===-1&&before.go!.passes)return {grade:'normal',title:'連続パスで地を確認',

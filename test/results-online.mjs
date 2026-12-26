@@ -59,6 +59,7 @@ try{
   await guest.goto(invite,{waitUntil:'domcontentloaded'})
   await click(guest,'dialog .join-form button')
   await both(p=>p.locator('.board-frame.gomoku').waitFor())
+  await both(async p=>assert.equal(await p.locator('.hint-button,.hint-card').count(),0))
   await click(host,'.cell[data-idx="112"]')
   await both(p=>p.getByText('1手',{exact:true}).first().waitFor())
   await check(0)

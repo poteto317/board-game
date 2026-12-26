@@ -117,7 +117,8 @@ public final class MainActivity extends Activity {
                 case "app.webmanifest": mime = "application/manifest+json"; break;
                 case "favicon.svg": mime = "image/svg+xml"; break;
                 case "cpu-v1.js":
-                case "review-v1.js": mime = "application/javascript"; break;
+                case "review-v1.js":
+                case "hint-v1.js": mime = "application/javascript"; break;
                 case "licenses.txt": mime = "text/plain"; break;
                 default: return deny();
             }
