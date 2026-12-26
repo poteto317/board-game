@@ -97,7 +97,7 @@
   color: #cccee3;
 }
 .player-privacy svg {color: #8ce5d2; margin-top: 3px}
-.player-body .player-login,.player-body .player-exit,.invite-login {
+.player-body .player-login,.friends-login .player-login,.player-body .player-exit,.invite-login {
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DatabaseSync} from 'node:sqlite'
-import {readFileSync} from 'node:fs'
+import {storage} from './room-db.mjs'
 import {playerApi} from '../lib/player/api.ts'
 import {actorFor} from '../lib/player/access.ts'
 import {profileHeader,nameFor} from '../lib/player/identity.ts'
@@ -13,29 +12,6 @@ import {start,localTurn,takeBack,practice} from '../lib/local.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {onlineResult} from '../lib/results.ts'
 
-// Exercise the migration SQL and the real request handlers against fresh,
-// in-memory data. The identity argument stands for the authenticated server
-// context; no network, mock HTTP authentication route or real credentials.
-function storage(){
-  const sqlite=new DatabaseSync(':memory:')
-  for(const name of ['0000_fuzzy_shiva','0001_lively_captain_flint']){
-    sqlite.exec(readFileSync(new URL('../drizzle/'+name+'.sql',import.meta.url),'utf-8'))
-  }
-  return {
-    prepare(sql){
-      const s=sqlite.prepare(sql)
-      let args=[]
-      return {
-        bind(...a){args=a;return this},
-        async first(){return s.get(...args)??null},
-        async all(){return {results:s.all(...args)}},
-        async run(){return {meta:s.run(...args)}}
-      }
-    },
-    batch:items=>Promise.all(items.map(x=>x.run())),
-    close:()=>sqlite.close()
-  }
-}
 const base='https://board.example'
 const user=n=>({userId:'fixture-user-'+n,email:'private'+n+'@example.test',fullName:'Private Name '+n})
 const [a,b,c]=[user(1),user(2),user(3)]

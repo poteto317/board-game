@@ -11,7 +11,7 @@ interface InstallEvent extends Event {
 }
 declare global{
   interface Window{
-    Banbiyori?:{shareInvite:(code:string)=>void;openAccount?:()=>boolean}
+    Banbiyori?:{shareInvite:(code:string)=>void;openAccount?:()=>boolean;openFriends?:()=>boolean}
     banbiyoriBack?:()=>boolean
   }
 }

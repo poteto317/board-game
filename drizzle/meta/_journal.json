@@ -15,6 +15,13 @@
       "when": 1798307804509,
       "tag": "0001_lively_captain_flint",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798311946399,
+      "tag": "0002_superb_garia",
+      "breakpoints": true
     }
   ]
 }

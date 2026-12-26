@@ -15,6 +15,10 @@ import {Weakness} from './Weakness'
 import {DailyShortcut} from './DailyStatus'
 import {PlayerButton,PlayerDialog,PlayerGate} from './Player'
 import {loginPath,usePlayer} from './usePlayer'
+import {FriendButton,FriendNews} from './FriendControls'
+import {FriendDialog} from './Friends'
+import {FriendWaiting} from './FriendWaiting'
+import {useFriends,type Friends} from './useFriends'
 import {Practice} from './Practice'
 
 type Table=ReturnType<typeof useTable>
@@ -70,7 +74,8 @@ function CodeForm({t}:{t:Table}){
     <button type="submit" className="primary" disabled={!t.ready||t.busy}>{t.busy?<LoaderCircle size={20} className="spin"/>:<UsersRound size={20}/>}参加する</button>
   </form>
 }
-function Lobby({t}:{t:Table}){
+function Lobby({t,friends}:{t:Table;friends:Friends}){
+  const showResume=t.resume&&(!t.resume.inviteId||friends.offline||friends.highlight?.invite?.id!==t.resume.inviteId)
   return <main className="lobby">
     <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg>
       <DailyShortcut t={t}/>
@@ -78,6 +83,7 @@ function Lobby({t}:{t:Table}){
       <button className="drill-open" disabled={t.busy} onClick={()=>t.show('drill')}><Puzzle size={20}/>次の一手</button>
       <button className="solo-shortcut" disabled={t.busy} onClick={()=>t.show('cpu-list')}><Bot/>CPUと対戦</button>
     </div>
+    <FriendNews t={t} friends={friends}/>
     <section aria-label="ゲーム一覧" className="covers">
       {games.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
         <Art kind={kind}/>
@@ -92,20 +98,21 @@ function Lobby({t}:{t:Table}){
     </section>
     </section>
     {!t.panel&&<Notice text={t.error}/>}
-    {(t.resume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
+    {(showResume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
       {t.solos.map(save=><button key={save.pos.kind+String(!!save.practice)} className={'link solo-continue'+(save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
-      {t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・部屋 {t.resume.code} に戻る</button>}
+      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
   </main>
 }
 
-function Panels({t,install}:{t:Table;install?:()=>void}){
+function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends}){
   const player=usePlayer()
   const p=t.panel,kind:Kind=t.pos?.kind||t.selected
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
+  if(p==='friends'||p==='chooseFriend')return <FriendDialog t={t} friends={friends}/>
   if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
@@ -126,6 +133,9 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
       <Art kind={kind}/>
       {kind==='go'&&<Sizes t={t}/>}
       <button className="cpu-entry" disabled={t.busy} onClick={()=>t.show('cpu')}><Bot/><span><b>CPUと対戦</b><small>ひとりで遊ぶ・強さは3段階</small></span></button>
+      <button className="mode-friend" disabled={t.busy} onClick={()=>t.show('chooseFriend')}><UsersRound/>
+        <span><b>フレンドを招待</b><small>部屋番号なしで対戦{!player&&'・ログインが必要'}</small></span>
+      </button>
       <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
         <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
       </button>
@@ -148,6 +158,7 @@ export default function BoardApp(){
 
 function Game(){
   const t=useTable()
+  const friends=useFriends(t)
   const sound=useSound(t)
   const device=useDevice()
   function goHome(){
@@ -172,6 +183,7 @@ function Game(){
         <button className="brand" aria-label="盤日和 ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>盤日和</button>
         <nav aria-label="設定">
           {!t.pos&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
+          {!t.pos&&<FriendButton t={t} friends={friends}/>}
           {!t.pos&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
           {!device.installed&&!t.pos&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
           <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
@@ -179,7 +191,7 @@ function Game(){
         </nav>
       </div>
     </header>
-    {waiting?<Waiting t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t}/>}
-    <Panels t={t} install={device.install}/>
+    {waiting?(t.live?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
+    <Panels t={t} friends={friends} install={device.install}/>
   </div>
 }

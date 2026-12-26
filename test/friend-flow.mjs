@@ -1,0 +1,316 @@
+import {randomUUID} from 'node:crypto'
+import assert from 'node:assert/strict'
+import {chromium,webkit} from 'playwright-core'
+import {games,titles} from '../lib/game.ts'
+
+// Only a local Worker can receive these synthetic Sites identities.
+const url='http://127.0.0.1:8820/'
+const origin=new URL(url).origin
+const wk=process.argv.includes('webkit')
+const shots=process.argv.includes('shots')
+const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
+const alice='qa-'+randomUUID(),bob='qa-'+randomUUID()
+const errors=[],pages=[]
+const open=(p,s)=>p.locator(s).first().waitFor()
+const click=(p,s)=>p.locator(s).first().click()
+const close=p=>click(p,'.friends-dialog [aria-label="閉じる"]')
+const visible=(p,s,text)=>p.locator(s).filter({hasText:text}).first().waitFor()
+const shot=async(p,label)=>{
+  if(shots)await p.screenshot({path:'work/ff-'+label+'.png',animations:'disabled'})
+}
+const sleepForPaint=p=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+const headers=id=>id?{'oai-authenticated-user-id':id,'oai-authenticated-user-email':'friend@example.invalid'}:{}
+async function device(id,width=390){
+  const ctx=await browser.newContext({locale:'ja-JP',timezoneId:'Asia/Tokyo',isMobile:true,hasTouch:true,deviceScaleFactor:1,
+    viewport:{width,height:844},extraHTTPHeaders:headers(id),serviceWorkers:process.argv.includes('shell')?'allow':'block'})
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+  const p=await ctx.newPage()
+  pages.push(p)
+  p.setDefaultTimeout(26000)
+  p.setDefaultNavigationTimeout(65000)
+  p.on('pageerror',e=>errors.push(e.message))
+  p.on('response',r=>{if(r.status()>=400&&r.url().startsWith(url+'api/'))console.log('API',new URL(r.url()).pathname,r.status())})
+  await p.goto(url+'?account=1',{waitUntil:'domcontentloaded'})
+  return p
+}
+const name='すもももももももものうち'
+async function signup(p){
+  await p.locator('.player-name input').fill(name)
+  await click(p,'.player-submit')
+  await open(p,'.player-button.personal')
+  await click(p,'.friends-open')
+  await open(p,'.friend-empty')
+  const tag=await p.locator('.my-number bdi').innerText()
+  assert.match(tag,/^#[A-F0-9]{5}-[A-F0-9]{5}$/)
+  await close(p)
+  return tag
+}
+const pair=async(a,b)=>{
+  const [ta,tb]=await Promise.all([signup(a),signup(b)])
+  assert.notEqual(ta,tb)
+  await click(a,'.friends-open')
+  await click(a,'.add-by-number')
+  await a.locator('#friend-tag').fill(tb.replace(/[#-]/g,'').toLowerCase())
+  await click(a,'.friend-add button[type=submit]')
+  await visible(a,'.friend-found',tb)
+  await shot(a,'found')
+  await click(a,'.request-friend')
+  await visible(a,'.friend-row.outgoing',tb)
+  await shot(a,'sent')
+  await close(a)
+  await visible(b,'.friend-news',ta)
+  await shot(b,'home')
+  await click(b,'.friend-news button')
+  await visible(b,'.friend-row.incoming',ta)
+  await shot(b,'request')
+  await click(b,'.accept-request')
+  await visible(b,'.friend-row.friend',ta)
+  await close(b)
+  await click(a,'.friends-open')
+  await visible(a,'.friend-row.friend',tb)
+  await shot(a,'list')
+  await close(a)
+  console.log('Same name, distinct tags, exact search and unsolicited request on recipient lobby, approve PASS')
+  return [ta,tb]
+}
+async function send(a,kind,fromGame=false){
+  if(fromGame){
+    await click(a,'.game-card.'+kind)
+    if(kind==='go')await a.locator('.sizes').getByText('13路').click()
+    await click(a,'.mode-friend')
+  }else await click(a,'.friends-open')
+  await click(a,'.friend-row.friend .choose-game')
+  if(!fromGame)await click(a,'.friend-game.'+kind)
+  assert.equal(await a.locator('.friend-game.'+kind).getAttribute('aria-pressed'),'true')
+  if(kind==='go'){
+    if(!fromGame)await a.locator('.sizes').getByText('13路').click()
+    await visible(a,'.send-invite','13路')
+  }
+  await shot(a,'select-'+kind)
+  await click(a,'.send-invite')
+  await open(a,'.friend-wait')
+  assert.equal(await a.locator('.qr,.room-code').count(),0)
+  assert.match(a.url(),/\?match=[a-f0-9-]+$/)
+  await shot(a,'waiting-'+kind)
+}
+async function ready(b,kind){
+  await click(b,'.friends-open')
+  await visible(b,'.friend-row.received',titles[kind])
+  if(kind==='go')await visible(b,'.friend-row.received','13路')
+  await shot(b,'invite-'+kind)
+}
+const match=async(p,tag)=>{
+  await visible(p,'.match-opponent',tag)
+  await visible(p,'.match-mode','フレンド対戦')
+  assert.ok(!p.url().includes('room='))
+}
+const saved=p=>p.locator('.player-button i[data-status=saved]').waitFor({state:'attached'})
+const home=async p=>{
+  await click(p,'.match-actions .row .sub:last-child')
+  await open(p,'.player-button.personal')
+  await saved(p)
+}
+async function flow(){
+  const a=await device(alice,390),b=await device(bob,360)
+  const [ta,tb]=await pair(a,b)
+  const both=fn=>Promise.all([a,b].map(fn))
+  const moves={go:[84],shogi:[56,47],gomoku:[112],chess:[52,36],reversi:[19]}
+  for(const kind of games){
+    await send(a,kind,['go','chess','shogi'].includes(kind))
+    await visible(a,'.friend-wait',tb)
+    if(kind==='reversi'){
+      await visible(b,'.friend-news',titles[kind])
+      await shot(b,'invite-banner')
+      await a.reload({waitUntil:'domcontentloaded'})
+      await open(a,'.friend-wait')
+      await click(a,'.friend-wait .primary')
+      await open(a,'.player-button.personal')
+      await click(a,'.friends-open')
+      await click(a,'.resume-invite')
+      await open(a,'.friend-wait')
+    }
+    await ready(b,kind)
+    await click(b,'.accept-invite')
+    await Promise.all([match(a,tb),match(b,ta)])
+    if(kind==='chess'){
+      await b.reload({waitUntil:'domcontentloaded'})
+      await match(b,ta)
+    }
+    if(kind==='go')assert.equal(await a.locator('.board-frame .cell').count(),169)
+    await shot(b,'match-'+kind)
+    for(const i of moves[kind])await click(a,'.cell.enabled[data-idx="'+i+'"]')
+    if(kind==='go')await click(a,'.confirm-point button')
+    await both(p=>p.getByText('1手',{exact:true}).first().waitFor())
+    await click(a,'.match-actions .row .sub:nth-last-child(2)')
+    await click(a,'dialog .danger')
+    await both(p=>open(p,'.result-link'))
+    await both(async p=>{
+      await click(p,'.result-link')
+      await visible(p,'.past-opponent',p===a?tb:ta)
+      assert.deepEqual(await p.locator('.counters b').allTextContents(),p===a?['0','1','0']:['1','0','0'])
+      await click(p,'.result-book .modal-head .icon')
+      await home(p)
+    })
+    console.log(kind,'invite, accept, play, correct result for each account PASS')
+  }
+  await click(a,'.friends-open')
+  await click(a,'.friend-row.friend .unfriend')
+  await click(a,'.remove-friend')
+  await open(a,'.friend-empty')
+  await click(b,'.friends-open')
+  await open(b,'.friend-empty')
+  await both(async p=>assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k!=='banbiyori-player-mode')),[]))
+  console.log('Removal affects both accounts, no friend data in guest storage PASS')
+}
+async function exchange(){
+  const a=await device(alice,1366),b=await device(bob,320)
+  const [ta,tb]=await pair(a,b)
+  await click(a,'.game-card.gomoku')
+  await click(a,'.mode.online')
+  await open(a,'.room-code b')
+  const code=await a.locator('.room-code b').innerText()
+  await click(a,'.wait-heading .link')
+  const original=()=>visible(a,'.resumes',code)
+  await original()
+  await send(a,'chess')
+  await click(a,'.friend-wait .primary')
+  await visible(a,'.friend-news','参加待ち')
+  await original()
+  await ready(b,'chess')
+  await click(b,'.decline-invite')
+  await open(b,'.friend-row.friend')
+  await close(b)
+  await a.locator('.friend-news').waitFor({state:'hidden'})
+  await original()
+  await send(a,'shogi')
+  await click(a,'.friend-wait .cancel-room')
+  await original()
+  await send(a,'go')
+  await click(a,'.friend-wait .primary')
+  await visible(a,'.friend-news','参加待ち')
+  await shot(a,'sent-banner')
+  await click(a,'.friend-news button')
+  await open(a,'.friend-wait')
+  await click(a,'.friend-wait .primary')
+  await original()
+  await ready(b,'go')
+  await click(b,'.accept-invite')
+  await match(b,ta)
+  await visible(a,'.friend-news','対戦中')
+  await shot(a,'playing-banner')
+  await click(a,'.friend-news button')
+  await match(a,tb)
+  console.log('Decline, cancel, pending and playing banner, original numbered room preserved PASS')
+}
+
+async function transfer(){
+  const a=await device(alice,820),b=await device(bob)
+  const [ta,tb]=await pair(a,b)
+  await b.context().close()
+  await send(a,'shogi',true)
+  const waiting=a.url()
+  await a.context().close()
+
+  // The invitee can receive the invitation after being offline on a
+  // different device. Changing the signed-in account must hide it.
+  const moved=await device(bob,360)
+  await visible(moved,'.friend-news',ta)
+  await ready(moved,'shogi')
+  await moved.context().setExtraHTTPHeaders(headers(alice))
+  await click(moved,'.refresh-friends')
+  await open(moved,'.player-screen .player-login')
+  assert.equal(await moved.locator('.friends-dialog,.my-number,.friend-news').count(),0)
+  assert.ok(!(await moved.locator('body').innerText()).includes(ta))
+  await moved.context().close()
+
+  // A different player with the same public name cannot open the match.
+  const stranger=await device('qa-'+randomUUID(),390)
+  await signup(stranger)
+  await stranger.goto(waiting,{waitUntil:'domcontentloaded'})
+  await open(stranger,'.lobby .notice')
+  assert.equal(await stranger.locator('.match-opponent,.friend-wait,.friend-news').count(),0)
+  assert.ok(!(await stranger.locator('body').innerText()).includes(tb))
+  await stranger.context().close()
+
+  const receiver=await device(bob,360)
+  await visible(receiver,'.friend-news',ta)
+  await click(receiver,'.friend-news button')
+  await click(receiver,'.accept-invite')
+  await match(receiver,ta)
+  const host=await device(alice,390)
+  await visible(host,'.friend-news','対戦中')
+  await click(host,'.friend-news button')
+  await match(host,tb)
+  await click(host,'.cell.enabled[data-idx="56"]')
+  await click(host,'.cell.enabled[data-idx="47"]')
+  await receiver.getByText('1手',{exact:true}).first().waitFor()
+  console.log('Offline delivery, device switch, session change, other player denied, host returns PASS')
+}
+
+async function layout(){
+  const a=await device(alice),b=await device(bob,320)
+  const faults=[]
+  const sizes=[[320,568],[355,660],[360,740],[379,830],[390,844],[406,794],[430,900],[476,780],[511,680],[581,780],[670,420],[731,801],[820,410],[946,768],[1050,840],[1081,800],[1366,890]]
+  async function measure(p,view){
+    for(const [width,height] of sizes){
+      await p.setViewportSize({width,height})
+      await sleepForPaint(p)
+      await p.waitForTimeout(95)
+      const result=await p.evaluate(()=>{
+        const issues=[]
+        const root=document.querySelector('dialog[open]')||document.documentElement
+        if(root.scrollWidth>root.clientWidth+1)issues.push('body '+root.scrollWidth+'/'+root.clientWidth)
+        for(const el of root.querySelectorAll('.lobby-top,nav,.my-number,.friend-news,.friend-person,.friend-row,.friend-actions,.friend-game,.friend-wait,button:not(.game-card),input,.friend-invitation')){
+          const r=el.getBoundingClientRect()
+          if(!r.width)continue
+          if(r.right>innerWidth+2||r.left<-1)issues.push(el.className+' bounds '+Math.round(r.left)+' to '+Math.round(r.right))
+          if(el.scrollWidth>el.clientWidth+2)issues.push(el.className+' too wide '+el.scrollWidth+'/'+el.clientWidth)
+        }
+        const x=root.querySelector('.lobby-top .brand')?.getBoundingClientRect()
+        const nav=root.querySelector('.lobby-top nav')?.getBoundingClientRect()
+        if(x&&nav&&x.right>nav.left+1)issues.push('overlap')
+        return issues
+      })
+      if(result.length)faults.push(view+' '+width+' '+result.join(', '))
+      if([320,390,1366].includes(width))await shot(p,view+'-'+width)
+    }
+  }
+  await measure(a,'signup')
+  await pair(a,b)
+  await measure(a,'header')
+  await click(a,'.friends-open')
+  await open(a,'.friend-row.friend')
+  await measure(a,'friends')
+  await click(a,'.add-by-number')
+  await measure(a,'add')
+  await click(a,'.back-friends')
+  await click(a,'.choose-game')
+  await click(a,'.friend-game.go')
+  await a.locator('.sizes').getByText('13路').click()
+  await measure(a,'choose')
+  await click(a,'.send-invite')
+  await open(a,'.friend-wait')
+  await measure(a,'wait')
+  await visible(b,'.friend-news','囲碁')
+  await measure(b,'incoming')
+  await ready(b,'go')
+  await measure(b,'respond')
+  console.log('Layout faults',faults.length,faults.slice(0,10))
+  assert.deepEqual(faults,[])
+  console.log('Friends, waiting, invite and add layout from 320 to 1366 PASS')
+}
+try{
+  if(process.argv.includes('layout'))await layout()
+  else if(process.argv.includes('exchange'))await exchange()
+  else if(process.argv.includes('transfer'))await transfer()
+  else await flow()
+  assert.deepEqual(errors,[])
+  console.log('Friend flow',wk?'WebKit':'Chrome','PASS')
+}catch(error){
+  for(const p of pages)if(!p.isClosed()){
+    console.log('UI',(await p.locator('body').innerText().catch(()=>'-')).slice(-440))
+    await p.screenshot({path:'work/ff-failed-'+(wk?'wk-':'')+pages.indexOf(p)+'.png'}).catch(()=>{})
+  }
+  console.log('Errors',errors.slice(-2))
+  throw error
+}finally{await browser.close()}

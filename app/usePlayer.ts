@@ -9,8 +9,8 @@ const exitEvent='banbiyori-player-exit'
 const server=()=>undefined
 export const usePlayer=()=>useSyncExternalStore(watchPlayer,playerState,server)
 export const logoutPath=chatGPTSignOutPath('/?account=out')
-export function loginPath(room?:string){
-  return chatGPTSignInPath('/?account=1'+(room&&/^\d{6}$/.test(room)?'&room='+room:''))
+export function loginPath(room?:string,friends=false){
+  return chatGPTSignInPath('/?account=1'+(friends?'&friends=1':room&&/^\d{6}$/.test(room)?'&room='+room:''))
 }
 
 export function beginExit(){

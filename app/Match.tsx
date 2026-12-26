@@ -77,7 +77,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const isDone=!!outcome
   return <main data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')}>
     <section className="match-heading">
-      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
+      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
       <div className="board-tools">
         {kind==='shogi'&&local&&!cpu&&<button className="icon" aria-label="盤を反転" title="盤を反転" onClick={()=>setFlipped(!flipped)}><RotateCw size={19}/></button>}
         <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>

@@ -11,9 +11,11 @@ import {profileHeader} from '../lib/player/identity'
 import {packGame,suspendedKey,unpackGame} from '../lib/player/suspended'
 import {useResults} from './useResults'
 import type { Snapshot } from '../lib/rooms'
+import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'friends'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+type Resume=Pick<Live,'code'|'expires'>&{game:Pick<Position,'kind'>;token?:string;inviteId?:string}
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
 const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind
@@ -52,8 +54,8 @@ function store(key:string,data:unknown) {
     // or put a signed position in the anonymous resume store.
     if(key.startsWith('seat-'))return
     if(key===savedKey&&data){
-      const {code,expires,game}=data as Live
-      player.write(key,JSON.stringify({code,expires,game:{kind:game.kind}}))
+      const {code,expires,game,invitation}=data as Live
+      player.write(key,JSON.stringify({code,expires,game:{kind:game.kind},inviteId:invitation?.id}))
     }else player.write(key,data===null?null:suspendedKey(key)?packGame(data as Local):JSON.stringify(data))
     return
   }
@@ -78,16 +80,18 @@ async function request(op:string,ticket:string,fields:Record<string,unknown>):Pr
       throw new RoomError('session','ログインを確認してください。')
     }
     if(!res.ok)throw new RoomError(data.error,data.message||'通信できませんでした。')
-    if(op!=='cancel'&&!data.game)throw new Error()
+    if(!['cancel','cancelInvite','declineInvite'].includes(op)&&!data.game)throw new Error()
     return {...data,token:ticket}
   }catch(e){
     if(e instanceof RoomError)throw e
     throw new RoomError('network','通信できません。接続を確認してもう一度お試しください。')
   }finally{clearTimeout(timeout)}
 }
-function setRoomURL(code?:string){
+function setRoomURL(code?:string,inviteId?:string){
   const url=new URL(location.href)
-  if(code)url.searchParams.set('room',code)
+  if(inviteId)url.searchParams.set('match',inviteId)
+  else url.searchParams.delete('match')
+  if(code&&!inviteId)url.searchParams.set('room',code)
   else url.searchParams.delete('room')
   if(location.href!==url.href)history.replaceState(history.state,'',url)
 }
@@ -100,7 +104,7 @@ export function useTable() {
   const [local,setLocal]=useState<Local|null>(null)
   const [panel,setPanel]=useState<Panel>(null)
   const [code,setCode]=useState('')
-  const [resume,setResume]=useState<Pick<Live,'code'|'expires'>&{game:Pick<Position,'kind'>;token?:string}|null>(null)
+  const [resume,setResume]=useState<Resume|null>(null)
   const [savedLocal,setSavedLocal]=useState<Local|null>(null)
   const [solos,setSolos]=useState<Local[]>([])
   const [quick,setQuick]=useState(false)
@@ -119,7 +123,7 @@ export function useTable() {
   function home(){
     epoch.current++
     setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
-    setResume(read<Live>(savedKey));setSavedLocal(read<Local>(localKey))
+    setResume(read<Resume>(savedKey));setSavedLocal(read<Local>(localKey))
     setSolos(savedSoloGames());setCpuFailed(false)
   }
   const saveLocal=useCallback((t:Local)=>{
@@ -162,7 +166,9 @@ export function useTable() {
     if(old!==next)previous.current=next
     setOffline(false)
     setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
-    store(savedKey,next)
+    // A pending invitation is already resumable in Friends. Preserve the
+    // previous match until both players have taken their seats.
+    if(!next.invitation||next.paired)store(savedKey,next)
     store('seat-'+next.code,next.token)
     if(next.game.outcome)record(onlineResult(next))
   },[record])
@@ -172,31 +178,46 @@ export function useTable() {
     lock.current=true;setError('');setBusy(true)
     try{await task()}catch(e){
       if(epoch.current!==id)return
-      if(e instanceof RoomError&&['missing','denied'].includes(e.code)){
-        const stored=read<Live>(savedKey)
-        if(stored?.code===new URL(location.href).searchParams.get('room')){store(savedKey,null);setResume(null)}
+      if(e instanceof RoomError&&['missing','denied','inviteGone'].includes(e.code)){
+        const stored=read<Resume>(savedKey),params=new URL(location.href).searchParams
+        if(stored&&(stored.code===params.get('room')||stored.inviteId===params.get('match'))){
+          store(savedKey,null);setResume(null)
+        }
+        if(params.has('match'))setRoomURL()
       }
       setError(e instanceof Error?e.message:'もう一度お試しください。')
     }finally{lock.current=false;setBusy(false)}
   },[])
-  const connect=useCallback((op:'create'|'join'|'read',key:string,kind?:Kind,room?:string,size?:GoSize)=>run(async()=>{
+  const connect=useCallback((op:'create'|'join'|'read'|'invite'|FriendRoomAction,key:string,fields:Record<string,unknown>)=>run(async()=>{
     const current=epoch.current
-    const next=await request(op,key,{kind,code:room,size})
+    const next=await request(op,key,fields)
     if(epoch.current!==current)return
-    previous.current=null;accept(next);setPanel(null);setRoomURL(next.code)
+    if(op==='declineInvite'||op==='cancelInvite'){
+      const last=read<Resume>(savedKey)
+      if(last?.inviteId===fields.inviteId){store(savedKey,null);setResume(null)}
+      return
+    }
+    previous.current=null;accept(next);setPanel(null);setRoomURL(next.code,next.invitation?.id)
   }),[accept,run])
+  function invite(friendId:string,kind:Kind){
+    return connect('invite','',{friendId,kind,size:kind==='go'?goSize:undefined})
+  }
+  function invited(op:FriendRoomAction,inviteId:string){
+    return connect(op,'',{inviteId})
+  }
   function join(){
     if(!/^\d{6}$/.test(code)){setError('6桁の部屋番号を入力してください。');return}
     const key=read<string>('seat-'+code)||token()
     // Persist the ticket before joining so a lost response can be retried from this device.
     store('seat-'+code,key)
-    void connect('join',key,undefined,code)
+    void connect('join',key,{code})
   }
-  function create(){void connect('create',token(),selected,undefined,selected==='go'?goSize:undefined)}
+  function create(){void connect('create',token(),{kind:selected,size:selected==='go'?goSize:undefined})}
   function resumeRoom(){
     if(!resume)return
-    setRoomURL(resume.code)
-    void connect('read',resume.token??'',undefined,resume.code)
+    setRoomURL(resume.code,resume.inviteId)
+    if(resume.inviteId)void invited('openInvite',resume.inviteId)
+    else void connect('read',resume.token??'',{code:resume.code})
   }
   function submit(op:'move'|'cancel'|'rematch'|'resign',action?:Action) {
     if(!live)return
@@ -205,7 +226,10 @@ export function useTable() {
       const next=await request(op,live.token,{code:live.code,version:live.version,action})
       if(epoch.current!==id)return
       setPanel(null)
-      if(op==='cancel'){store(savedKey,null);store('seat-'+live.code,null);home()}
+      if(op==='cancel'){
+        if(read<Resume>(savedKey)?.code===live.code)store(savedKey,null)
+        store('seat-'+live.code,null);home()
+      }
       else accept(next)
     })
   }
@@ -233,11 +257,22 @@ export function useTable() {
     if(last&&last.expires>Date.now())setResume(last)
     else if(last)store(savedKey,null)
     if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
-    const id=new URL(location.href).searchParams.get('room')
+    const url=new URL(location.href)
+    const id=url.searchParams.get('room'),inviteId=url.searchParams.get('match')
+    if(activeBook()&&validId(inviteId)){
+      void connect('openInvite','',{inviteId})
+      return
+    }
+    if(activeBook()&&url.searchParams.get('friends')==='1'){
+      url.searchParams.delete('friends')
+      history.replaceState(history.state,'',url)
+      setPanel('friends')
+      return
+    }
     if(id&&/^\d{6}$/.test(id)){
       setCode(id)
       setPanel('join')
-      if(last?.code===id && last.expires>Date.now())void connect('read',last.token??'',undefined,id)
+      if(last?.code===id && last.expires>Date.now())void connect('read',last.token??'',{code:id})
     }
   },[connect,record])
   const room=live?.code,key=live?.token
@@ -258,7 +293,9 @@ export function useTable() {
       }catch(e){
         if(disposed)return
         if(e instanceof RoomError&&['denied','missing'].includes(e.code)){
-          store(savedKey,null);home();setError(e.message);return
+          const ended=previous.current?.invitation&&!previous.current.paired
+          if(read<Resume>(savedKey)?.code===room)store(savedKey,null)
+          home();setError(ended?'招待は終了しました。相手が見送ったか、招待の期限が切れています。':e.message);return
         }
         setOffline(true);failures++
       }finally{
@@ -275,6 +312,6 @@ export function useTable() {
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept])
   return {pos,live,local,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startPractice,undo,show,panel,move,resign,
-    join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
+    join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

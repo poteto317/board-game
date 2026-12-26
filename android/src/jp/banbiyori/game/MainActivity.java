@@ -82,7 +82,13 @@ public final class MainActivity extends Activity {
         // Keep authentication and account play in a browser-backed Custom
         // Tab. No OAuth page, credentials or cookies enter the game WebView.
         @JavascriptInterface public boolean openAccount() {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "/?account=1"));
+            return launchAccount(false);
+        }
+        @JavascriptInterface public boolean openFriends() {
+            return launchAccount(true);
+        }
+        private boolean launchAccount(boolean friends) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "/?account=1" + (friends ? "&friends=1" : "")));
             intent.addCategory(Intent.CATEGORY_BROWSABLE);
             Bundle extra = new Bundle();
             extra.putBinder("android.support.customtabs.extra.SESSION", null);

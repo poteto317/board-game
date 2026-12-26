@@ -45,3 +45,21 @@ export async function authorize(request:Request,db:D1Database,actor:Actor|null):
   const profile=await readCard(db,actor)
   return profile?{...actor,profile}:problem('no_profile',403)
 }
+
+export async function readPayload(request:Request,keep:boolean,maxRequest:number){
+  if(!request.body)return
+  if(Number(request.headers.get('content-length'))>maxRequest){
+    await request.body.cancel()
+    return
+  }
+  const reader=request.body.getReader(),decode=keep?new TextDecoder():null
+  let size=0,body=''
+  for(;;){
+    const chunk=await reader.read()
+    if(chunk.done)break
+    size+=chunk.value.length
+    if(size>maxRequest){await reader.cancel();return}
+    if(decode)body+=decode.decode(chunk.value,{stream:true})
+  }
+  if(decode)return body+decode.decode()
+}

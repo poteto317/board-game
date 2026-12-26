@@ -29,16 +29,16 @@ function Privacy(){
   </p>
 }
 
-function SignIn({room}:{room?:string}){
+export function SignIn({room,friends=false}:{room?:string;friends?:boolean}){
   const [blocked,failed]=useState(false)
   if(window.Banbiyori?.openAccount)return <>
     <p>ログインすると、端末のブラウザでアカウント版を開きます。アプリに戻るとゲストで遊べます。</p>
     <button className="primary player-login" onClick={()=>{
-      try{failed(!window.Banbiyori?.openAccount?.())}catch{failed(true)}
+      try{failed(!(friends&&window.Banbiyori?.openFriends?window.Banbiyori.openFriends():window.Banbiyori?.openAccount?.()))}catch{failed(true)}
     }}><LogIn size={20}/>ブラウザでログイン</button>
     {blocked&&<p role="alert">ブラウザを開けません。端末のブラウザから盤日和を開いてログインしてください。</p>}
   </>
-  return <a className="primary player-login" target="_top" href={loginPath(room)}><LogIn size={20}/>ChatGPTでログイン</a>
+  return <a className="primary player-login" target="_top" href={loginPath(room,friends)}><LogIn size={20}/>ChatGPTでログイン</a>
 }
 
 function Exit(){
@@ -181,7 +181,7 @@ export function PlayerGate({children}:{children:ReactNode}){
   return <Page>
     <h1>{offline?'記録を開けません':state.page==='login'?'ログインが必要です':'ログインが終了しました'}</h1>
     <p>{offline?'接続を確認して、もう一度お試しください。ゲストで遊んでもログアウトはされません。共有端末では再接続後にログアウトしてください。':'自分の記録を開くには、ChatGPTでログインしてください。'}</p>
-    {offline?<button className="primary" onClick={()=>location.reload()}>再試行</button>:<SignIn room={new URL(location.href).searchParams.get('room')??undefined}/>}
+    {offline?<button className="primary" onClick={()=>location.reload()}>再試行</button>:<SignIn room={new URL(location.href).searchParams.get('room')??undefined} friends={new URL(location.href).searchParams.get('friends')==='1'}/>}
     <button onClick={guestHome} className="sub player-guest">ゲストで遊ぶ</button>
     {offline&&<Exit/>}
   </Page>

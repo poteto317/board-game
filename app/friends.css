@@ -1,0 +1,224 @@
+/* Friends, requests and private matches */
+.top nav .friends-open {
+  position:relative; min-height:42px; gap:7px; padding:5px 14px;
+  border:1px solid #6ae2c457; border-radius:22px; color:#9af3dc;
+  background:#5fdec310; font-size:.94rem; font-weight:700; white-space:nowrap;
+}
+.top nav .friends-open b {
+  position:absolute; right:0; top:-9px; min-width:21px; padding:1px 5px;
+  border-radius:14px; background:#ffcf85; color:#332039; border:2px solid #191a2c;
+  line-height:1.35; font-size:.79rem; font-variant-numeric:tabular-nums;
+}
+.friend-news {
+  display:flex; align-items:center; gap:16px; padding:13px 19px; margin-bottom:18px;
+  background:linear-gradient(116deg,#203e43,#21283d 78%); border:1px solid #67debd66;
+  border-radius:18px;
+}
+.friend-news>svg {color:#96efda}
+.friend-news .cover,.friend-invitation .cover {width:68px; border-radius:10px; flex:none}
+.friend-news>div {display:grid; min-width:0; gap:3px; overflow-wrap:anywhere}
+.friend-news span {font-size:.94rem; color:#e1e3f6}
+.friend-news bdi,.friend-news small {color:#b2e5db; font-size:.875rem; white-space:nowrap}
+.friend-news small {margin-left:9px}
+.friend-news button.sub,.friends-body button.primary,.friends-body button.sub {
+  min-height:44px; border-radius:12px; padding:10px 16px; font-size:.95rem; gap:6px;
+}
+.friend-news button.sub {margin-left:auto; flex:none; background:#98efd9; color:#133839}
+.mode-friend {
+  text-align:left; justify-content:flex-start; border-radius:16px; padding:16px;
+  background:linear-gradient(112deg,#234347,#273646); gap:14px; color:#aff7e5;
+  box-shadow:inset 0 0 0 1px #82f5d541;
+}
+.mode-friend svg {width:28px; height:28px}
+.mode-friend b,.mode-friend small {display:block}
+.mode-friend b {font-size:1.12rem}
+.mode-friend small {margin-top:4px; line-height:1.5; color:#cae6e2}
+
+.friends-dialog {width:min(540px,calc(100vw - 28px))}
+.friends-dialog .modal-head h2 {display:flex; align-items:center; gap:10px; color:var(--ink)}
+.friends-dialog .modal-head h2 svg {color:#9af3dc}
+.friends-dialog .modal-head .refresh-friends {margin-left:auto}
+.friends-dialog .modal-panel {padding-top:0}
+.friends-dialog .modal-head {
+  position:sticky; top:0; padding-block:14px 12px; margin-bottom:5px; z-index:2;
+  background:var(--panel);
+}
+.friends-body,.friend-group,.challenge,.friend-found,.friends-login,.friend-add form,.friend-add {
+  display:grid; min-width:0; grid-template-columns:minmax(0,1fr); gap:15px;
+}
+.friends-body small,.friend-wait small {color:#c3c5db; font-size:.89rem; line-height:1.55}
+.my-number {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px;
+  padding:14px 16px; border:1px solid #7be6cc4f; border-radius:16px;
+  background:linear-gradient(120deg,#234341,#243041 90%);
+}
+.my-number>div {display:grid; gap:2px}
+.my-number small {color:#b4e2da}
+.my-number bdi,.friend-person small,.friend-news bdi {
+  font-family:ui-monospace,Consolas,monospace; font-variant-numeric:tabular-nums;
+}
+.my-number bdi {color:#eefffc; font-size:1.24rem; font-weight:700; letter-spacing:.04em; user-select:all; -webkit-user-select:all}
+.my-number button.sub {background:#8df0d920; color:#a8f6df; padding-inline:12px}
+.friends-body .add-by-number {background:#38354e; color:#e0d7ff; border:1px solid #c6b3ff40}
+.friend-person {min-width:0; display:flex; align-items:center; gap:11px}
+.friend-person>div {min-width:0; display:grid; gap:2px; overflow-wrap:anywhere}
+.friend-avatar {
+  flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:50%;
+  color:#18333c; font-size:1.24rem; font-weight:800; background:linear-gradient(135deg,#c4fce8,#59cfb7);
+}
+.friend-person b {font-size:1.04rem}
+.friend-person small {color:#c3c7e0; font-size:.93rem; white-space:nowrap}
+.friend-empty {
+  display:grid; justify-items:center; text-align:center; gap:10px; padding:20px 7px 8px;
+}
+.friend-empty>svg {color:#a1f0db}
+.friend-empty h3,.friend-group h3 {margin:0}
+.friend-empty p {max-width:24em; font-size:1rem}
+.friend-group {gap:9px; padding-top:4px}
+.friend-group h3 {color:#f1efff; font-size:1rem}
+.friend-group h3 span {color:#bbafec; margin-left:4px}
+.friend-row,.friend-found {
+  display:grid; gap:12px; padding:14px; border-radius:16px;
+  background:#191c2d; border:1px solid #c9baff26;
+}
+.friend-row.friend,.friend-row.outgoing {grid-template-columns:minmax(0,1fr) auto; align-items:center}
+.friend-row.received,.friend-row.incoming {background:#1c3039; border-color:#87dac359}
+.friend-invitation {display:flex; align-items:center; border-top:1px solid var(--rim); padding-top:12px; gap:12px}
+.friend-invitation>div {display:grid; gap:2px}
+.friend-actions {display:flex; align-items:center; gap:8px}
+.friend-actions button:not(.icon) {flex:1; white-space:nowrap}
+.friend-actions .icon {color:#b8b8d4; flex:none; width:38px}
+.friend-row .friend-actions .primary,.friend-found .primary,.challenge .send-invite {background:#97edd7; color:#153338}
+.friend-add form {gap:9px}
+.friend-add form label {font-weight:700}
+.friend-add form>div {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:9px}
+.friend-add input {height:49px; width:100%; padding-inline:13px; font-size:1.07rem; letter-spacing:.03em}
+.friend-add form .primary {height:49px}
+.friend-retry,.friend-success,.friend-loading {
+  display:flex; align-items:center; padding:10px 13px; background:#302e4a; border-radius:13px;
+  color:#e5defc; gap:9px; line-height:1.6;
+}
+.friend-success {background:#234342; color:#a0f5de}
+.friend-retry {color:#ffe1b9}
+.friend-retry .link {flex:none; margin-left:auto}
+.friend-loading {background:transparent; justify-content:center}
+.friend-footnote {text-align:center}
+.friend-games {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+.friend-game {
+  position:relative; display:flex; flex-direction:column; min-width:0; gap:0;
+  background:#17192b; border-radius:14px; overflow:hidden; border:2px solid #ffffff18;
+}
+.friend-game .cover {width:100%; height:clamp(62px,10vh,95px); aspect-ratio:auto}
+.friend-game>b {padding-block:7px; font-size:.95rem}
+.friend-game[aria-pressed=true] {border-color:#8ce7d1; background:#1e4747; color:#aaffeb}
+.friend-game>svg {position:absolute; right:4px; top:5px; border-radius:50%; background:#142d2d; width:25px; height:25px; padding:4px}
+.friend-game:focus-visible {outline-offset:1px}
+.challenge .go-options {padding:12px; border-radius:12px; background:#1517277a}
+.friends-body .notice {margin:0}
+.friends-body .back-friends,.friends-login .guest-stay {justify-self:center}
+.friend-wait {
+  display:grid; place-items:center; width:min(474px,calc(100% - 32px)); margin:clamp(14px,5vh,62px) auto;
+}
+.friend-wait>section {
+  width:100%; overflow:hidden; background:var(--panel); border-radius:24px;
+  border:1px solid var(--rim); box-shadow:0 18px 60px #09091752;
+}
+.friend-wait .cover {width:100%; height:clamp(116px,20vh,182px)}
+.friend-wait-body {display:grid; gap:14px; padding:22px 26px 18px}
+.friend-wait-body h1 {font-size:1.65rem}
+.friend-eyebrow,.friend-wait-body p[role=status] {display:flex; align-items:center; gap:8px; font-weight:700; color:#9af3dc}
+.friend-wait-body p[role=status] {color:#d3c8ff}
+.friend-wait-body .friend-person {padding:13px 14px; background:#141726a8; border-radius:15px}
+.friend-wait-body .cancel-room {margin:0; justify-self:center}
+@media(max-height:660px){
+  .friends-dialog .modal-head {padding-block:7px; margin-bottom:3px}
+  .friends-body:has(.challenge),.challenge {gap:9px}
+  .challenge .friend-game .cover {height:clamp(40px,8vh,50px)}
+  .challenge .friend-game>b {padding-block:4px}
+  .challenge .go-options {padding:7px}
+}
+@media(hover:hover){
+  .friends-open:hover,.mode-friend:hover,.friend-game:hover,.friends-body button:not(.link):hover {filter:brightness(1.12)}
+}
+@media(max-width:1080px){
+  .top nav .get-app span {display:none}
+  .top nav .get-app {padding-inline:10px; margin:0}
+  .top nav {gap:6px}
+}
+@media(min-width:731px) and (max-width:945px){
+  .top .lobby-top {width:calc(100% - 42px)}
+  .top .lobby-top .brand {gap:7px; font-size:1.22rem}
+  .top nav .friends-open,.top nav .results-open,.top nav .player-button {padding-inline:9px; font-size:.9rem; gap:4px}
+  .top nav .player-label {max-width:5em}
+  .top nav .results-open span {display:none}
+}
+@media(max-width:730px){
+  .top nav .friends-open {gap:4px; min-height:38px; padding-inline:9px; font-size:.88rem; border-radius:13px}
+  .top nav .friends-open svg {width:17px; height:17px}
+  .top nav .get-app {padding:0}
+  .top .lobby-top {width:calc(100% - 28px)}
+  .top nav .friends-open {margin-right:3px; padding-inline:10px}
+  .top nav {gap:2px}
+  .mode-friend {padding:13px; gap:11px}
+  .friend-news {padding:10px; gap:10px; margin-bottom:12px; border-radius:14px}
+  .friend-news .cover {width:50px; height:47px}
+  .friend-news button.sub {padding-inline:11px; font-size:.88rem}
+  .friend-news>div {font-size:.95rem}
+  .friend-news span {font-size:.86rem}
+  .friend-news bdi {display:block}
+  .friend-news small {display:block; margin:0}
+}
+@media(max-width:580px){
+  .top nav .friends-open svg {display:none}
+  .top nav .player-label {max-width:4em}
+  .top nav .friends-open {padding-inline:7px}
+  .top .lobby-top {width:calc(100% - 20px)}
+  .top .lobby-top .brand {font-size:1.16rem; gap:6px; letter-spacing:.025em}
+  .top .lobby-top .brand img {width:32px; height:32px}
+  .top .lobby-top .get-app,.top .lobby-top .icon {width:36px}
+  .top .lobby-top .results-open {margin-right:0}
+  .top nav .player-button.personal .player-portrait {display:none}
+}
+@media(max-width:475px){
+  .top .lobby-top nav .results-open {font-size:0; gap:0; width:37px; padding:0; border:0; background:none}
+  .top .lobby-top nav .results-open svg {width:21px; height:21px; margin:0}
+  .top .lobby-top .get-app,.top .lobby-top .icon {width:33px}
+  .top .lobby-top nav {gap:1px}
+  .top .lobby-top nav .player-button {padding-inline:6px; margin-right:3px; font-size:.89rem}
+  .top .lobby-top nav .player-button svg {display:none}
+  .top .lobby-top nav .player-label {max-width:4em}
+  .friend-row.friend,.friend-row.outgoing {grid-template-columns:minmax(0,1fr)}
+  .friend-row .cancel-request {justify-self:stretch}
+  .friends-dialog .modal-panel {padding-inline:16px}
+  .friend-wait-body {padding:18px; gap:12px}
+  .friend-game>b {font-size:.9rem}
+  .friend-games {gap:7px}
+  .my-number {padding:12px}
+  .my-number bdi {font-size:1.06rem; letter-spacing:.02em}
+  .my-number button.sub {padding-inline:8px; font-size:.87rem}
+}
+@media(min-width:379px) and (max-width:414px){
+  .top .lobby-top .brand {font-size:1.04rem; gap:4px}
+  .top .lobby-top nav .player-label {max-width:3.35em}
+}
+@media(max-width:378px){
+  .top .lobby-top .brand {font-size:0; gap:0}
+  .top .lobby-top .brand img {width:35px; height:35px}
+  .top .lobby-top nav .friends-open {margin-right:0}
+}
+@media(max-width:355px){
+  .top .lobby-top nav .player-button,.top .lobby-top nav .friends-open {padding-inline:5px; font-size:.86rem}
+  .top .lobby-top nav .icon,.top .lobby-top nav .get-app,.top .lobby-top nav .results-open {width:31px}
+  .top .lobby-top nav .player-button {margin-right:1px}
+  .friend-news .cover {display:none}
+  .friends-dialog .modal-panel {padding-inline:13px}
+  .friend-actions {gap:5px}
+  .friend-actions button.primary,.friend-actions button.sub {padding-inline:9px; font-size:.89rem}
+  .friend-actions .icon {width:31px}
+  .friend-row,.friend-found {padding:11px}
+  .my-number {padding:10px}
+  .my-number bdi {font-size:1rem; letter-spacing:0}
+  .my-number button.sub {padding-inline:6px}
+  .friends-dialog .modal-head h2 {gap:6px; font-size:1.12rem}
+  .friend-wait-body {padding:15px}
+}

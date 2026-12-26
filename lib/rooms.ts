@@ -1,3 +1,5 @@
+import {friend,ongoing,withinLimit} from './friends/store.ts'
+import {validId} from './friends/types.ts'
 import {authorize,type Actor} from './player/access.ts'
 import {profileHeader,type Player} from './player/identity.ts'
 import type { GoSize } from './go.ts'
@@ -5,12 +7,16 @@ import {appendStep,beginLine,type Line} from './replay.ts'
 import {newResultId,type Finish} from './results.ts'
 import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game.ts'
 
-type Stored = { hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
-type Row = {code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
-type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
-export type Snapshot = { opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
+type Stored = { invited?:Player, hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
+type Row = {friendship:string|null,invitation:string|null,code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
+type Command = { friendId?:string, inviteId?:string, op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
+export type Snapshot = { invitation?:{id:string,to:Player}, opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 const duration=24*60*60*1000
 const messages={
+  notFriends:'フレンド登録が必要です。一覧を更新してください。',
+  alreadyInvited:'招待か対戦がすでにあります。フレンド一覧を確認してください。',
+  inviteGone:'招待が取り消されたか、有効期限が切れました。',
+  noRematch:'この対局からは再戦できません。フレンド一覧を確認してください。',
   update:'囲碁と将棋に対応した最新版で開き直してください。',
   invalid:'入力内容を確認してください。',missing:'この部屋は見つからないか、有効期限が切れています。',
   full:'この部屋はすでに満員です。',denied:'この端末は対戦に参加していません。',
@@ -33,10 +39,42 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
 }
 function snapshot(row:Row,state:Stored,identity:string):Snapshot{
   const opponent=identity===row.host?state.guestPlayer:state.hostPlayer
-  return {opponent,code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
+  const invitation=row.invitation&&state.invited?{id:row.invitation,to:state.invited}:undefined
+  return {invitation,opponent,code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
     expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished,
     ...(state.finished&&state.line?{line:state.line}:{})}
 }
+async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Player,now:number){
+  const row=await db.prepare('SELECT * FROM rooms WHERE invitation=? AND expires>?')
+    .bind(cmd.inviteId,now).first<Row>()
+  if(!row||!row.friendship)return failure('inviteGone',404)
+  const state:Stored=JSON.parse(row.state)
+  const host=row.host===id,recipient=state.invited?.tag===profile.tag
+  if(cmd.op==='openInvite'){
+    return host||row.guest===id?reply(snapshot(row,state,id)):failure('denied',403)
+  }
+  if(cmd.op==='cancelInvite'?!host:!recipient)return failure('denied',403)
+  if(row.guest){
+    if(cmd.op==='acceptInvite'&&row.guest===id)return reply(snapshot(row,state,id))
+    return failure('conflict',409)
+  }
+  if(cmd.op!=='acceptInvite'){
+    const result=await db.prepare('DELETE FROM rooms WHERE invitation=? AND guest IS NULL').bind(row.invitation).run()
+    return result.meta.changes?reply({closed:true}):failure('conflict',409)
+  }
+  if(host||!state.hostPlayer)return failure('denied',403)
+  state.guestPlayer=profile
+  const [a,b]=[state.hostPlayer.tag,profile.tag].sort()
+  // The app never trusts a room number or invitation ID to prove identity.
+  // An intervening withdrawal, unfriend or expiry invalidates this write.
+  const joined=await db.prepare(`UPDATE rooms SET guest=?,state=?,revision=revision+1,expires=?
+    WHERE invitation=? AND guest IS NULL AND revision=? AND expires>?
+    AND EXISTS (SELECT 1 FROM friendships WHERE id=rooms.friendship AND accepted=1 AND a=? AND b=?)
+    RETURNING *`)
+    .bind(id,JSON.stringify(state),now+duration,row.invitation,row.revision,now,a,b).first<Row>()
+  return joined?reply(snapshot(joined,state,id)):failure('inviteGone',409)
+}
+
 async function handle(request:Request,db:D1Database,actor:Actor|null) {
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')||
      Number(request.headers.get('content-length'))>2048)return failure('invalid')
@@ -60,20 +98,42 @@ async function handle(request:Request,db:D1Database,actor:Actor|null) {
   const now=Date.now()
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
-  if(cmd.op==='create'){
+  if(cmd.op==='create'||cmd.op==='invite'){
     if(!games.includes(cmd.kind))return failure('invalid')
+    let invited:Player|undefined
+    if(cmd.op==='invite'){
+      if(!profile||!validId(cmd.friendId))return failure('notFriends',403)
+      if(!await withinLimit(db,profile.tag,'invite',16))return failure('limited',429)
+      invited=await friend(db,cmd.friendId,profile.tag)??undefined
+      if(!invited)return failure('notFriends',403)
+    }
     await db.batch([
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
-    const state:Stored={hostPlayer:profile,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
+    const state:Stored={hostPlayer:profile,invited,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
+    const encoded=JSON.stringify(state)
     for(let i=0;i<6;i++){
       const code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)
-      const row=await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
-        .bind(code,id,JSON.stringify(state),now+duration).first<Row>()
+      // Re-check the relationship and both players in the insert itself.
+      // Concurrent invites in either direction must not create two matches.
+      const row=invited&&profile?
+        await db.prepare(`INSERT OR IGNORE INTO rooms (code,host,state,revision,expires,friendship,invitation)
+          SELECT ?,?,?,0,?,id,? FROM friendships
+          WHERE id=? AND accepted=1 AND (a=? OR b=?)
+          AND NOT EXISTS (SELECT 1 FROM rooms WHERE friendship=? AND expires>? AND ${ongoing}) RETURNING *`)
+          .bind(code,id,encoded,now+duration,crypto.randomUUID(),cmd.friendId,profile.tag,profile.tag,cmd.friendId,now).first<Row>():
+        await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
+          .bind(code,id,encoded,now+duration).first<Row>()
       if(row)return reply(snapshot(row,state,id))
+      if(invited&&!await db.prepare('SELECT 1 FROM rooms WHERE code=?').bind(code).first())return failure('alreadyInvited',409)
     }
     return failure('unavailable',503)
+  }
+  if(['acceptInvite','openInvite','cancelInvite','declineInvite'].includes(cmd.op)){
+    if(!profile)return failure('denied',403)
+    if(!validId(cmd.inviteId))return failure('invalid')
+    return answerInvitation(db,cmd,id,profile,now)
   }
   if(typeof cmd.code!=='string'||!/^\d{6}$/.test(cmd.code))return failure('invalid')
   const row=await db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?').bind(cmd.code,now).first<Row>()
@@ -81,10 +141,12 @@ async function handle(request:Request,db:D1Database,actor:Actor|null) {
   const state:Stored=JSON.parse(row.state)
   if((state.game.kind==='go'||state.game.kind==='shogi')&&cmd.edition!==2&&cmd.op==='join')return failure('update',409)
   const member=id===row.host||id===row.guest
+  // The code/QR join flow cannot claim an invitation, even with a guest ticket.
+  if(row.invitation&&!member)return failure('denied',403)
   if(cmd.op==='join'&&!member) {
     if(row.guest)return failure('full',409)
     state.guestPlayer=profile
-    const joined=await db.prepare('UPDATE rooms SET guest=?,state=?,revision=revision+1,expires=? WHERE code=? AND guest IS NULL AND revision=? AND host=? RETURNING *')
+    const joined=await db.prepare('UPDATE rooms SET guest=?,state=?,revision=revision+1,expires=? WHERE code=? AND guest IS NULL AND invitation IS NULL AND revision=? AND host=? RETURNING *')
       .bind(id,JSON.stringify(state),now+duration,row.code,row.revision,row.host).first<Row>()
     return joined?reply(snapshot(joined,state,id)):failure('full',409)
   }
@@ -121,8 +183,16 @@ async function handle(request:Request,db:D1Database,actor:Actor|null) {
     state.finished={id:newResultId(),at:now}
   }
   // A turn only commits against the exact room and position that was read.
-  const updated=await db.prepare('UPDATE rooms SET state=?,revision=revision+1,expires=? WHERE code=? AND host=? AND guest=? AND revision=? RETURNING *')
-    .bind(JSON.stringify(state),now+duration,row.code,row.host,row.guest,row.revision).first<Row>()
+  // A stale result screen must not start a second match while a newer
+  // invitation is pending, or create another round after removal.
+  const privateRematch=cmd.op==='rematch'&&row.friendship
+  const guard=privateRematch?` AND EXISTS (SELECT 1 FROM friendships WHERE id=? AND accepted=1)
+    AND NOT EXISTS (SELECT 1 FROM rooms WHERE friendship=? AND code<>? AND expires>? AND ${ongoing})`:''
+  const updated=await db.prepare('UPDATE rooms SET state=?,revision=revision+1,expires=? WHERE code=? AND host=? AND guest=? AND revision=?'+guard+' RETURNING *')
+    .bind(JSON.stringify(state),now+duration,row.code,row.host,row.guest,row.revision,
+      ...privateRematch?[row.friendship,row.friendship,row.code,now]:[]).first<Row>()
+  if(!updated&&privateRematch&&await db.prepare('SELECT 1 FROM rooms WHERE code=? AND revision=?').bind(row.code,row.revision).first())
+    return failure('noRematch',409)
   return updated?reply(snapshot(updated,state,id)):failure('conflict',409)
 }
 export async function roomApi(request:Request,db?:D1Database,actor:Actor|null=null) {

@@ -1,31 +1,13 @@
 import {nameFor,profileHeader,type Entry} from './identity.ts'
-import {actorFor,allowedOrigin,privateReply,problem,readCard,type Actor} from './access.ts'
+import {actorFor,allowedOrigin,privateReply,problem,readCard,readPayload,type Actor} from './access.ts'
 import {validEntry} from './records.ts'
 
 const maxRequest=750000
 const readLimit=48
 
-async function readPayload(request:Request,keep:boolean){
-  if(!request.body)return
-  if(Number(request.headers.get('content-length'))>maxRequest){
-    await request.body.cancel()
-    return
-  }
-  const reader=request.body.getReader(),decode=keep?new TextDecoder():null
-  let size=0,body=''
-  for(;;){
-    const chunk=await reader.read()
-    if(chunk.done)break
-    size+=chunk.value.length
-    if(size>maxRequest){await reader.cancel();return}
-    if(decode)body+=decode.decode(chunk.value,{stream:true})
-  }
-  if(decode)return body+decode.decode()
-}
-
 async function parse(request:Request){
   if(!request.headers.get('content-type')?.toLowerCase().match(/^application\/json(?:\s*;|$)/))return
-  const body=await readPayload(request,true)
+  const body=await readPayload(request,true,maxRequest)
   if(!body)return
   const data=JSON.parse(body)
   if(!data||typeof data!=='object'||Array.isArray(data))return
@@ -110,7 +92,7 @@ export async function playerApi(request:Request,db:D1Database|undefined,user:{us
     // Even when the session is stale, finish the incoming POST before
     // reusing the Worker connection. Never decode or apply rejected data.
     if(request.body&&!request.bodyUsed&&!request.body.locked){
-      await readPayload(request,false).catch(()=>{})
+      await readPayload(request,false,maxRequest).catch(()=>{})
     }
   }
 }

@@ -11,6 +11,7 @@
 @import "./trends.css";
 @import "./daily.css";
 @import "./player.css";
+@import "./friends.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

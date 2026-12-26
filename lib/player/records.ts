@@ -1,3 +1,4 @@
+import {validId} from '../friends/types.ts'
 import {games,type Kind} from '../game.ts'
 import {validResult} from '../results.ts'
 import {isOpponent} from '../cpu/level.ts'
@@ -32,7 +33,7 @@ export function validEntry(item:Entry){
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
     if(key==='banbiyori-seat-v1')return !!data&&typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
       Number.isSafeInteger(data.expires)&&games.includes(data.game?.kind)&&Object.keys(data.game).length===1&&
-      Object.keys(data).length===3
+      (Object.keys(data).length===3||Object.keys(data).length===4&&validId(data.inviteId))
   }catch{}
   return false
 }
