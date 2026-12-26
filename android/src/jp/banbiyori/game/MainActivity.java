@@ -113,7 +113,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 Intent send = new Intent(Intent.ACTION_SEND);
                 send.setType("text/plain");
-                send.putExtra(Intent.EXTRA_TEXT, "盤日和で対戦しよう！ 部屋番号 " + code
+                send.putExtra(Intent.EXTRA_TEXT, "ボードゲームで対戦しよう！ 部屋番号 " + code
                     + "\n" + SITE + "/?room=" + code);
                 startActivity(Intent.createChooser(send, "対戦相手を招待"));
             });

@@ -84,15 +84,15 @@ export function PushSettings({tag}:{tag:string}){
           device?.kind==='unsupported'?'このブラウザは未対応':device?'オフ':error?'確認できません':'確認中…'}</h3></div>
     </div>
     {home?<div className="push-help">
-      <p>iPhone・iPadでは、ホーム画面に追加した盤日和から通知を設定できます。</p>
+      <p>iPhone・iPadでは、ホーム画面に追加したボードゲームから通知を設定できます。</p>
       <ol><li>Safariの共有メニューで「ホーム画面に追加」を選びます。</li>
         <li>「Webアプリとして開く」が表示されたらオンにして追加します。</li>
-        <li>ホーム画面から盤日和を開き、ログイン後に「フレンド」→「通知設定」を開きます。</li></ol>
+        <li>ホーム画面からボードゲームを開き、ログイン後に「フレンド」→「通知設定」を開きます。</li></ol>
       <small>iOS・iPadOS 16.4以降に対応しています。</small>
-    </div>:blocked?<p>サイトの設定で通知を許可してください。スマホでは、端末の設定でもブラウザや盤日和の通知がオンになっているか確認してください。</p>:
-      device?.kind==='unsupported'?<p>通知に対応したブラウザで盤日和を開いてください。アプリ内ブラウザでは使えない場合があります。</p>:
+    </div>:blocked?<p>サイトの設定で通知を許可してください。スマホでは、端末の設定でもブラウザやボードゲームの通知がオンになっているか確認してください。</p>:
+      device?.kind==='unsupported'?<p>通知に対応したブラウザでボードゲームを開いてください。アプリ内ブラウザでは使えない場合があります。</p>:
       device?.kind==='ready'?<>
-        <p>盤日和を閉じていても届きます。通知をタップするとフレンド一覧を開けます。</p>
+        <p>ボードゲームを閉じていても届きます。通知をタップするとフレンド一覧を開けます。</p>
         <div className="push-topics" role="group" aria-label="受け取る通知">
           {topics.map(({id,title,icon:Icon})=><button key={id} role="switch" aria-checked={draft[id]} disabled={pending}
             className={'push-topic '+id} onClick={()=>toggle(id)}>

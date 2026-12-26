@@ -8,7 +8,7 @@ $api = Join-Path $env:ANDROID_HOME 'platforms\android-35\android.jar'
 $stage = Join-Path $root ('work\apk-' + [guid]::NewGuid().ToString('N'))
 $keyDir = Join-Path $root 'work\android-signing'
 $destDir = Join-Path $root 'outputs'
-$apk = Join-Path $destDir 'Banbiyori.apk'
+$apk = Join-Path $destDir 'board-game.apk'
 $store = Join-Path $keyDir 'banbiyori.p12'
 $secret = Join-Path $keyDir 'password.dpapi'
 function Confirm-BanbiyoriCommand([string]$name) {
@@ -49,13 +49,13 @@ try {
         keytool -genkeypair -noprompt -keystore $store -storetype pkcs12 -storepass:env BANBIYORI_APK_KEY -alias banbiyori -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Banbiyori'
         Confirm-BanbiyoriCommand 'keytool'
     }
-    & "$tools\apksigner.bat" sign --ks $store --ks-key-alias banbiyori --ks-pass env:BANBIYORI_APK_KEY --out "$stage\Banbiyori.apk" "$stage\aligned.apk"
+    & "$tools\apksigner.bat" sign --ks $store --ks-key-alias banbiyori --ks-pass env:BANBIYORI_APK_KEY --out "$stage\board-game.apk" "$stage\aligned.apk"
     Confirm-BanbiyoriCommand 'sign'
 } finally {
     $env:BANBIYORI_APK_KEY = $null
 }
-& "$tools\apksigner.bat" verify --verbose "$stage\Banbiyori.apk"
+& "$tools\apksigner.bat" verify --verbose "$stage\board-game.apk"
 Confirm-BanbiyoriCommand 'verify'
-Copy-Item -LiteralPath "$stage\Banbiyori.apk" -Destination $apk -Force
+Copy-Item -LiteralPath "$stage\board-game.apk" -Destination $apk -Force
 Get-Item -LiteralPath $apk | Select-Object FullName,Length
 Get-FileHash -LiteralPath $apk -Algorithm SHA256 | Select-Object Hash

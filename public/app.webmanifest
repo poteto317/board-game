@@ -1,6 +1,6 @@
 {
-  "name":"盤日和",
-  "short_name":"盤日和",
+  "name":"ボードゲーム",
+  "short_name":"ボードゲーム",
   "description":"オセロ・チェス・五目並べ・囲碁・将棋を、CPUや友だちと遊ぼう。",
   "lang":"ja",
   "id":"/",

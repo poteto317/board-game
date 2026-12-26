@@ -40,7 +40,7 @@ export function SignIn({room,friends=false,notifications=false}:{room?:string;fr
     {friends&&window.Banbiyori.openNotifications&&<button className="sub open-notifications" onClick={()=>{
       try{failed(!window.Banbiyori?.openNotifications?.())}catch{failed(true)}
     }}><Bell size={18}/>ブラウザで通知設定を開く</button>}
-    {blocked&&<p role="alert">ブラウザを開けません。端末のブラウザから盤日和を開いてログインしてください。</p>}
+    {blocked&&<p role="alert">ブラウザを開けません。端末のブラウザからボードゲームを開いてログインしてください。</p>}
   </>
   return <a className="primary player-login" target="_top" href={loginPath(room,friends,notifications)}><LogIn size={20}/>ChatGPTでログイン</a>
 }
@@ -159,7 +159,7 @@ export function PlayerDialog({close}:{close:()=>void}){
 
 function Page({children}:{children:ReactNode}){
   return <main className="player-screen"><section className="player-body">
-    <div className="player-title"><Fingerprint size={25}/>盤日和</div>
+    <div className="player-title"><Fingerprint size={25}/>ボードゲーム</div>
     {children}
   </section></main>
 }

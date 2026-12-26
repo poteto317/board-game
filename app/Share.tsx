@@ -50,7 +50,7 @@ export function useDevice(){
 export function Install({install}:{install?:()=>void}){
   return <div className="install-guide">
     {install&&<button className="primary" onClick={install}><Download size={20}/>この端末にインストール</button>}
-    <div className="scan"><Matrix url={location.origin+'/'} label="盤日和を開くQRコード"/><p>スマホのカメラで読み取って、このページを開けます。</p></div>
+    <div className="scan"><Matrix url={location.origin+'/'} label="ボードゲームを開くQRコード"/><p>スマホのカメラで読み取って、このページを開けます。</p></div>
     <h3>iPhone・iPad</h3><p>Safariで「共有」から「ホーム画面に追加」を選び、「Webアプリとして開く」をオンにして追加します。</p>
     <h3>Android</h3><p>Chromeのメニューで「ホーム画面に追加」を選び、「インストール」をタップします。</p>
     <small>ホーム画面から開くと、CPU対戦や1台での対戦はオフラインでも遊べます。</small>
@@ -72,7 +72,7 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   async function share(){
     if(window.Banbiyori){window.Banbiyori.shareInvite(live.code);return}
     if(navigator.share)try{
-      await navigator.share({title:'盤日和',text:title+'で対戦しよう！ 部屋番号 '+live.code,url})
+      await navigator.share({title:'ボードゲーム',text:title+'で対戦しよう！ 部屋番号 '+live.code,url})
       return
     }catch(e){if((e as Error)?.name==='AbortError')return}
     await copy(url,'link')

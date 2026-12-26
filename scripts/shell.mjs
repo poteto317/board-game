@@ -17,7 +17,7 @@ createRoot(document.getElementById('root')).render(<BoardApp/>)`,resolveDir:proc
 })
 const js=result.outputFiles.find(f=>f.path.endsWith('.js')).text
 const css=result.outputFiles.find(f=>f.path.endsWith('.css')).text
-const content=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141522"><meta name="apple-mobile-web-app-capable" content="yes"><title>盤日和 | ひとりでも、ふたりでも</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/apple.png"><style>${css}</style></head><body><div id="root">盤日和</div><script>${js.replaceAll('</script','<\\/script')}</script></body></html>`
+const content=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141522"><meta name="apple-mobile-web-app-capable" content="yes"><title>ボードゲーム</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/apple.png"><style>${css}</style></head><body><div id="root">ボードゲーム</div><script>${js.replaceAll('</script','<\\/script')}</script></body></html>`
 // The host may inject extra tags into HTML. Tag the bundled game itself
 // so the worker can distinguish it from an earlier response during rollout.
 const bundleId=createHash('sha256').update(content).digest('hex').slice(0,16)

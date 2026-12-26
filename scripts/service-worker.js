@@ -68,8 +68,8 @@ self.addEventListener('push',event=>{
   const request=data?.type==='request',invite=data?.type==='invite',test=data?.type==='test'
   const kind=request?'request':invite?'invite':test?'test':'friends'
   const title=request?'フレンド申請が届きました':invite?(game?game+'の対戦に招待されました':'対戦の招待が届きました'):
-    test?'盤日和のテスト通知':'盤日和に新着のお知らせ'
-  const body=test?'この端末で通知を受け取れます。':'盤日和のフレンド一覧で確認できます。'
+    test?'ボードゲームのテスト通知':'ボードゲームに新着のお知らせ'
+  const body=test?'この端末で通知を受け取れます。':'ボードゲームのフレンド一覧で確認できます。'
   event.waitUntil(self.registration.showNotification(title,{
     body,icon:'/icon-192.png',lang:'ja',tag:'banbiyori-'+kind,renotify:true,data:{kind}
   }))

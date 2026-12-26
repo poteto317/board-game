@@ -1,4 +1,4 @@
-# 盤日和
+# ボードゲーム
 
 1人でも2人でも遊べるボードゲームです。Web、ホーム画面に追加したWebアプリ、Androidアプリで共通の対戦部屋を利用できます。5ゲームともゲストで遊べます。個人ごとの記録にはログインが必要です。
 
@@ -15,7 +15,7 @@
 ゲームを閉じているときにも、新しいフレンド申請と5ゲームの対戦招待を受け取れます。通知は初期状態でオフです。受け取りたい端末・ブラウザごとに設定してください。
 
 1. Web版でログイン後、「フレンド」→「通知設定」を開きます。Androidアプリの「フレンド」→「ブラウザで通知設定を開く」からも進めます。Android版の通知はアカウント版を開いたブラウザが届けます。
-2. [iPhone・iPadではiOS・iPadOS 16.4以降](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)が必要です。Safariの共有メニューで「ホーム画面に追加」を選び、ホーム画面から盤日和を開いてログインし、「フレンド」→「通知設定」に進みます。
+2. [iPhone・iPadではiOS・iPadOS 16.4以降](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)が必要です。Safariの共有メニューで「ホーム画面に追加」を選び、ホーム画面からボードゲームを開いてログインし、「フレンド」→「通知設定」に進みます。
 3. 「フレンド申請」「対戦の招待」から受け取るものを選び、「通知をオンにする」を押して通知を許可します。「テスト通知を送る」で受信を確認できます。
 4. 通知をタップするとフレンド一覧を確認できます。対局中は一覧を開く前に確認があり、あとで対局を再開できます。申請の承認や対局への参加は一覧から行います。
 5. 通知の種類の変更や停止は同じ設定画面から行えます。ログアウトしたブラウザの登録も解除されます。通知には相手の名前や識別番号、部屋番号を表示しません。
@@ -201,7 +201,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## Android
 
-JDK 21、Android SDK Platform 35、Build Tools 36.0.0、PowerShell 7を使用します。ANDROID_HOMEを設定し、画面生成後に android/build.ps1 を実行します。署名を検証したAPKは outputs/Banbiyori.apk に出力します。アプリIDは jp.banbiyori.game です。
+JDK 21、Android SDK Platform 35、Build Tools 36.0.0、PowerShell 7を使用します。ANDROID_HOMEを設定し、画面生成後に android/build.ps1 を実行します。署名を検証したAPKは outputs/board-game.apk に出力します。アプリIDは jp.banbiyori.game です。
 
 更新時は同じ署名鍵が必要です。work/android-signing/ の鍵とWindowsユーザーに紐づく保護済みパスワードを保持してください。公開リポジトリ、配布ファイルには含めません。サイトのドメインを変えるときは MainActivity.java の SITE と lib/push/config.ts のVAPID連絡先も変更します。
 

@@ -46,7 +46,7 @@ test('Missing or malformed messages still give a visible, neutral notification',
   await dispatch('push',{data:{json:()=>{throw new SyntaxError()}}})
   await dispatch('push',{data:{json:()=>({type:'invite',game:'constructor'})}})
   assert.equal(notifications.length,3)
-  assert.match(notifications[0].title,/盤日和/)
+  assert.match(notifications[0].title,/ボードゲーム/)
   assert.doesNotMatch(notifications[2].title,/function/)
 })
 

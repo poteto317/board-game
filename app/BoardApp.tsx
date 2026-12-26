@@ -121,7 +121,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
   if(p==='cpu-list')return <SoloList t={t}/>
   if(p==='cpu')return <SoloSetup t={t}/>
-  if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
+  if(p==='help')return <Modal title="ボードゲームの使い方" close={dismiss}><Help/></Modal>
   if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
   if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
     <p>{player?player.profile.name+' として参加します。':'ゲストのまま参加できます。登録は不要です。'}</p><CodeForm t={t}/><Notice text={t.error}/>
@@ -200,7 +200,7 @@ function Game(){
   return <div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.pos?' lobby-top':'')}>
-        <button className="brand" aria-label="盤日和 ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>盤日和</button>
+        <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>ボードゲーム</button>
         <nav aria-label="設定">
           {!t.pos&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
           {!t.pos&&<FriendButton t={t} friends={friends}/>}
