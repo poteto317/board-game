@@ -17,4 +17,3 @@ $format.Dispose()
 $font.Dispose()
 $g.Dispose()
 $image.Dispose()
-

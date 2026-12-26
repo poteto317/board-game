@@ -196,4 +196,3 @@ export function shogiAction(pos:Position,a:Action):Position{
   adjudicate(next)
   return next
 }
-

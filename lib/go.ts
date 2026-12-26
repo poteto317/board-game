@@ -141,4 +141,3 @@ export function goLegal(pos:Position){
   }
   return points
 }
-

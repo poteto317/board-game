@@ -184,4 +184,3 @@ export function ShogiDeclare({t,pos}:Pick<Props,'pos'|'t'>){
     </Modal>}
   </>
 }
-

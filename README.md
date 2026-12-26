@@ -30,9 +30,9 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs で3ゲームのルールを検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs で全5ゲームのルールを検証します。
 - npx tsc --noEmit で型を検証します。
-- ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。対戦・競合・ブラウザの再読み込み・オフラインを確認します。
+- ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
 - node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
 - 盤の画像を作り直す場合は work/ を作成します。Windowsで art/glyphs.ps1 を実行して駒の文字を準備し、go run art/covers.go art/japan.go 1220 42 の後に node scripts/art.mjs を実行します。
 
