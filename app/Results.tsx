@@ -3,6 +3,8 @@ import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,
 import {titles,games,sideName,type Kind} from '../lib/game'
 import {levels,levelNames,type Level} from '../lib/cpu/level'
 import {byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
+import {tagText} from '../lib/player/identity'
+import {usePlayer} from './usePlayer'
 import {Modal} from './Modal'
 import {Drills} from './Drills'
 import {WeaknessLink} from './Weakness'
@@ -82,6 +84,7 @@ function PastGame({r,open,solve}:{r:Result;solve:(r:Result)=>void;open:(r:Result
       <div><b>{titles[r.kind]}{r.size?' '+r.size+'路':''}</b>
         {r.level&&<span className={'past-level '+r.level}>{levelNames[r.level]}</span>}
       </div>
+      {r.opponent&&<small className="past-opponent">対戦相手　{r.opponent.name} {tagText(r.opponent.tag)}</small>}
       <small>{shared?'':seat+' ｜ '}{r.line?.start?.ply?r.line.start.ply+'〜':''}{r.ply}手・{r.reason}</small>
     </div>
     <div className="past-extra">
@@ -125,6 +128,7 @@ function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
 }
 
 export function ResultBook({t}:{t:Table}){
+  const player=usePlayer()
   const {pos,live,local,results}=t
   const [mode,setMode]=useState<Mode>(live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
   const [kind,setKind]=useState<Scope>(pos?.kind??'all')
@@ -146,14 +150,14 @@ export function ResultBook({t}:{t:Table}){
           {kind===k&&<span className="result-tick"><Check size={13} strokeWidth={3}/></span>}
         </button>)}
       </div>
-      {results.volatile&&<p role="alert" className="result-warning">端末に保存できません。画面を閉じると未保存の記録が消えます。</p>}
+      {results.volatile&&<p role="alert" className="result-warning">記録を保存できません。画面を閉じると未保存の記録が消えます。</p>}
       {results.ready||rows.length?<>
         <Totals kind={kind} s={summary} shared={mode==='shared'}/>
         <Breakdown rows={rows} mode={mode}/>
         <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'?'先手と後手は同じ対局の成績です。':mode==='practice'?'棋譜から始めたCPU対戦だけを集計しています。':''}</p>
         <Log key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
-      <p className="result-storage">このアプリまたはブラウザに保存した対局を表示しています。</p>
+      <p className="result-storage">{player?player.profile.name+' のアカウントの対局を表示しています。':'ゲストとしてこのアプリまたはブラウザに保存した対局を表示しています。'}</p>
     </div>
   </Modal>
 }

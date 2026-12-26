@@ -3,6 +3,7 @@ import {levels,type Level} from './cpu/level.ts'
 import {goSizes,type GoSize} from './go.ts'
 import type {Line} from './replay.ts'
 import type {Local} from './local.ts'
+import {isPlayer,type Player} from './player/identity.ts'
 import type {Snapshot} from './rooms.ts'
 
 export const modes=['cpu','online','shared','practice'] as const
@@ -18,6 +19,7 @@ export type Result=Finish&{
   ply:number
   reason:string
   line?:Line
+  opponent?:Player
 }
 export type Summary={played:number;wins:number;losses:number;draws:number;rate:number|null}
 
@@ -37,7 +39,8 @@ export function localResult(game:Local,at=Date.now()){
 }
 export function onlineResult(live:Snapshot){
   if(!live.paired||!live.finished)return null
-  return result(live.game,live.finished,'online',live.side,undefined,live.line)
+  const row=result(live.game,live.finished,'online',live.side,undefined,live.line)
+  return row&&isPlayer(live.opponent)?{...row,opponent:live.opponent}:row
 }
 export function validResult(data:unknown):data is Result{
   const r=data as Result
@@ -47,6 +50,7 @@ export function validResult(data:unknown):data is Result{
     (r.mode!=='shared'||r.side===0)&&(r.winner===0||r.winner===1||r.winner===null)&&
     ((r.mode==='cpu'||r.mode==='practice')?levels.some(l=>l===r.level):r.level===undefined)&&
     (r.kind==='go'?goSizes.some(n=>n===r.size):r.size===undefined)&&
+    (r.opponent===undefined||r.mode==='online'&&isPlayer(r.opponent))&&
     Number.isSafeInteger(r.ply)&&r.ply>=0&&typeof r.reason==='string'&&r.reason.length<=150
 }
 export function mergeResults(a:Result[],b:Result[]){

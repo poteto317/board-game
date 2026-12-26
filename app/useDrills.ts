@@ -5,6 +5,7 @@ import type {Question} from '../lib/drill/questions'
 import {reviewIndex,personalReview,type Index,type MatchCount} from '../lib/training/reviewIndex'
 import {watchAnalysis} from './useAnalysis'
 import {study} from '../lib/training/study'
+import {read,write} from '../lib/training/cache'
 import {loadTrack} from '../lib/training/storage'
 
 type Batch={items:Question[];matches:MatchCount[];checked:number;failed:number;steps:number}
@@ -68,12 +69,10 @@ export function useDrills(records:Result[],seat?:Side,seats?:ChosenSeats){
 
 type Mark='solved'|'review'
 const prefix='banbiyori-drill-v1-'
-const temporary=new Map<string,Mark>()
 export function progress(q:Question){
   if(!q.key)return
   const k=prefix+q.key
-  let status:string|null|undefined=temporary.get(k)
-  try{status??=localStorage.getItem(k)}catch{}
+  const status=read(k)
   if(status==='solved'||status==='review')return status
 }
 
@@ -86,12 +85,5 @@ export function trainingBook(items:Question[]){
 export function remember(q:Question,mark:Mark){
   if(!q.key||progress(q)==='solved')return true
   const k=prefix+q.key
-  try{
-    localStorage.setItem(k,mark)
-    temporary.delete(k)
-    return true
-  }catch{
-    temporary.set(k,mark)
-    return false
-  }
+  return write(k,mark)
 }

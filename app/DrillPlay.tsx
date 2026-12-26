@@ -176,7 +176,7 @@ function PuzzleBoard({q,pos,t,next,last,focused,daily}:PuzzleProps){
         </div>
       </section>
     </div>}
-    {volatile&&<p className="drill-alert" role="alert">この端末に進み具合を保存できません。画面を閉じると消えます。</p>}
+    {volatile&&<p className="drill-alert" role="alert">進み具合を保存できません。画面を閉じると消えます。</p>}
     {practice&&<Practice pos={pos} t={t} level={record?.level} human={turn} close={()=>playOn(false)}/>}
   </div>
 }

@@ -1,3 +1,4 @@
+import {activeBook} from './player/book.ts'
 import {validResult,type Result} from './results.ts'
 
 export const pendingPrefix='banbiyori-result-v1-'
@@ -50,6 +51,8 @@ function clearPending(rows:Result[]){
 }
 export async function saveResult(r:Result){
   if(!validResult(r))return false
+  const player=activeBook()
+  if(player)return player.write(pendingPrefix+r.id,JSON.stringify(r))
   // Stage synchronously before awaiting IndexedDB. If the page is closed
   // immediately or IndexedDB is disabled, this copy remains readable.
   let staged=false
@@ -65,6 +68,11 @@ export async function saveResult(r:Result){
   }catch{return staged}
 }
 export async function loadResults(){
+  const player=activeBook()
+  if(player){
+    const rows=player.values(pendingPrefix).map(parsePending).filter((r):r is Result=>!!r)
+    return {rows,readable:true}
+  }
   const pending:Result[]=[]
   let readable=false
   try{

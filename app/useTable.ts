@@ -6,11 +6,14 @@ import {cpuTurn,localTurn,practice,restart,start,surrender,takeBack,type Local} 
 import {isOpponent,type Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
 import {localResult,newResultId,onlineResult} from '../lib/results'
+import {activeBook} from '../lib/player/book'
+import {profileHeader} from '../lib/player/identity'
+import {packGame,suspendedKey,unpackGame} from '../lib/player/suspended'
 import {useResults} from './useResults'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
 const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind
@@ -33,9 +36,27 @@ function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }
 function read<T>(key:string):T|null {
+  const player=activeBook()
+  if(player){
+    const raw=player.read(key)
+    if(!raw)return null
+    if(suspendedKey(key))return unpackGame(key,raw) as T|null
+    try{return JSON.parse(raw) as T}catch{return null}
+  }
   try{return JSON.parse(localStorage.getItem(key)||'null') as T|null}catch{return null}
 }
 function store(key:string,data:unknown) {
+  const player=activeBook()
+  if(player){
+    // Signed seats are resolved by the server. Never sync device tickets
+    // or put a signed position in the anonymous resume store.
+    if(key.startsWith('seat-'))return
+    if(key===savedKey&&data){
+      const {code,expires,game}=data as Live
+      player.write(key,JSON.stringify({code,expires,game:{kind:game.kind}}))
+    }else player.write(key,data===null?null:suspendedKey(key)?packGame(data as Local):JSON.stringify(data))
+    return
+  }
   try{if(data===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(data))}catch{}
 }
 export class RoomError extends Error{
@@ -46,10 +67,17 @@ async function request(op:string,ticket:string,fields:Record<string,unknown>):Pr
   const controller = new AbortController()
   const timeout=setTimeout(()=>controller.abort(),11500)
   try{
-    const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({...fields,op,token:ticket,edition:2})})
+    const player=activeBook()
+    const headers=new Headers({'Content-Type':'application/json'})
+    if(player)headers.set(profileHeader,player.state.profile.tag)
+    const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2})})
     const data=await res.json() as Snapshot & {error:string;message:string}
-    if(!res.ok)throw new RoomError(data.error,data.message)
+    if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
+      player.close()
+      throw new RoomError('session','ログインを確認してください。')
+    }
+    if(!res.ok)throw new RoomError(data.error,data.message||'通信できませんでした。')
     if(op!=='cancel'&&!data.game)throw new Error()
     return {...data,token:ticket}
   }catch(e){
@@ -72,7 +100,7 @@ export function useTable() {
   const [local,setLocal]=useState<Local|null>(null)
   const [panel,setPanel]=useState<Panel>(null)
   const [code,setCode]=useState('')
-  const [resume,setResume]=useState<Live|null>(null)
+  const [resume,setResume]=useState<Pick<Live,'code'|'expires'>&{game:Pick<Position,'kind'>;token?:string}|null>(null)
   const [savedLocal,setSavedLocal]=useState<Local|null>(null)
   const [solos,setSolos]=useState<Local[]>([])
   const [quick,setQuick]=useState(false)
@@ -168,7 +196,7 @@ export function useTable() {
   function resumeRoom(){
     if(!resume)return
     setRoomURL(resume.code)
-    void connect('read',resume.token,undefined,resume.code)
+    void connect('read',resume.token??'',undefined,resume.code)
   }
   function submit(op:'move'|'cancel'|'rematch'|'resign',action?:Action) {
     if(!live)return
@@ -209,12 +237,14 @@ export function useTable() {
     if(id&&/^\d{6}$/.test(id)){
       setCode(id)
       setPanel('join')
-      if(last?.code===id && last.expires>Date.now())void connect('read',last.token,undefined,id)
+      if(last?.code===id && last.expires>Date.now())void connect('read',last.token??'',undefined,id)
     }
   },[connect,record])
   const room=live?.code,key=live?.token
   useEffect(()=>{
-    if(!room||!key)return
+    // A resumed member seat has no guest ticket. Poll it using the
+    // platform identity just like a newly created signed-in seat.
+    if(!room||key===undefined||(!key&&!activeBook()))return
     let disposed=false,timer:number,fetching=false,failures=0
     const poll=async()=>{
       if(disposed||fetching||document.hidden)return

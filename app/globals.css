@@ -10,6 +10,7 @@
 @import "./training.css";
 @import "./trends.css";
 @import "./daily.css";
+@import "./player.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

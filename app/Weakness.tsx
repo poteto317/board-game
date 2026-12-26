@@ -60,7 +60,7 @@ function Library({t,kind:initial,scope,view}:Props&Mode){
     <Game key={kind} kind={kind} records={current} t={t} scope={scope} view={view}/>
     <details className="training-about">
       <summary><Info size={16}/>分析と出題順の決め方<ChevronDown size={15}/></summary>
-      <p>この端末に残るCPU対戦、オンライン対戦、棋譜から始めた練習が対象です。1台での対戦は、自分の手番を指定した対局だけを含めます。</p>
+      <p>保存したCPU対戦、オンライン対戦、棋譜から始めた練習が対象です。1台での対戦は、自分の手番を指定した対局だけを含めます。</p>
       <p>CPUが「悪手」「疑問手」と判定した自分の手を分類します。複数の対局で繰り返したミス、悪手、練習でつまずいた問題を重視します。1局しかないテーマは傾向を見る参考です。</p>
       <p>自力正解率は、ヒントを使わずに最初の一手で正解した回数を、練習回数で割ったものです。解答を先に見た回も含みます。その場の解き直し、手を選ばずにスキップした問題、例題は回数に含めません。</p>
       <p>最後に間違えた問題、ヒントや解答を使った問題は要復習です。次回、自力で正解すると優先度が下がります。「次の一手」の正解数は過去に一度でも解けた問題の数です。以前の版の「正解済み」「要復習」は出題順に使い、自力正解率には含めません。</p>
@@ -103,7 +103,7 @@ function Game({kind,records,t,scope,view}:Mode&{kind:Kind;records:Result[];t:Tab
     <Scan key={revision+'-'+limited} scope={scope} view={view} chooseSeat={shared.length>0&&!mine.length} kind={kind} t={t} records={subset} seats={seats}/>
     {!!shared.length&&<details className="training-seats">
       <summary><Smartphone size={18}/>1台での対戦を含める<span>{seats.size} / {shared.length}局</span><ChevronDown size={16}/></summary>
-      <p>自分の手番を選ぶと、この端末で次回からも分析に含めます。</p>
+      <p>自分の手番を選ぶと、次回からも分析に含めます。</p>
       {shared.map(r=><label key={r.id}>
         <span>{timeLabel(r)}・{r.ply}手{r.size?'・'+r.size+'路':''}</span>
         <select value={seats.get(r.id)??''} onChange={e=>change(r.id,e.target.value)}>

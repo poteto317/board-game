@@ -2,8 +2,7 @@ import type {Side} from '../game.ts'
 import {read,write} from './cache.ts'
 import {parseTrack,repair,startTry,type Attempt} from './track.ts'
 
-// No board or player identifier is sent to a service. Local keys have
-// the same game, seat and ply identity as the original drill markers.
+// Training keys always refer to one match, seat and ply in the active book.
 const details='banbiyori-drill-stats-v1-'
 const seats='banbiyori-drill-seat-v1-'
 export function loadTrack(key?:string){

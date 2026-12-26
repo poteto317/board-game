@@ -1,0 +1,204 @@
+/* Account and guest selection */
+.top nav .player-button {
+  border-radius: 22px;
+  padding: 4px 14px;
+  min-height: 42px;
+  min-width: 0;
+  color: #dfd3ff;
+  background: #b9a3ff14;
+  border: 1px solid #b9a3ff5c;
+  font-size: .93rem;
+  font-weight: 700;
+  gap: 6px;
+  white-space: nowrap;
+  position: relative;
+}
+.top nav .player-button.personal {
+  padding-left: 5px;
+  color: #b7fbea;
+  background: #61cfb41a;
+  border-color: #69e1c65e;
+}
+.top .player-label {max-width: 7.7em; overflow: hidden; text-overflow: ellipsis}
+.player-button i {display: none}
+.player-button i:not([data-status=saved]) {
+  display: block;
+  position: absolute;
+  height: 11px;
+  width: 11px;
+  border-radius: 50%;
+  right: 0;
+  bottom: 0;
+  border: 2px solid var(--sky);
+  background: #ffb56e;
+}
+.player-button i[data-status=saving] {background: #8ecaff}
+.player-portrait {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 800;
+  width: 49px;
+  height: 49px;
+  font-size: 1.35rem;
+  border-radius: 50%;
+  flex: none;
+  background: linear-gradient(135deg,#d7caff,#a58bec);
+  color: #302351;
+}
+.player-portrait.personal {background: linear-gradient(135deg,#aefae8,#5ad4b3);color: #163d3e}
+.player-button .player-portrait {width: 30px; height: 30px; font-size: 1rem}
+.player-screen {
+  width: 100%;
+  min-height: 100dvh;
+  padding: max(26px,env(safe-area-inset-top)) 16px max(26px,env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 65% 15%,#43306860,transparent 56%),var(--sky);
+}
+.player-screen>.player-body {
+  overflow-wrap: anywhere;
+  width: min(445px,100%);
+  border-radius: 26px;
+  padding: clamp(20px,5vw,32px);
+  background: var(--panel);
+  border: 1px solid var(--rim);
+  box-shadow: 0 22px 75px #0002;
+}
+.player-title,.player-loading,.player-benefit,.player-card,.player-privacy,.player-sync {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.player-title {font-weight: 750; color: var(--lav); letter-spacing: .08em}
+.player-screen h1 {font-size: 1.4rem}
+.player-body {display: flex; flex-direction: column; min-width: 0; gap: 17px}
+.player-body p {font-size: .95rem; line-height: 1.68}
+.player-body svg {flex: none}
+.player-card {
+  padding: 17px;
+  background: linear-gradient(110deg,#353257,#292c42);
+  border-radius: 17px;
+  border: 1px solid #c1adff40;
+}
+.player-card>div {min-width: 0; flex: 1; overflow-wrap: anywhere}
+.player-card h3 {overflow-wrap: anywhere; line-height: 1.44}
+.player-card>div>span {font-size: .91rem; font-variant-numeric: tabular-nums; color: #dfd6ff}
+.player-card button.icon {color: #dddaff; background: #cdc0ff12; flex-shrink: 0}
+.player-benefit {align-items: flex-start}
+.player-benefit svg {margin-top: 3px; color: #c7b4ff}
+.player-benefit p {margin-top: 4px}
+.player-body .player-privacy {
+  align-items: flex-start;
+  padding: 14px;
+  background: #15182599;
+  border-radius: 14px;
+  font-size: .9rem;
+  color: #cccee3;
+}
+.player-privacy svg {color: #8ce5d2; margin-top: 3px}
+.player-body .player-login,.player-body .player-exit,.invite-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  text-decoration: none;
+  width: 100%;
+}
+.player-body .player-exit {min-height: 47px}
+.player-body a:focus-visible,.invite-login:focus-visible {outline: 3px solid #d8caff; outline-offset: 3px}
+.invite-login {margin-top: 12px}
+.player-name {display: grid; gap: 9px}
+.player-name input {width: 100%; font-size: 1rem; min-height: 50px}
+.player-name label {font-weight: 700}
+.player-name small {color: var(--quiet); line-height: 1.6}
+.player-name input[aria-invalid=true] {border-color:#ffb7aa}
+.player-body [role=alert],.player-name input[aria-invalid=true]+small {color:#ffb7aa}
+.player-name .row {margin-top: 5px; flex-wrap: wrap}
+.player-name .row button {padding-inline: 9px; flex: 1 1 auto; min-height: 46px}
+.player-body .guest-stay,.player-body .player-refresh {align-self: center; padding: 5px 8px}
+.player-sync,.player-updated {color: #84e4c8; line-height: 1.5; font-size: .91rem}
+.player-sync.retry,.player-sync.conflict {color: #ffca87}
+.player-sync button {flex: none; text-decoration: underline; padding-block: 8px}
+.player-warning {
+  position: fixed;
+  z-index: 31;
+  left: 50%;
+  bottom: max(12px,env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(420px,96vw);
+  border-radius: 14px;
+  padding: 12px;
+  background: #272433;
+  border: 1px solid #ffca8766;
+  box-shadow: 0 3px 15px #0007;
+}
+html[data-player-hidden] .app,html[data-player-hidden] dialog:not(.player-guard) {visibility: hidden}
+html[data-player-hidden] dialog:not(.player-guard)::backdrop {visibility: hidden}
+.player-guard .modal-head button {display:none}
+.match .match-opponent {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  font-size: .88rem;
+  gap: 2px 9px;
+  line-height: 1.5;
+  margin: 0 0 8px 3px;
+  color: #c1c3de;
+}
+.match-opponent b {font-size: 1rem; color: #a4eddc; word-break: break-all}
+.match-opponent span:last-child {font-variant-numeric: tabular-nums}
+.past-game .past-info .past-opponent {color: #9fe5d5; white-space: normal; overflow-wrap: anywhere}
+@media (hover:hover) {
+  .top nav .player-button:hover,.player-body a:hover {filter: brightness(1.16)}
+}
+@media (max-width: 980px) {
+  .top .player-label {max-width: 4em}
+  .top nav .player-button {font-size: .88rem; padding-inline: 10px}
+  .top nav .get-app {margin-right:0}
+}
+@media (min-width:731px) and (max-width: 860px) {
+  .top nav .get-app span {display:none}
+  .top nav .get-app {padding-inline: 12px}
+  .top nav {gap: 5px}
+}
+@media (max-width: 510px) {
+  .top .top-inner {width: calc(100% - 24px)}
+  .top .brand {gap: 6px; font-size: 1.12rem; letter-spacing:.03em; white-space: nowrap}
+  .top .brand img {width: 31px; height: 31px}
+  .top nav .player-button {gap: 4px; margin-right: 4px; min-height: 38px; padding-inline: 8px; border-radius: 13px}
+  .top nav .player-button svg {display:none}
+  .top nav .player-button.personal {padding-inline: 3px 8px}
+  .top nav .player-button .player-portrait {height: 26px; width: 26px; font-size: .9rem}
+  .top nav .player-label {max-width: 4em}
+  .top nav .personal .player-label {max-width: 3em}
+  .top nav button.icon,.top nav button.get-app {width: 36px}
+  .top nav .results-open {padding-inline: 8px; margin-right: 1px}
+}
+@media (max-width: 390px) {
+  .top nav .player-button.personal {padding-inline: 7px}
+  .top nav .personal .player-label {max-width: 4em}
+  .top nav .personal .player-portrait {display:none}
+  .top nav {gap: 1px}
+  .top nav .player-button {padding-inline: 6px}
+  .player-body {gap: 14px}
+  .player-card {padding: 12px; gap: 9px}
+  .player-card .player-portrait {width: 39px; height: 39px}
+}
+@media (max-width: 366px) {
+  .top .lobby-top .brand {font-size: 0; gap: 0}
+  .top .lobby-top .brand img {width: 34px; height: 34px}
+  .top nav button.icon,.top nav button.get-app {width: 35px}
+  .player-name .row {flex-direction: column}
+}
+
+.player-dialog .modal-head h2 {display: flex; align-items: center; gap: 9px}
+
+/* Keep the board and player names in one column while a mobile WebView
+   catches up with a resize or rotation. */
+.match {container: game-area / inline-size}
+@container game-area (max-width: 550px) {
+  .game-layout {display: flex; flex-direction: column}
+  .game-layout > .japan-stage, .game-layout > .board-frame {max-width: 100%; align-self: center}
+  .game-info, .match-actions, .match-opponent {min-width: 0; max-width: 100%}
+}

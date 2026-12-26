@@ -13,6 +13,8 @@ import {ResultBook} from './Results'
 import {Drills} from './Drills'
 import {Weakness} from './Weakness'
 import {DailyShortcut} from './DailyStatus'
+import {PlayerButton,PlayerDialog,PlayerGate} from './Player'
+import {loginPath,usePlayer} from './usePlayer'
 import {Practice} from './Practice'
 
 type Table=ReturnType<typeof useTable>
@@ -99,10 +101,12 @@ function Lobby({t}:{t:Table}){
 }
 
 function Panels({t,install}:{t:Table;install?:()=>void}){
+  const player=usePlayer()
   const p=t.panel,kind:Kind=t.pos?.kind||t.selected
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
+  if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
   if(p==='drill')return <Drills t={t} close={dismiss}/>
@@ -113,7 +117,8 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
   if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
   if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
-    <p>招待された部屋にブラウザから参加できます。登録は不要です。</p><CodeForm t={t}/><Notice text={t.error}/>
+    <p>{player?player.profile.name+' として参加します。':'ゲストのまま参加できます。登録は不要です。'}</p><CodeForm t={t}/><Notice text={t.error}/>
+    {!player&&!window.Banbiyori&&<a className="link invite-login" href={loginPath(t.code)} target="_top">ログインして参加する</a>}
   </Modal>
   if(p==='rules')return <Modal title={title+'の遊び方'} close={dismiss}><Rules kind={kind}/></Modal>
   if(p==='pick')return <Modal title={title} close={dismiss}>
@@ -131,13 +136,17 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   </Modal>
   const leave=p==='leave'
   return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
-    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
+    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':player?'対戦を中断して、アカウントに保存します。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
     <Notice text={t.error}/>
     <div className="row"><button className="sub" onClick={dismiss}>キャンセル</button><button className={leave?'primary':'danger'} disabled={t.busy} onClick={leave?t.home:t.resign}>{leave?<><House size={18}/>戻る</>:<><Flag size={18}/>投了する</>}</button></div>
   </Modal>
 }
 
 export default function BoardApp(){
+  return <PlayerGate><Game/></PlayerGate>
+}
+
+function Game(){
   const t=useTable()
   const sound=useSound(t)
   const device=useDevice()
@@ -159,9 +168,10 @@ export default function BoardApp(){
   const waiting=t.live&&!t.live.paired
   return <div className="app">
     <header className="top">
-      <div className="top-inner">
+      <div className={'top-inner'+(!t.pos?' lobby-top':'')}>
         <button className="brand" aria-label="盤日和 ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>盤日和</button>
         <nav aria-label="設定">
+          {!t.pos&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
           {!t.pos&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
           {!device.installed&&!t.pos&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
           <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>

@@ -112,7 +112,9 @@ async function inspect(kind,positions){
   assert.deepEqual(before.pos,positions[2])
   assert.deepEqual(before.cpu,{human:0,level:'easy'})
   assert.equal(await $('.match-actions .row button').first().isDisabled(),true)
-  for(const target of steps[2])await cell(target)
+  // Repeating the original chess blunder allows the CPU to mate in one.
+  // Choose a legal defence here so there will be a live move to undo.
+  for(const target of kind==='chess'?[57,42]:steps[2])await cell(target)
   if(kind==='shogi')await click('.shogi-choice .primary')
   await p.getByText('4手',{exact:true}).first().waitFor()
   await click('.match-actions .row button:first-child')

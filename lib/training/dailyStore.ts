@@ -1,3 +1,4 @@
+import {activeBook} from '../player/book.ts'
 import {games,type Kind} from '../game.ts'
 import {read,temporary,write} from './cache.ts'
 import {answer,dayKey,keepDay,parseJournal,type Day,type Goal} from './daily.ts'
@@ -22,7 +23,7 @@ function save(key:string,value:string){
 }
 export function watchDaily(refresh:()=>void){
   const changed=(event:StorageEvent)=>{
-    if(!event.key||event.key.startsWith(prefix))refresh()
+    if(!activeBook()&&(!event.key||event.key.startsWith(prefix)))refresh()
   }
   window.addEventListener('storage',changed)
   window.addEventListener(eventName,refresh)

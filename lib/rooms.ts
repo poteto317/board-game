@@ -1,12 +1,14 @@
-import type { GoSize } from './go'
-import {appendStep,beginLine,type Line} from './replay'
-import {newResultId,type Finish} from './results'
-import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game'
+import {authorize,type Actor} from './player/access.ts'
+import {profileHeader,type Player} from './player/identity.ts'
+import type { GoSize } from './go.ts'
+import {appendStep,beginLine,type Line} from './replay.ts'
+import {newResultId,type Finish} from './results.ts'
+import { initial, play, other, games, Illegal, type Position, type Side, type Kind, type Action } from './game.ts'
 
-type Stored = { game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
+type Stored = { hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
 type Row = {code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
 type Command = { op:string, code:string, token:string, kind:Kind, version:number, action:Action, size?:GoSize, edition?:number }
-export type Snapshot = { code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
+export type Snapshot = { opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 const duration=24*60*60*1000
 const messages={
   update:'囲碁と将棋に対応した最新版で開き直してください。',
@@ -30,18 +32,32 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
   return result && result.count<=(op==='create'?16:48)
 }
 function snapshot(row:Row,state:Stored,identity:string):Snapshot{
-  return {code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
+  const opponent=identity===row.host?state.guestPlayer:state.hostPlayer
+  return {opponent,code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
     expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished,
     ...(state.finished&&state.line?{line:state.line}:{})}
 }
-async function handle(request:Request,db:D1Database) {
+async function handle(request:Request,db:D1Database,actor:Actor|null) {
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')||
      Number(request.headers.get('content-length'))>2048)return failure('invalid')
   const input=await request.text()
   if(input.length>2048)return failure('invalid')
   const cmd:Command=JSON.parse(input)
-  if(!cmd||typeof cmd.token!=='string'||!/^[0-9a-f]{48}$/.test(cmd.token))return failure('invalid')
-  const now=Date.now(), id=await digest(cmd.token)
+  if(!cmd)return failure('invalid')
+  let id:string,profile:Player|undefined
+  // Member seats are bound to the authenticated owner. Never fall back
+  // to a device ticket on logout, session change, or failed authorization.
+  if(request.headers.has(profileHeader)){
+    const member=await authorize(request,db,actor)
+    if(member instanceof Response)return member
+    if(cmd.token!==undefined)return failure('invalid')
+    id='member:'+member.owner
+    profile=member.profile
+  }else{
+    if(typeof cmd.token!=='string'||!/^[0-9a-f]{48}$/.test(cmd.token))return failure('invalid')
+    id=await digest(cmd.token)
+  }
+  const now=Date.now()
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
   if(cmd.op==='create'){
@@ -50,7 +66,7 @@ async function handle(request:Request,db:D1Database) {
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
-    const state:Stored={game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
+    const state:Stored={hostPlayer:profile,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
     for(let i=0;i<6;i++){
       const code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000)
       const row=await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
@@ -67,8 +83,9 @@ async function handle(request:Request,db:D1Database) {
   const member=id===row.host||id===row.guest
   if(cmd.op==='join'&&!member) {
     if(row.guest)return failure('full',409)
-    const joined=await db.prepare('UPDATE rooms SET guest=?,revision=revision+1,expires=? WHERE code=? AND guest IS NULL AND revision=? AND host=? RETURNING *')
-      .bind(id,now+duration,row.code,row.revision,row.host).first<Row>()
+    state.guestPlayer=profile
+    const joined=await db.prepare('UPDATE rooms SET guest=?,state=?,revision=revision+1,expires=? WHERE code=? AND guest IS NULL AND revision=? AND host=? RETURNING *')
+      .bind(id,JSON.stringify(state),now+duration,row.code,row.revision,row.host).first<Row>()
     return joined?reply(snapshot(joined,state,id)):failure('full',409)
   }
   if(!member)return failure('denied',403)
@@ -108,9 +125,9 @@ async function handle(request:Request,db:D1Database) {
     .bind(JSON.stringify(state),now+duration,row.code,row.host,row.guest,row.revision).first<Row>()
   return updated?reply(snapshot(updated,state,id)):failure('conflict',409)
 }
-export async function roomApi(request:Request,db?:D1Database) {
+export async function roomApi(request:Request,db?:D1Database,actor:Actor|null=null) {
   if(!db)return failure('unavailable',503)
-  try{return await handle(request,db)}
+  try{return await handle(request,db,actor)}
   catch(e){
     if(e instanceof Illegal)return e.message?reply({error:'illegal',message:e.message},400):failure('illegal')
     if(e instanceof SyntaxError)return failure('invalid')

@@ -62,7 +62,7 @@ function Pack({kind,records,t}:{kind:Kind;records:Result[];t:Props['t']}){
       {busy?<p className="drill-scanning" role="status">棋譜を確認中　{checked+1} / {mine.length}局{steps?'・'+steps+'手':''}</p>:
         !total&&<div className="drill-none" role="status"><b>{mine.length>failed?'見直す手はありません':'まだ問題がありません'}</b>
           <p>{mine.length>failed?'分析した自分の手に、悪手・疑問手はありませんでした。':
-            'CPU対戦やオンライン対戦を終えると、この端末の棋譜から出題します。'}</p></div>}
+            'CPU対戦やオンライン対戦を終えると、保存した棋譜から出題します。'}</p></div>}
       {failed>0&&<p className="result-warning">読み込めなかった{failed}局を除きました。</p>}
       {total>0&&<p className="drill-caption">CPU対戦・オンライン・棋譜からの練習が対象です。</p>}
     </section>

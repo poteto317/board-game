@@ -3,6 +3,7 @@ package jp.banbiyori.game;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ActivityNotFoundException;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -78,6 +79,22 @@ public final class MainActivity extends Activity {
     }
 
     public final class Invite {
+        // Keep authentication and account play in a browser-backed Custom
+        // Tab. No OAuth page, credentials or cookies enter the game WebView.
+        @JavascriptInterface public boolean openAccount() {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "/?account=1"));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            Bundle extra = new Bundle();
+            extra.putBinder("android.support.customtabs.extra.SESSION", null);
+            intent.putExtras(extra);
+            intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xff19192b);
+            try {
+                startActivity(intent);
+                return true;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                return false;
+            }
+        }
         @JavascriptInterface public void shareInvite(String code) {
             if (code == null || !code.matches("[0-9]{6}")) return;
             runOnUiThread(() -> {

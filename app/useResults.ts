@@ -1,5 +1,6 @@
 'use client'
 import {useCallback,useEffect,useRef,useState} from 'react'
+import {activeBook} from '../lib/player/book'
 import {mergeResults,validResult,type Result} from '../lib/results'
 import {loadResults,parsePending,pendingPrefix,saveResult} from '../lib/resultStore'
 
@@ -30,7 +31,7 @@ export function useResults(){
       })
     }
     function changed(e:StorageEvent){
-      if(!e.key?.startsWith(pendingPrefix)||!e.newValue)return
+      if(activeBook()||!e.key?.startsWith(pendingPrefix)||!e.newValue)return
       const r=parsePending(e.newValue)
       if(r&&e.key===pendingPrefix+r.id)add([r])
     }

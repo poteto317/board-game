@@ -12,6 +12,8 @@ import {useHint} from './useHint'
 import {HintButton,HintPanel} from './Hint'
 import {Diagram} from './ReviewBoard'
 import {hintPlaces} from '../lib/places'
+import {usePlayer} from './usePlayer'
+import {tagText} from '../lib/player/identity'
 import {usePlaces} from './Places'
 
 type Table=ReturnType<typeof useTable>
@@ -53,6 +55,7 @@ function instruction(pos:Position,side?:Side,cpu=false){
 }
 
 export function Match({t,pos}:{t:Table;pos:Position}){
+  const player=usePlayer()
   const {live,local,busy,offline}=t
   const {kind,turn,outcome}=pos
   const [flipped,setFlipped]=useState(false)
@@ -82,6 +85,11 @@ export function Match({t,pos}:{t:Table;pos:Position}){
     </section>
     <div className="game-layout">
       <aside className="game-info">
+        {live&&(live.opponent||player)&&<div className="match-opponent">
+          <span>対戦相手</span>
+          <b>{live.opponent?.name??'ゲスト'}</b>
+          {live.opponent&&<span>{tagText(live.opponent.tag)}</span>}
+        </div>}
         <div className="seats">
           {sides.map(s=>{
             const light=sideName(kind,s)==='白'
