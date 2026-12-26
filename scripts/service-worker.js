@@ -1,22 +1,35 @@
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
+    // A new service worker can reach a visitor before the matching page.
+    // Never promote an old page into the new offline cache.
+    const page=await fetchPage()
     const local=await caches.open(cache)
+    await local.put('/offline.html',page)
     // Drain each response immediately. Waiting for every response header
     // first can exhaust the browser's in-flight service worker requests.
-    async function storeFile(url){
-      const response=await fetch(url,{cache:'reload'})
-      if(!response.ok)throw Error('Incomplete game cache')
-      const dest=new URL(response.url)
-      if(dest.origin!==location.origin)throw Error('Unexpected asset source')
-      if(url==='/offline.html'){
+    async function fetchPage(){
+      for(let n=0;n<3;n++){
+        if(n)await new Promise(resolve=>setTimeout(resolve,n*750))
+        const url='/offline.html'+(n?'?v='+bundleId+'-'+n:'')
+        const response=await fetch(url,{cache:'reload'})
+        if(!response.ok)continue
+        const dest=new URL(response.url)
+        if(dest.origin!==location.origin)throw Error('Unexpected asset source')
         // Static hosts may redirect .html to its extensionless URL. Keep
         // the visitor's actual location when responding offline.
         if(!['/offline','/offline.html'].includes(dest.pathname))throw Error('Unexpected redirect')
         const shell=await response.text()
-        if(!shell.includes('id="root"'))throw Error('Unexpected shell')
-        return local.put(url,new Response(shell,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
+        if(shell.includes('id="root"')&&shell.includes('data-bundle="'+bundleId+'"')){
+          return new Response(shell,{headers:{'Content-Type':'text/html; charset=utf-8'}})
+        }
       }
-      if(response.redirected)throw Error('Unexpected redirect')
+      throw Error('The current game page is not available yet')
+    }
+    async function storeFile(url){
+      if(url==='/offline.html')return
+      const response=await fetch(url,{cache:'reload'})
+      if(!response.ok)throw Error('Incomplete game cache')
+      if(response.redirected||new URL(response.url).origin!==location.origin)throw Error('Unexpected redirect')
       return local.put(url,response)
     }
     for(let i=0;i<files.length;i+=4)await Promise.all(files.slice(i,i+4).map(storeFile))

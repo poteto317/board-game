@@ -120,13 +120,13 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs test/hints.mjs test/places.mjs test/drill.mjs test/training.mjs test/trends.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案やヒントと応手例の合法性、全マスの位置と印の対応、本人の問題抽出、正解・別解の判定を検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs test/results.mjs test/replay.mjs test/analysis.mjs test/hints.mjs test/places.mjs test/drill.mjs test/training.mjs test/trends.mjs test/shell-upgrade.mjs で全5ゲームのルール、CPUの応手、成績の集計、棋譜と練習の局面、改善案やヒントと応手例の合法性、全マスの位置と印の対応、本人の問題抽出、正解・別解の判定を検証します。
 - node --experimental-strip-types test/trend-browser.mjs は5ゲームの改善グラフ、実際の出題と正解、旧版の記録の維持、期間の切り替えを検証します。オプション layout では過去の期間の選択、本人の手番、少ない記録と長い記録、画面幅を検証します。
 - node --experimental-strip-types test/training-browser.mjs は全ゲームのテーマ別出題、再挑戦と自力正解率、共有した対局の手番切替、通常の練習の反映、元の成績の維持を確認します。test/training-layout.mjs は直近10局への切替、5問の出題上限、PC・スマホの表示を確認します。
 - node --experimental-strip-types test/drill-browser.mjs は5ゲームの出題、解き直し、解答の比較、再読み込み後の進捗と保存データの維持を確認します。URLの後ろに full、offline、webkit、fallback を指定できます。test/drill-layout.mjs はスマホ、横画面、PC幅で出題画面と解答画面を確認します。test/drill-lifecycle.mjs では解析中のゲーム切り替え、破損した棋譜の除外、保存容量不足時の復習、問題の再利用を確認します。
 - npx tsc --noEmit で型を検証します。
 - ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
-- node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
+- node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。test/shell-upgrade.mjs は公開時に以前の画面が返ってきた場合の再取得と、版が一致しない間は切り替えないことを確認します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
 - node test/solo-layout.mjs と node test/solo.mjs でCPU対戦の画面、全30通りの設定、取り消し、中断・再開、終局を検証します。node test/solo.mjs http://127.0.0.1:8820/ offline only-matrix で通信を切った状態、末尾を fallback にするとWeb Workerが使えない場合を検証します。
 - node --experimental-strip-types test/results-browser.mjs で実際の終局と再開・再戦、node test/results-online.mjs で両者の結果と重複防止、node test/results-storage.mjs で保存制限・複数タブ、node test/results-layout.mjs で成績画面の表示と履歴の絞り込みを検証します。テストはそれぞれ独立したブラウザ環境を使用します。
 - node --experimental-strip-types test/replay-browser.mjs で全5ゲームの終局、棋譜再生、練習の中断・再開や再戦、node --experimental-strip-types test/replay-layout.mjs で表示を検証します。ローカルURLの後ろに offline または webkit を指定すると、通信を切ったChromeまたはWebKitでも確認できます。
