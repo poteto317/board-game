@@ -1,0 +1,153 @@
+'use client'
+import { useState, useEffect, useRef } from 'react'
+import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House} from 'lucide-react'
+import { useTable } from './useTable'
+import {titles, games, type Kind} from '../lib/game'
+import {Art,TicketArt} from './Pieces'
+import {Waiting,Install,useDevice} from './Share'
+import {Match,Notice} from './Match'
+import {Rules,Help} from './Guide'
+import {Modal} from './Modal'
+
+type Table=ReturnType<typeof useTable>
+const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分'}
+
+function useSound(t:Table){
+  const [enabled,setEnabled]=useState(true)
+  const audio=useRef<AudioContext|null>(null)
+  const lastPly=useRef<number|undefined>(undefined)
+  useEffect(()=>{
+    try{setEnabled(localStorage.getItem('banbiyori-audio')!=='off')}catch{}
+    function ready(){
+      if(!window.AudioContext)return
+      try{
+        audio.current??=new AudioContext()
+        if(audio.current.state==='suspended')void audio.current.resume()
+      }catch{}
+    }
+    window.addEventListener('pointerdown',ready)
+    window.addEventListener('keydown',ready)
+    return ()=>{window.removeEventListener('pointerdown',ready);window.removeEventListener('keydown',ready);void audio.current?.close();audio.current=null}
+  },[])
+  const tap=(low:boolean)=>{
+    const c=audio.current
+    if(!c||c.state!=='running')return
+    const len=Math.round(.082*c.sampleRate)
+    const b=c.createBuffer(1,len,c.sampleRate),data=b.getChannelData(0)
+    for(let i=0;i<len;i++){
+      const s=i/c.sampleRate
+      data[i]=.29*Math.exp(-69*s)*(Math.sin(s*(low?2312:3640))+.6*Math.sin(s*7160)+Math.exp(-175*s)*1.4*(Math.random()-.5))
+    }
+    const source=c.createBufferSource()
+    source.buffer=b;source.connect(c.destination);source.start()
+  }
+  const ply=t.pos?.ply
+  useEffect(()=>{
+    if(enabled&&ply!==undefined&&lastPly.current!==undefined&&ply>lastPly.current)tap(ply%2===0)
+    lastPly.current=ply
+  },[ply,enabled])
+  function toggle(){
+    setEnabled(!enabled)
+    try{localStorage.setItem('banbiyori-audio',enabled?'off':'on')}catch{}
+    if(!enabled)tap(true)
+  }
+  return {enabled,toggle}
+}
+function CodeForm({t}:{t:Table}){
+  return <form className="join-form" onSubmit={e=>{e.preventDefault();t.join()}}>
+    <input aria-label="6桁の部屋番号" name="code" disabled={!t.ready||t.busy} autoComplete="off" placeholder="6桁の部屋番号" type="text" inputMode="numeric" enterKeyHint="go" value={t.code} onChange={e=>{
+      const value=e.target.value.normalize('NFKC').replace(/\D/g,'').slice(0,6)
+      t.setCode(value);t.setError('')
+    }}/>
+    <button type="submit" className="primary" disabled={!t.ready||t.busy}>{t.busy?<LoaderCircle size={20} className="spin"/>:<UsersRound size={20}/>}参加する</button>
+  </form>
+}
+function Lobby({t}:{t:Table}){
+  return <main className="lobby">
+    <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg></div>
+    <section aria-label="ゲーム一覧" className="covers">
+      {games.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
+        <Art kind={kind}/>
+        <span className="game-label">
+          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>2人</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
+          <span className="play"><Play fill="currentColor" size={21}/></span>
+        </span>
+      </button>)}
+    </section>
+    <section className="join-section" aria-label="部屋に参加">
+      <div className="join-copy"><TicketArt/><div><h2>部屋に参加</h2><p>友だちから届いた部屋番号を入力</p></div></div>
+      <CodeForm t={t}/>
+    </section>
+    {!t.panel&&<Notice text={t.error}/>}
+    {(t.resume||t.savedLocal)&&<section className="resumes" aria-label="前回の対戦">
+      {t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・部屋 {t.resume.code} に戻る</button>}
+      {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
+    </section>}
+  </main>
+}
+
+function Panels({t,install}:{t:Table;install?:()=>void}){
+  const p=t.panel,kind:Kind=t.pos?.kind||t.selected
+  const title=titles[kind]
+  const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
+  if(!p)return null
+  if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
+  if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
+  if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
+    <p>招待された部屋にブラウザから参加できます。登録は不要です。</p><CodeForm t={t}/><Notice text={t.error}/>
+  </Modal>
+  if(p==='rules')return <Modal title={title+'の遊び方'} close={dismiss}><Rules kind={kind}/></Modal>
+  if(p==='pick')return <Modal title={title} close={dismiss}>
+    <div className={'modes '+kind}>
+      <Art kind={kind}/>
+      <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
+        <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
+      </button>
+      <button className="mode" disabled={t.busy} onClick={t.startLocal}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
+      <Notice text={t.error}/>
+      <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
+    </div>
+  </Modal>
+  const leave=p==='leave'
+  return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
+    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
+    <Notice text={t.error}/>
+    <div className="row"><button className="sub" onClick={dismiss}>キャンセル</button><button className={leave?'primary':'danger'} disabled={t.busy} onClick={leave?t.home:t.resign}>{leave?<><House size={18}/>戻る</>:<><Flag size={18}/>投了する</>}</button></div>
+  </Modal>
+}
+
+export default function BoardApp(){
+  const t=useTable()
+  const sound=useSound(t)
+  const device=useDevice()
+  function goHome(){
+    if(t.busy)return
+    if(t.pos&&!t.pos.outcome&&(!t.live||t.live.paired))t.show('leave')
+    else t.home()
+  }
+  useEffect(()=>{
+    window.banbiyoriBack=()=>{
+      const modal=document.querySelector('dialog[open]')
+      if(modal){modal.dispatchEvent(new Event('cancel',{cancelable:true}));return true}
+      if(t.pos){goHome();return true}
+      return false
+    }
+    return ()=>{delete window.banbiyoriBack}
+  })
+  const waiting=t.live&&!t.live.paired
+  return <div className="app">
+    <header className="top">
+      <div className="top-inner">
+        <button className="brand" aria-label="盤日和 ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>盤日和</button>
+        <nav aria-label="設定">
+          {!device.installed&&!t.pos&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
+          <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
+          <button className="icon" aria-label="ヘルプ" onClick={()=>t.show('help')}><CircleHelp/></button>
+        </nav>
+      </div>
+    </header>
+    {waiting?<Waiting t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t}/>}
+    <Panels t={t} install={device.install}/>
+  </div>
+}
+

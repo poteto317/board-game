@@ -1,0 +1,192 @@
+'use client'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { initial, play, other, type Kind, type Position, type Action } from '../lib/game'
+import type { Snapshot } from '../lib/rooms'
+
+export type Live = Snapshot & { token:string }
+export type Local = {pos:Position; history:Position[]}
+export type Panel = 'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+const savedKey='banbiyori-seat-v1'
+const localKey='banbiyori-local-v1'
+function token() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
+}
+function read<T>(key:string):T|null {
+  try{return JSON.parse(localStorage.getItem(key)||'null') as T|null}catch{return null}
+}
+function store(key:string,data:unknown) {
+  try{if(data===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(data))}catch{}
+}
+export class RoomError extends Error{
+  code:string
+  constructor(code:string,message:string){super(message);this.code=code}
+}
+async function request(op:string,ticket:string,fields:Record<string,unknown>):Promise<Live>{
+  const controller = new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),11500)
+  try{
+    const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({...fields,op,token:ticket})})
+    const data=await res.json() as Snapshot & {error:string;message:string}
+    if(!res.ok)throw new RoomError(data.error,data.message)
+    if(op!=='cancel'&&!data.game)throw new Error()
+    return {...data,token:ticket}
+  }catch(e){
+    if(e instanceof RoomError)throw e
+    throw new RoomError('network','通信できません。接続を確認してもう一度お試しください。')
+  }finally{clearTimeout(timeout)}
+}
+function setRoomURL(code?:string){
+  const url=new URL(location.href)
+  if(code)url.searchParams.set('room',code)
+  else url.searchParams.delete('room')
+  if(location.href!==url.href)history.replaceState(history.state,'',url)
+}
+export function useTable() {
+  const [selected,setSelected]=useState<Kind>('reversi')
+  const [live,setLive]=useState<Live|null>(null)
+  const [local,setLocal]=useState<Local|null>(null)
+  const [panel,setPanel]=useState<Panel>(null)
+  const [code,setCode]=useState('')
+  const [resume,setResume]=useState<Live|null>(null)
+  const [savedLocal,setSavedLocal]=useState<Local|null>(null)
+  const [ready,setReady]=useState(false)
+  const [busy,setBusy]=useState(false)
+  const [offline,setOffline]=useState(false)
+  const [error,setError]=useState('')
+  const lock=useRef(false)
+  const epoch=useRef(0)
+  const pos=live?.game??local?.pos??null
+  function show(p:Panel){if(lock.current)return;setPanel(p);setError('')}
+  function open(kind:Kind){setSelected(kind);show('pick')}
+  function home(){
+    epoch.current++
+    setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
+    setResume(read<Live>(savedKey));setSavedLocal(read<Local>(localKey))
+  }
+  function saveLocal(t:Local){
+    setLocal(t);store(localKey,t.pos.outcome?null:t)
+    setPanel(null);setError('')
+  }
+  function startLocal(){
+    saveLocal({pos:initial(selected),history:[]})
+    setRoomURL()
+  }
+  function undo(){
+    if(!local||!local.history.length)return
+    saveLocal({pos:local.history[local.history.length-1],history:local.history.slice(0,-1)})
+  }
+  const previous=useRef<Live|null>(null)
+  const accept=useCallback((next:Live)=>{
+    const old=previous.current
+    if(old?.token===next.token && old.code===next.code && old.version>next.version)return
+    if(old!==next)previous.current=next
+    setOffline(false)
+    setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
+    store(savedKey,next)
+    store('seat-'+next.code,next.token)
+  },[])
+  const run=useCallback(async(task:()=>Promise<void>)=>{
+    if(lock.current)return
+    const id=epoch.current
+    lock.current=true;setError('');setBusy(true)
+    try{await task()}catch(e){
+      if(epoch.current!==id)return
+      if(e instanceof RoomError&&['missing','denied'].includes(e.code)){
+        const stored=read<Live>(savedKey)
+        if(stored?.code===new URL(location.href).searchParams.get('room')){store(savedKey,null);setResume(null)}
+      }
+      setError(e instanceof Error?e.message:'もう一度お試しください。')
+    }finally{lock.current=false;setBusy(false)}
+  },[])
+  const connect=useCallback((op:'create'|'join'|'read',key:string,kind?:Kind,room?:string)=>run(async()=>{
+    const current=epoch.current
+    const next=await request(op,key,{kind,code:room})
+    if(epoch.current!==current)return
+    previous.current=null;accept(next);setPanel(null);setRoomURL(next.code)
+  }),[accept,run])
+  function join(){
+    if(!/^\d{6}$/.test(code)){setError('6桁の部屋番号を入力してください。');return}
+    const key=read<string>('seat-'+code)||token()
+    // Persist the ticket before joining so a lost response can be retried from this device.
+    store('seat-'+code,key)
+    void connect('join',key,undefined,code)
+  }
+  function create(){void connect('create',token(),selected)}
+  function resumeRoom(){
+    if(!resume)return
+    setRoomURL(resume.code)
+    void connect('read',resume.token,undefined,resume.code)
+  }
+  function submit(op:'move'|'cancel'|'rematch'|'resign',action?:Action) {
+    if(!live)return
+    return run(async()=>{
+      const id=epoch.current
+      const next=await request(op,live.token,{code:live.code,version:live.version,action})
+      if(epoch.current!==id)return
+      setPanel(null)
+      if(op==='cancel'){store(savedKey,null);store('seat-'+live.code,null);home()}
+      else accept(next)
+    })
+  }
+  function move(a:Action){
+    if(!pos||busy||pos.outcome)return
+    if(live){
+      if(live.side===pos.turn&&live.paired)void submit('move',a)
+    }else if(local){
+      saveLocal({pos:play(pos,a),history:[...local.history.slice(-99),pos]})
+    }
+  }
+  function resign(){
+    if(live)void submit('resign')
+    else if(local)saveLocal({...local,pos:{...local.pos,outcome:{winner:other(local.pos.turn),reason:'投了'}}})
+  }
+  useEffect(()=>{
+    setReady(true)
+    const last=read<Live>(savedKey),saved=read<Local>(localKey)
+    if(last&&last.expires>Date.now())setResume(last)
+    else if(last)store(savedKey,null)
+    if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
+    const id=new URL(location.href).searchParams.get('room')
+    if(id&&/^\d{6}$/.test(id)){
+      setCode(id)
+      setPanel('join')
+      if(last?.code===id && last.expires>Date.now())void connect('read',last.token,undefined,id)
+    }
+  },[connect])
+  const room=live?.code,key=live?.token
+  useEffect(()=>{
+    if(!room||!key)return
+    let disposed=false,timer:number,fetching=false,failures=0
+    const poll=async()=>{
+      if(disposed||fetching||document.hidden)return
+      fetching=true;clearTimeout(timer)
+      try{
+        const next=await request('read',key,{code:room})
+        if(disposed)return
+        if(previous.current?.version!==next.version){accept(next);setError('')}
+        else setOffline(false)
+        failures=0
+      }catch(e){
+        if(disposed)return
+        if(e instanceof RoomError&&['denied','missing'].includes(e.code)){
+          store(savedKey,null);home();setError(e.message);return
+        }
+        setOffline(true);failures++
+      }finally{
+        fetching=false
+        const snapshot=previous.current
+        const delay=failures?Math.min(10000,failures*1800):snapshot?.paired&&snapshot.side===snapshot.game.turn&&!snapshot.game.outcome?3200:1450
+        if(!disposed&&!document.hidden)timer=window.setTimeout(poll,delay)
+      }
+    }
+    timer=window.setTimeout(poll,950)
+    const wake=()=>{if(!document.hidden)void poll()}
+    document.addEventListener('visibilitychange',wake)
+    window.addEventListener('online',wake)
+    return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
+  },[room,key,accept])
+  return {pos,live,local,selected,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
+    join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline}
+}
+

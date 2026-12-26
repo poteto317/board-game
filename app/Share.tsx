@@ -1,0 +1,100 @@
+import {useState,useEffect} from 'react'
+import {Check,Copy,Share2,LoaderCircle,House,Download} from 'lucide-react'
+import QRCode from 'qrcode'
+import {titles} from '../lib/game'
+import {Notice} from './Match'
+import type {useTable} from './useTable'
+
+interface InstallEvent extends Event {
+  prompt():Promise<void>
+  userChoice:Promise<{outcome:'accepted'|'dismissed'}>
+}
+declare global{
+  interface Window{
+    Banbiyori?:{shareInvite:(code:string)=>void}
+    banbiyoriBack?:()=>boolean
+  }
+}
+function Matrix({url,label}:{url:string;label:string}){
+  const [src,setSrc]=useState('')
+  useEffect(()=>{
+    let active=true
+    if(url)QRCode.toDataURL(url,{margin:4,width:440,errorCorrectionLevel:'M',color:{dark:'#19162c',light:'#ffffff'}})
+      .then(data=>{if(active)setSrc(data)}).catch(()=>{})
+    return ()=>{active=false}
+  },[url])
+  return src?<img className="qr" alt={label} src={src} width="204" height="204"/>:null
+}
+
+export function useDevice(){
+  const [event,setEvent]=useState<InstallEvent|null>(null)
+  const [installed,setInstalled]=useState(false)
+  useEffect(()=>{
+    const native=!!window.Banbiyori
+    if(native||matchMedia('(display-mode: standalone)').matches||(navigator as Navigator&{standalone?:boolean}).standalone)setInstalled(true)
+    const capture=(e:Event)=>{e.preventDefault();setEvent(e as InstallEvent)}
+    const done=()=>{setInstalled(true);setEvent(null)}
+    window.addEventListener('beforeinstallprompt',capture)
+    window.addEventListener('appinstalled',done)
+    if(!native&&'serviceWorker' in navigator)void navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{})
+    return ()=>{window.removeEventListener('beforeinstallprompt',capture);window.removeEventListener('appinstalled',done)}
+  },[])
+  async function install(){
+    if(!event)return
+    setEvent(null)
+    try{await event.prompt();await event.userChoice}catch{}
+  }
+  return {installed,install:event?install:undefined}
+}
+
+export function Install({install}:{install?:()=>void}){
+  return <div className="install-guide">
+    {install&&<button className="primary" onClick={install}><Download size={20}/>この端末にインストール</button>}
+    <div className="scan"><Matrix url={location.origin+'/'} label="盤日和を開くQRコード"/><p>スマホのカメラで読み取って、このページを開けます。</p></div>
+    <h3>iPhone・iPad</h3><p>Safariで「共有」から「ホーム画面に追加」を選び、「Webアプリとして開く」をオンにして追加します。</p>
+    <h3>Android</h3><p>Chromeのメニューで「ホーム画面に追加」を選び、「インストール」をタップします。</p>
+    <small>ホーム画面から開くと、1台での対戦はオフラインでも遊べます。</small>
+  </div>
+}
+
+export function Waiting({t}:{t:ReturnType<typeof useTable>}){
+  const live=t.live!
+  const title=titles[live.game.kind]
+  const url=location.origin+'/?room='+live.code
+  const [copied,setCopied]=useState('')
+  const [fallback,setFallback]=useState(false)
+  async function copy(value:string,key:string){
+    try{
+      await navigator.clipboard.writeText(value)
+      setCopied(key);setTimeout(()=>setCopied(''),2000)
+    }catch{setFallback(true)}
+  }
+  async function share(){
+    if(window.Banbiyori){window.Banbiyori.shareInvite(live.code);return}
+    if(navigator.share)try{
+      await navigator.share({title:'盤日和',text:title+'で対戦しよう！ 部屋番号 '+live.code,url})
+      return
+    }catch(e){if((e as Error)?.name==='AbortError')return}
+    await copy(url,'link')
+  }
+  const canShare=!!window.Banbiyori||typeof navigator.share==='function'
+  return <main className="waiting">
+    <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
+    <div className="invitation">
+      <section>
+        <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}</div>
+        <p>部屋番号</p>
+        <button className="room-code" onClick={()=>copy(live.code,'number')} aria-label={'部屋番号 '+live.code+' をコピー'}><b>{live.code}</b>{copied==='number'?<Check/>:<Copy/>}</button>
+        <button className="primary" onClick={share}>{copied==='link'?<><Check size={19}/>リンクをコピーしました</>:canShare?<><Share2 size={19}/>招待リンクを共有</>:<><Copy size={19}/>招待リンクをコピー</>}</button>
+        {fallback&&<input aria-label="招待URL" readOnly value={url} onFocus={e=>e.target.select()}/>}
+      </section>
+      <section>
+        <Matrix url={url} label={'部屋 '+live.code+' への招待QRコード'}/>
+        <p>カメラで読み取って参加<br/><strong>インストール・登録不要</strong></p>
+      </section>
+    </div>
+    <Notice text={t.error}/>
+    <button className="link cancel-room" disabled={t.busy} onClick={()=>t.submit('cancel')}>部屋を閉じる</button>
+  </main>
+}
+
