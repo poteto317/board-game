@@ -2,28 +2,10 @@ import {play,type Position} from '../game.ts'
 import {moveText} from '../notation.ts'
 import {forced,rate,win} from '../cpu/gomoku.ts'
 import {reviewFive} from '../review/gomoku.ts'
+import {fiveLines as lines} from '../gomoku.ts'
 import type {Hint} from './types.ts'
 
-const axes=[[1,0,'横'],[0,1,'縦'],[1,1,'右下がりの斜め'],[1,-1,'右上がりの斜め']] as const
 const fork=(v:number)=>v>=forced&&v<win
-
-function lines(cells:string[],to:number,team:string){
-  return axes.map(([dx,dy,label])=>{
-    let count=1
-    const ends:number[]=[]
-    for(const direction of [-1,1]){
-      for(let j=1;j<15;j++){
-        const x=to%15+j*dx*direction,y=Math.floor(to/15)+j*dy*direction
-        if(x<0||x>=15||y<0||y>=15)break
-        const i=y*15+x
-        if(cells[i]===team){count++;continue}
-        if(!cells[i])ends.push(i)
-        break
-      }
-    }
-    return {label,count,ends}
-  }).sort((a,b)=>b.count-a.count||b.ends.length-a.ends.length)
-}
 
 function options(p:Position){
   const board=Int8Array.from(p.cells,x=>x==='b'?1:x==='w'?-1:0)
