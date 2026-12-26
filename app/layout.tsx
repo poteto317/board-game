@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 export const metadata: Metadata = {
-  title:'盤日和 | ふたりのボードゲーム',
-  description:'オセロ・チェス・五目並べ・囲碁・将棋。1台を交代で使うか、部屋番号やQRコードで友だちを招いて対戦。',
+  title:'盤日和 | ひとりでも、ふたりでも',
+  description:'オセロ・チェス・五目並べ・囲碁・将棋。3段階の強さを選べるCPU対戦、1台でのふたり対戦、部屋番号やQRコードによるオンライン対戦。',
   manifest:'/app.webmanifest',
   icons: {icon:'/favicon.svg',apple:'/apple.png'},
   appleWebApp:{capable:true,title:'盤日和',statusBarStyle:'black-translucent'}

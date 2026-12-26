@@ -1,14 +1,27 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type {GoSize} from '../lib/go'
-import { initial, play, other, Illegal, type Kind, type Position, type Action } from '../lib/game'
+import { play, games, Illegal, type Kind, type Action } from '../lib/game'
+import {cpuTurn,localTurn,start,surrender,takeBack,type Local} from '../lib/local'
+import {isOpponent,type Opponent} from '../lib/cpu/level'
+import {startThinking} from './cpuTurn'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
-export type Local = {pos:Position; history:Position[]}
-export type Panel = 'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
+const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind
+export const preferenceKey=(kind:Kind)=>'banbiyori-settings-v1-'+kind
+export function lastOpponent(kind:Kind):Opponent{
+  const saved=read<Opponent>(preferenceKey(kind))
+  return isOpponent(saved)?saved:{level:'normal',human:0}
+}
+function savedSoloGames(){
+  return games.map(kind=>read<Local>(cpuKey(kind)))
+    .filter((t):t is Local=>!!t?.pos&&!t.pos.outcome&&isOpponent(t.cpu)&&Array.isArray(t.history))
+    .sort((a,b)=>(b.updated??0)-(a.updated??0))
+}
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }
@@ -52,6 +65,9 @@ export function useTable() {
   const [code,setCode]=useState('')
   const [resume,setResume]=useState<Live|null>(null)
   const [savedLocal,setSavedLocal]=useState<Local|null>(null)
+  const [solos,setSolos]=useState<Local[]>([])
+  const [quick,setQuick]=useState(false)
+  const [cpuFailed,setCpuFailed]=useState(false)
   const [ready,setReady]=useState(false)
   const [busy,setBusy]=useState(false)
   const [offline,setOffline]=useState(false)
@@ -60,24 +76,39 @@ export function useTable() {
   const epoch=useRef(0)
   const pos=live?.game??local?.pos??null
   function show(p:Panel){if(lock.current)return;setPanel(p);setError('')}
-  function open(kind:Kind){setSelected(kind);show('pick')}
+  function open(kind:Kind,solo=false){
+    setSelected(kind);setQuick(solo);show(solo?'cpu':'pick')
+  }
   function home(){
     epoch.current++
     setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
     setResume(read<Live>(savedKey));setSavedLocal(read<Local>(localKey))
+    setSolos(savedSoloGames());setCpuFailed(false)
   }
-  function saveLocal(t:Local){
-    setLocal(t);store(localKey,t.pos.outcome?null:t)
-    setPanel(null);setError('')
-  }
-  function startLocal(){
-    saveLocal({pos:initial(selected,selected==='go'?goSize:undefined),history:[]})
+  const saveLocal=useCallback((t:Local)=>{
+    const next=t.cpu?{...t,updated:Date.now()}:t
+    store(t.cpu?cpuKey(t.pos.kind):localKey,t.pos.outcome?null:next)
+    setLocal(next);setPanel(null);setError('');setCpuFailed(false)
+  },[])
+  function startLocal(cpu?:Opponent){
+    if(cpu)store(preferenceKey(selected),cpu)
+    saveLocal(start(selected,selected==='go'?goSize:undefined,cpu))
     setRoomURL()
   }
   function undo(){
-    if(!local||!local.history.length)return
-    saveLocal({pos:local.history[local.history.length-1],history:local.history.slice(0,-1)})
+    if(local?.history.length)saveLocal(takeBack(local))
   }
+  function replay(){
+    if(local)saveLocal(start(local.pos.kind,local.pos.go?.n,local.cpu))
+  }
+  const thinking=cpuTurn(local)
+  useEffect(()=>{
+    if(!local||!thinking||panel||cpuFailed)return
+    return startThinking(local,saveLocal,()=>{
+      setCpuFailed(true)
+      setError('CPUの手を計算できませんでした。もう一度お試しください。')
+    })
+  },[local,thinking,panel,saveLocal,cpuFailed])
   const previous=useRef<Live|null>(null)
   const accept=useCallback((next:Live)=>{
     const old=previous.current
@@ -138,10 +169,7 @@ export function useTable() {
         if(!live.paired||(!pos.go?.review&&live.side!==pos.turn))return
         if(pos.go)play(pos,a,live.side)
         void submit('move',a)
-      }else if(local){
-        const limit=pos.shogi?39:99
-        saveLocal({pos:play(pos,a),history:[...local.history.slice(-limit),pos]})
-      }
+      }else if(local&&!thinking)saveLocal(localTurn(local,a))
     }catch(e){
       if(!(e instanceof Illegal))throw e
       setError(e.message||'その手は指せません。')
@@ -149,10 +177,10 @@ export function useTable() {
   }
   function resign(){
     if(live)void submit('resign')
-    else if(local)saveLocal({...local,pos:{...local.pos,outcome:{winner:other(local.pos.turn),reason:'投了'}}})
+    else if(local)saveLocal(surrender(local))
   }
   useEffect(()=>{
-    setReady(true)
+    setReady(true);setSolos(savedSoloGames())
     const last=read<Live>(savedKey),saved=read<Local>(localKey)
     if(last&&last.expires>Date.now())setResume(last)
     else if(last)store(savedKey,null)
@@ -197,5 +225,6 @@ export function useTable() {
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept])
   return {pos,live,local,selected,goSize,setGoSize,code,setCode,open,home,startLocal,undo,show,panel,move,resign,
-    join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline}
+    join,create,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
+    replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House} from 'lucide-react'
-import {goSizes} from '../lib/go'
+import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
 import {Art,TicketArt} from './Pieces'
@@ -65,12 +65,14 @@ function CodeForm({t}:{t:Table}){
 }
 function Lobby({t}:{t:Table}){
   return <main className="lobby">
-    <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg></div>
+    <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg>
+      <button className="solo-shortcut" disabled={t.busy} onClick={()=>t.show('cpu-list')}><Bot/>CPUと対戦</button>
+    </div>
     <section aria-label="ゲーム一覧" className="covers">
       {games.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
         <Art kind={kind}/>
         <span className="game-label">
-          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>2人</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
+          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>1〜2人</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
@@ -80,7 +82,8 @@ function Lobby({t}:{t:Table}){
     </section>
     </section>
     {!t.panel&&<Notice text={t.error}/>}
-    {(t.resume||t.savedLocal)&&<section className="resumes" aria-label="前回の対戦">
+    {(t.resume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
+      {t.solos.map(save=><button key={save.pos.kind} className="link solo-continue" disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・CPU対戦を再開（{save.pos.ply}手）</button>)}
       {t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・部屋 {t.resume.code} に戻る</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
@@ -92,6 +95,8 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
+  if(p==='cpu-list')return <SoloList t={t}/>
+  if(p==='cpu')return <SoloSetup t={t}/>
   if(p==='help')return <Modal title="盤日和の使い方" close={dismiss}><Help/></Modal>
   if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
   if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
@@ -101,23 +106,19 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   if(p==='pick')return <Modal title={title} close={dismiss}>
     <div className={'modes '+kind}>
       <Art kind={kind}/>
-      {kind==='go'&&<div className="go-options">
-        <div><b>碁盤のサイズ</b><small>コミ 6目半</small></div>
-        <div className="sizes" role="group" aria-label="碁盤のサイズ">
-          {goSizes.map(n=><button key={n} className="sub" aria-pressed={n===t.goSize} disabled={t.busy} onClick={()=>t.setGoSize(n)}>{n}路</button>)}
-        </div>
-      </div>}
+      {kind==='go'&&<Sizes t={t}/>}
+      <button className="cpu-entry" disabled={t.busy} onClick={()=>t.show('cpu')}><Bot/><span><b>CPUと対戦</b><small>ひとりで遊ぶ・強さは3段階</small></span></button>
       <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
         <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
       </button>
-      <button className="mode" disabled={t.busy} onClick={t.startLocal}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
+      <button className="mode" disabled={t.busy} onClick={()=>t.startLocal()}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
       <Notice text={t.error}/>
       <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
     </div>
   </Modal>
   const leave=p==='leave'
   return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
-    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
+    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
     <Notice text={t.error}/>
     <div className="row"><button className="sub" onClick={dismiss}>キャンセル</button><button className={leave?'primary':'danger'} disabled={t.busy} onClick={leave?t.home:t.resign}>{leave?<><House size={18}/>戻る</>:<><Flag size={18}/>投了する</>}</button></div>
   </Modal>

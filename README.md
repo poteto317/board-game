@@ -1,6 +1,6 @@
 # 盤日和
 
-2人用のボードゲームです。Web、ホーム画面に追加したWebアプリ、Androidアプリで共通の対戦部屋を利用できます。アカウントは必要ありません。
+1人でも2人でも遊べるボードゲームです。Web、ホーム画面に追加したWebアプリ、Androidアプリで共通の対戦部屋を利用できます。アカウントは必要ありません。
 
 ## 遊び方
 
@@ -9,6 +9,16 @@
 - 同じアプリやブラウザから、最後の部屋に戻れます。最後に対戦の状態を変更してから24時間で部屋は無効になり、期限が過ぎたデータは次の部屋作成時に消去されます。
 - 「1台で遊ぶ」は端末を交互に操作します。オフラインでも利用できます。Webアプリはオンラインでの初回読み込みが必要です。
 - チェスの昇格先は4種類です。同一局面3回と50手ルールは自動で引き分けとします。五目並べは禁じ手なし、5個以上をつないだ側が勝ちです。
+
+### CPUと対戦する
+
+ホームの「CPUと対戦」または各ゲームの「CPUと対戦」から始めます。「やさしい」「ふつう」「強い」の3段階と先手・後手を選べます。チェスは白が先手です。後手で始めるとCPUが最初に動きます。チェスと将棋はプレイヤー側を手前に表示します。
+
+- 「一手戻す」は、自分が指す前の局面まで戻します。CPUが続けて打ったときも、自分の手番に戻ります。
+- 終局後はそのまま再戦するか、「強さ・手番を変更」から設定を選び直せます。
+- 中断したCPU対戦は、各ゲーム1局ずつこの端末に保存します。2人用の保存領域とは別です。ゲームを選ぶと前に使った強さと手番が初期選択されます。
+- CPUは端末内で動作します。Android版は初回から、Web版はオンラインで最初の読み込みと保存が終わった後にオフラインで使えます。
+- 囲碁ではプレイヤーがパスするとCPUもパスします。地の確認で死に石とセキを指定し、「この結果で終局」を押します。「対局を再開」も選べます。
 
 ### 囲碁
 
@@ -23,17 +33,18 @@
 Node.js 22.13以降のx64環境を使用します。Windows on ARMではローカルのCloudflare環境に対応するx64版Node.jsを使います。
 
 1. npm ci で依存関係を導入します。
-2. node scripts/shell.mjs でAndroidとオフライン用の画面とライセンス表示を生成します。画面、ルール、CSS、画像を編集したときは必ず再生成します。
+2. node scripts/shell.mjs でAndroidとオフライン用の画面、CPUのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
 3. npm run build でWeb版を生成します。
 4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行してデータベースを準備します。
-5. npm run start -- --port 8820 で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
+5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
 ## 確認方法
 
-- node --experimental-strip-types --test test/games.mjs test/new-games.mjs で全5ゲームのルールを検証します。
+- node --experimental-strip-types --test test/games.mjs test/new-games.mjs test/cpu.mjs で全5ゲームのルールとCPUの応手を検証します。
 - npx tsc --noEmit で型を検証します。
 - ローカルサーバーを起動し、node test/rooms.mjs と node test/online.mjs、node test/japanese-online.mjs を実行します。部屋への同時参加、囲碁の集計中の操作の競合、将棋の詰み、再接続、再戦を確認します。
 - node test/layout.mjs と node test/japanese-layout.mjs で表示を確認します。node test/offline.mjs でオフラインの動作を検証します。ブラウザテストはChromeを利用し、作業用の画像は work/ に出力します。
+- node test/solo-layout.mjs と node test/solo.mjs でCPU対戦の画面、全30通りの設定、取り消し、中断・再開、終局を検証します。node test/solo.mjs http://127.0.0.1:8820/ offline only-matrix で通信を切った状態、末尾を fallback にするとWeb Workerが使えない場合を検証します。
 - 盤の画像を作り直す場合は work/ を作成します。Windowsで art/glyphs.ps1 を実行して駒の文字を準備し、go run art/covers.go art/japan.go 1220 42 の後に node scripts/art.mjs を実行します。
 
 ## Android
@@ -43,5 +54,7 @@ JDK 21、Android SDK Platform 35、Build Tools 36.0.0、PowerShell 7を使用し
 更新時は同じ署名鍵が必要です。work/android-signing/ の鍵とWindowsユーザーに紐づく保護済みパスワードを保持してください。公開リポジトリ、配布ファイルには含めません。サイトのドメインを変えるときは MainActivity.java の SITE も変更します。
 
 ## 構成
+
+CPUの手は lib/cpu/engine.ts が各ゲームの思考処理を呼んで決定し、通常の対局と同じルールで検証します。オセロでは角・機動力・終盤の石数、五目並べでは飛び四を含む連や複数の脅威、囲碁では呼吸点・連絡・アタリと反撃を評価します。チェスと将棋は合法手を生成して駒の価値、配置、詰みや応手を評価します。思考時間には上限があり、端末の性能によって読みの深さは変わります。
 
 盤面の判定は lib/game.ts・lib/go.ts・lib/shogi.ts、対戦の更新処理は lib/rooms.ts にあります。オンラインではサーバーが手番と合法手、盤面のバージョンを確認します。端末に保存した対戦用のランダムな識別子は招待URLに含めません。サーバーは照合用のハッシュを保持します。ライブラリのライセンスはアプリのヘルプから確認できます。

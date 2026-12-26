@@ -53,7 +53,7 @@ export function Install({install}:{install?:()=>void}){
     <div className="scan"><Matrix url={location.origin+'/'} label="盤日和を開くQRコード"/><p>スマホのカメラで読み取って、このページを開けます。</p></div>
     <h3>iPhone・iPad</h3><p>Safariで「共有」から「ホーム画面に追加」を選び、「Webアプリとして開く」をオンにして追加します。</p>
     <h3>Android</h3><p>Chromeのメニューで「ホーム画面に追加」を選び、「インストール」をタップします。</p>
-    <small>ホーム画面から開くと、1台での対戦はオフラインでも遊べます。</small>
+    <small>ホーム画面から開くと、CPU対戦や1台での対戦はオフラインでも遊べます。</small>
   </div>
 }
 

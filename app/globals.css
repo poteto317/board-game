@@ -1,5 +1,6 @@
 @import "./boards.css";
 @import "./japan.css";
+@import "./solo.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

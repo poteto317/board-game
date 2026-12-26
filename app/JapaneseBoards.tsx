@@ -79,14 +79,14 @@ export function GoTotals({pos}:{pos:Position}){
   </div>
 }
 export function GoButtons({pos,t}:Pick<Props,'pos'|'t'>){
-  const review=pos.go!.review,actor=t.live?.side??pos.turn
+  const review=pos.go!.review,actor=t.live?.side??t.local?.cpu?.human??pos.turn
   if(!review)return <button disabled={t.busy||actor!==pos.turn} className="sub pass" onClick={()=>t.move({control:'pass',to:-1})}>
-    <Hand size={18}/>{pos.go!.passes?'パスして地を確認':'パス'}
+    <Hand size={18}/>{pos.go!.passes||t.local?.cpu?'パスして地を確認':'パス'}
   </button>
   const voted=review.agreed.includes(actor)
   return <>
     <button className="primary consent" disabled={t.busy||voted} onClick={()=>t.move({control:'accept',to:-1})}>
-      <Check size={18}/>{voted?'相手の確認を待っています':t.local?sideName('go',actor)+'がこの結果に同意':'この結果に同意'}
+      <Check size={18}/>{t.local?.cpu?'この結果で終局':voted?'相手の確認を待っています':t.local?sideName('go',actor)+'がこの結果に同意':'この結果に同意'}
     </button>
     <button className="sub resume-play" disabled={t.busy} onClick={()=>t.move({control:'resume',to:-1})}><RefreshCcw size={18}/>対局を再開</button>
   </>
@@ -137,7 +137,7 @@ export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
     const pieces=handOrder.filter(p=>hand[p]>0)
     const active=!disabled&&turn===s
     return <div className={'tray '+(active?'mine':'')} aria-label={sideName('shogi',s)+'の持ち駒'} role="group">
-      <span>{t.live?s===t.live.side?'自分':'相手':sideName('shogi',s)}の持ち駒</span>
+      <span>{t.live?s===t.live.side?'自分':'相手':t.local?.cpu?s===t.local.cpu.human?'自分':'CPU':sideName('shogi',s)}の持ち駒</span>
       {!pieces.length&&<small>なし</small>}
       <div className="in-hand">{pieces.map(p=><button key={p} disabled={!active} data-drop={p} aria-label={shogiNames[p]+' '+hand[p]+'枚を選ぶ'} aria-pressed={active&&drop===p} onClick={()=>chooseHand(p)}>
         <Koma piece={stone(s)+p}/>{hand[p]>1&&<b>{hand[p]}</b>}
@@ -173,7 +173,7 @@ export function ShogiBoard({pos,t,disabled,reverse}:Props&{reverse:boolean}){
 }
 export function ShogiDeclare({t,pos}:Pick<Props,'pos'|'t'>){
   const [show,setShow]=useState(false)
-  if(t.live&&t.live.side!==pos.turn)return null
+  if(t.thinking||(t.live&&t.live.side!==pos.turn))return null
   const points=declarePoints(pos)
   if(!points)return null
   return <>

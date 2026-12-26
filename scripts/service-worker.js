@@ -1,22 +1,25 @@
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const local=await caches.open(cache)
-    const responses=await Promise.all(files.map(url=>fetch(url,{cache:'reload'})))
-    await Promise.all(responses.map(async(response,i)=>{
+    // Drain each response immediately. Waiting for every response header
+    // first can exhaust the browser's in-flight service worker requests.
+    async function storeFile(url){
+      const response=await fetch(url,{cache:'reload'})
       if(!response.ok)throw Error('Incomplete game cache')
       const dest=new URL(response.url)
       if(dest.origin!==location.origin)throw Error('Unexpected asset source')
-      if(files[i]==='/offline.html'){
+      if(url==='/offline.html'){
         // Static hosts may redirect .html to its extensionless URL. Keep
         // the visitor's actual location when responding offline.
         if(!['/offline','/offline.html'].includes(dest.pathname))throw Error('Unexpected redirect')
         const shell=await response.text()
         if(!shell.includes('id="root"'))throw Error('Unexpected shell')
-        return local.put(files[i],new Response(shell,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
+        return local.put(url,new Response(shell,{headers:{'Content-Type':'text/html; charset=utf-8'}}))
       }
       if(response.redirected)throw Error('Unexpected redirect')
-      return local.put(files[i],response)
-    }))
+      return local.put(url,response)
+    }
+    for(let i=0;i<files.length;i+=4)await Promise.all(files.slice(i,i+4).map(storeFile))
     await self.skipWaiting()
   })())
 })
@@ -41,4 +44,3 @@ self.addEventListener('fetch',event=>{
     event.respondWith(caches.open(cache).then(async local=>(await local.match(url.pathname))||fetch(req)))
   }
 })
-

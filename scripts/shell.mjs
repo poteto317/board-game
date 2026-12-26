@@ -1,6 +1,10 @@
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
+await build({
+  entryPoints:['lib/cpu/worker.ts'],outfile:'public/cpu-v1.js',bundle:true,
+  target:['chrome90','safari15.4'],platform:'browser',minify:true,legalComments:'inline'
+})
 const result=await build({
   stdin:{contents:`import {createRoot} from 'react-dom/client'
 import BoardApp from './app/BoardApp'
@@ -11,14 +15,14 @@ createRoot(document.getElementById('root')).render(<BoardApp/>)`,resolveDir:proc
 })
 const js=result.outputFiles.find(f=>f.path.endsWith('.js')).text
 const css=result.outputFiles.find(f=>f.path.endsWith('.css')).text
-const content=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141522"><meta name="apple-mobile-web-app-capable" content="yes"><title>盤日和 | ふたりのボードゲーム</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/apple.png"><style>${css}</style></head><body><div id="root">盤日和</div><script>${js.replaceAll('</script','<\\/script')}</script></body></html>`
+const content=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141522"><meta name="apple-mobile-web-app-capable" content="yes"><title>盤日和 | ひとりでも、ふたりでも</title><link rel="icon" href="/favicon.svg"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/apple.png"><style>${css}</style></head><body><div id="root">盤日和</div><script>${js.replaceAll('</script','<\\/script')}</script></body></html>`
 await writeFile('public/offline.html',content)
 const libraries=['chess.js/LICENSE','qrcode/license','dijkstrajs/LICENSE.md','lucide-react/LICENSE','react/LICENSE','react-dom/LICENSE','scheduler/LICENSE']
 const notices=await Promise.all(libraries.map(async name=>{
   return name.split('/')[0]+'\n\n'+await readFile('node_modules/'+name,'utf8')
 }))
 await writeFile('public/licenses.txt',notices.join('\n\n==================\n\n'))
-const files=['/offline.html','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
+const files=['/offline.html','/cpu-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
 const hash=createHash('sha256')
 for(const file of files)hash.update(await readFile('public'+file))
 const prefix='banbiyori-shell-'
