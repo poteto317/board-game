@@ -8,6 +8,7 @@
 @import "./places.css";
 @import "./drill.css";
 @import "./training.css";
+@import "./trends.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

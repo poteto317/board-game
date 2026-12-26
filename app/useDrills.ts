@@ -1,16 +1,18 @@
 import {useEffect,useState} from 'react'
 import type {Side} from '../lib/game'
 import type {Result} from '../lib/results'
-import {collect,type Question} from '../lib/drill/questions'
-import {flagged,type Entry} from '../lib/review/types'
+import type {Question} from '../lib/drill/questions'
+import {reviewIndex,personalReview,type Index,type MatchCount} from '../lib/training/reviewIndex'
 import {watchAnalysis} from './useAnalysis'
+import {study} from '../lib/training/study'
+import {loadTrack} from '../lib/training/storage'
 
-type Batch={items:Question[];checked:number;failed:number;steps:number}
-const initial:Batch={items:[],checked:0,failed:0,steps:0}
+type Batch={items:Question[];matches:MatchCount[];checked:number;failed:number;steps:number}
+const initial:Batch={items:[],matches:[],checked:0,failed:0,steps:0}
 
 // Keep a lightweight index for the lifetime of each immutable record.
 // It survives switching games even after the full review cache evicts it.
-const indexByResult=new WeakMap<Result,Entry[]>()
+const indexByResult=new WeakMap<Result,Index>()
 
 // Run at most one historical review at a time. A completed game becomes
 // playable immediately, without waiting for the rest of the history.
@@ -20,32 +22,41 @@ export function useDrills(records:Result[],seat?:Side,seats?:ChosenSeats){
   useEffect(()=>{
     let closed=false,release:(()=>void)|undefined,timer:number
     let index=0,failed=0,items:Question[]=[]
-    const chosen=(r:Result)=>seats?.get(r.id)??seat
+    let matches:MatchCount[]=[]
+    function add(r:Result,info:Index){
+      const {questions,match}=personalReview(r,info,seats?.get(r.id)??seat)
+      items.push(...questions)
+      if(match)matches.push(match)
+    }
+    // Copy each published batch only when adding records, not on each
+    // progress tick from the worker.
+    function copy(){items=items.slice();matches=matches.slice()}
     function next(){
       release?.()
       if(closed)return
       let record=records[index]
       const prior=index
-      if(record&&indexByResult.has(record))items=items.slice()
+      if(record&&indexByResult.has(record))copy()
       while(record&&indexByResult.has(record)){
-        items.push(...collect(record,indexByResult.get(record)!,chosen(record)))
+        add(record,indexByResult.get(record)!)
         record=records[++index]
       }
-      if(index!==prior)set({items,checked:index,failed,steps:0})
+      if(index!==prior)set({items,matches,checked:index,failed,steps:0})
       if(!record)return
       release=watchAnalysis(record,status=>{
         if(closed)return
         if(!status.entries&&!status.failed){
-          set({items,checked:index,failed,steps:status.done})
+          set({items,matches,checked:index,failed,steps:status.done})
           return
         }
         if(status.entries){
-          const flaggedMoves=status.entries.filter(flagged)
-          indexByResult.set(record,flaggedMoves)
-          items=items.concat(collect(record,flaggedMoves,chosen(record)))
+          const info=reviewIndex(status.entries)
+          indexByResult.set(record,info)
+          copy()
+          add(record,info)
         }else failed++
         index++
-        set({items,checked:index,failed,steps:0})
+        set({items,matches,checked:index,failed,steps:0})
         timer=window.setTimeout(next,35)
       })
     }
@@ -64,6 +75,10 @@ export function progress(q:Question){
   let status:string|null|undefined=temporary.get(k)
   try{status??=localStorage.getItem(k)}catch{}
   if(status==='solved'||status==='review')return status
+}
+
+export function trainingBook(items:Question[]){
+  return study(items,q=>({mark:progress(q),track:loadTrack(q.key)}))
 }
 
 // Only a small personal progress marker is written. Exercises never call

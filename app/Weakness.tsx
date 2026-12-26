@@ -1,6 +1,6 @@
 import {useMemo,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ChevronDown,Info,Puzzle,Smartphone,Target} from 'lucide-react'
+import {ChartSpline,ChevronDown,Info,Puzzle,Smartphone,Target} from 'lucide-react'
 import {games,titles,sideName,type Kind,type Side} from '../lib/game'
 import type {Result} from '../lib/results'
 import {eligible,type Question} from '../lib/drill/questions'
@@ -9,6 +9,8 @@ import {savedSeat,setSeat} from '../lib/training/storage'
 import {Modal} from './Modal'
 import {Round,timeLabel} from './DrillPlay'
 import {FocusReport} from './FocusReport'
+import {TrendReport} from './TrendReport'
+import type {Scope} from '../lib/training/trends'
 import {StudyGames} from './StudyGames'
 import {useDrills,type ChosenSeats} from './useDrills'
 import type {useTable} from './useTable'
@@ -33,11 +35,19 @@ export function Weakness({t,kind,close}:Props&{close:()=>void}){
 function Library({t,kind:initial}:Props){
   const [records]=useState(()=>t.results.rows.filter(eligible))
   const [kind,choose]=useState<Kind>(()=>initial??records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
+  const [scope,view]=useState<Scope>()
+  function game(next:Kind){
+    if(next!==kind&&scope)view('all')
+    choose(next)
+  }
   const current=useMemo(()=>records.filter(r=>r.kind===kind),[records,kind])
   return <div className={'drill-library training '+kind}>
-    <p>対局と練習から、いま見直したい手を選びます。</p>
-    <StudyGames kind={kind} choose={choose}/>
-    <Game key={kind} kind={kind} records={current} t={t}/>
+    <StudyGames kind={kind} choose={game}/>
+    <div className="trend-tabs" role="group" aria-label="分析の表示">
+      <button aria-pressed={!scope} onClick={()=>view(undefined)}><Target size={18}/>弱点と練習</button>
+      <button className="trend-open" aria-pressed={!!scope} onClick={()=>view(scope??'all')}><ChartSpline size={18}/>改善グラフ</button>
+    </div>
+    <Game key={kind} kind={kind} records={current} t={t} scope={scope} view={view}/>
     <details className="training-about">
       <summary><Info size={16}/>分析と出題順の決め方<ChevronDown size={15}/></summary>
       <p>この端末に残るCPU対戦、オンライン対戦、棋譜から始めた練習が対象です。1台での対戦は、自分の手番を指定した対局だけを含めます。</p>
@@ -49,7 +59,8 @@ function Library({t,kind:initial}:Props){
   </div>
 }
 
-function Game({kind,records,t}:{kind:Kind;records:Result[];t:Table}){
+type Mode={scope?:Scope;view:(topic:Scope)=>void}
+function Game({kind,records,t,scope,view}:Mode&{kind:Kind;records:Result[];t:Table}){
   const shared=useMemo(()=>records.filter(r=>r.mode==='shared'),[records])
   const [seats,choose]=useState<ChosenSeats>(()=>{
     const known=new Map<string,Side>()
@@ -63,21 +74,23 @@ function Game({kind,records,t}:{kind:Kind;records:Result[];t:Table}){
   const [recent,limit]=useState(false)
   const [revision,bump]=useState(0)
   const mine=useMemo(()=>records.filter(r=>r.mode!=='shared'||seats.has(r.id)),[records,seats])
-  const subset=useMemo(()=>recent&&mine.length>10?mine.slice(0,10):mine,[mine,recent])
+  const limited=!scope&&recent&&mine.length>10
+  const subset=useMemo(()=>limited?mine.slice(0,10):mine,[mine,limited])
   function change(id:string,value:string){
     const next=new Map(seats)
     const side=value==='0'?0:value==='1'?1:undefined
     if(side===undefined)next.delete(id)
     else next.set(id,side)
     if(!setSeat(id,side))warn(true)
+    if(scope)view('all')
     choose(next);bump(n=>n+1)
   }
   return <>
-    {mine.length>10&&<div className="training-period" role="group" aria-label="分析する対局">
+    {!scope&&mine.length>10&&<div className="training-period" role="group" aria-label="分析する対局">
       <button aria-pressed={!recent} onClick={()=>limit(false)}>全対局</button>
       <button aria-pressed={recent} onClick={()=>limit(true)}>直近10局</button>
     </div>}
-    <Scan key={revision+'-'+recent} chooseSeat={shared.length>0&&!mine.length} kind={kind} t={t} records={subset} seats={seats}/>
+    <Scan key={revision+'-'+limited} scope={scope} view={view} chooseSeat={shared.length>0&&!mine.length} kind={kind} t={t} records={subset} seats={seats}/>
     {!!shared.length&&<details className="training-seats">
       <summary><Smartphone size={18}/>1台での対戦を含める<span>{seats.size} / {shared.length}局</span><ChevronDown size={16}/></summary>
       <p>自分の手番を選ぶと、この端末で次回からも分析に含めます。</p>
@@ -94,8 +107,8 @@ function Game({kind,records,t}:{kind:Kind;records:Result[];t:Table}){
   </>
 }
 
-function Scan({records,seats,t,kind,chooseSeat}:{records:Result[];seats:ChosenSeats;t:Table;kind:Kind;chooseSeat:boolean}){
-  const {items,busy,checked,steps,failed}=useDrills(records,undefined,seats)
+function Scan({records,seats,t,kind,chooseSeat,scope,view}:Mode&{records:Result[];seats:ChosenSeats;t:Table;kind:Kind;chooseSeat:boolean}){
+  const {items,matches,busy,checked,steps,failed}=useDrills(records,undefined,seats)
   const [run,begin]=useState<Question[]>()
   const [round,setRound]=useState(0)
   const gamesRead=checked-failed
@@ -108,7 +121,9 @@ function Scan({records,seats,t,kind,chooseSeat}:{records:Result[];seats:ChosenSe
       <progress value={checked} max={records.length}/>
     </div>}
     {failed>0&&<p className="result-warning">読み込めなかった{failed}局を除きました。</p>}
-    {items.length?<FocusReport key={round} items={items} gamesRead={gamesRead} begin={begin}/>:!busy&&
+    {scope?<TrendReport items={items} matches={matches} scope={scope} view={view} revision={round}
+      begin={begin} busy={busy} chooseSeat={chooseSeat}/>:items.length?
+      <FocusReport key={round} items={items} gamesRead={gamesRead} matches={busy?undefined:matches} begin={begin} view={view}/>:!busy&&
       <section className="training-empty">
         <Target size={32}/>
         <h3>{gamesRead?'見直す手はありません':chooseSeat?'自分の手番を選んでください':'まだ分析できる棋譜がありません'}</h3>

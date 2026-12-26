@@ -1,19 +1,22 @@
 import {useMemo,useState} from 'react'
-import {ArrowRight,CheckCircle2,ChevronDown,Layers3,RotateCcw,Target} from 'lucide-react'
-import {chooseSet,mixedSet,percent,study,type Counts,type Group} from '../lib/training/study'
-import {loadTrack} from '../lib/training/storage'
+import {ChartSpline,CheckCircle2,ChevronDown,Layers3,RotateCcw,Target} from 'lucide-react'
+import {chooseSet,mixedSet,percent,type Counts,type Group} from '../lib/training/study'
 import type {Question} from '../lib/drill/questions'
 import type {Topic} from '../lib/training/topics'
-import {progress} from './useDrills'
+import type {MatchCount} from '../lib/training/reviewIndex'
+import {evidence,recentChange} from '../lib/training/trends'
+import {trainingBook} from './useDrills'
 
 type Start=(list:Question[])=>void
+type View=(topic:Topic)=>void
+type Actions={begin:Start;view:View;matches?:MatchCount[]}
 function rate(c:Counts){
   const value=percent(c)
   return value===null?'—':value+'%'
 }
 
-export function FocusReport({items,gamesRead,begin}:{items:Question[];gamesRead:number;begin:Start}){
-  const book=useMemo(()=>study(items,q=>({mark:progress(q),track:loadTrack(q.key)})),[items])
+export function FocusReport({items,gamesRead,begin,view,matches}:Actions&{items:Question[];gamesRead:number}){
+  const book=useMemo(()=>trainingBook(items),[items])
   const [picked,select]=useState<Topic>()
   const {groups,counts,review,active}=book
   const chosen=groups.find(g=>g.topic===picked)??groups[0]
@@ -36,7 +39,7 @@ export function FocusReport({items,gamesRead,begin}:{items:Question[];gamesRead:
       <small>{groups.length}テーマ</small>
     </div>
     {groups.map((g,i)=><Theme key={g.topic} group={g} rank={i+1} selected={g===chosen}
-      select={()=>select(g.topic)} begin={begin}/>)}
+      select={()=>select(g.topic)} begin={begin} view={view} matches={matches}/>)}
     {(groups.length>1||review.length>0)&&<div className="training-mix">
       {groups.length>1&&<button className="sub mix-focus" onClick={()=>begin(batch)}>
         <Layers3 size={17}/>まとめて練習（{batch.length}問）</button>}
@@ -46,7 +49,9 @@ export function FocusReport({items,gamesRead,begin}:{items:Question[];gamesRead:
   </div>
 }
 
-function Theme({group:g,rank,selected,select,begin}:{group:Group;rank:number;selected:boolean;select:()=>void;begin:Start}){
+function Theme({group:g,rank,selected,select,begin,view,matches}:Actions&{
+  group:Group;rank:number;selected:boolean;select:()=>void
+}){
   const {rows,active,review,counts:c,blunders}=g
   const total=rows.length
   const unplayed=active.length-review.length
@@ -81,10 +86,43 @@ function Theme({group:g,rank,selected,select,begin}:{group:Group;rank:number;sel
         <span><i className="learnt"/>正解済み {known}</span>
       </div>
       <button className="primary train-theme" onClick={()=>begin(start)}>
-        {active.length?'重点練習':'もう一度練習'}（{start.length}問）<ArrowRight size={18}/>
+        {active.length?'重点練習':'もう一度練習'}（{start.length}問）
       </button>
-      {start.length<total&&<button className="link train-entire" onClick={()=>begin(chooseSet(rows))}>このテーマの全{total}問を解く</button>}
+      {matches&&<ThemeProgress group={g} matches={matches}/>}
+      <div className="theme-followup">
+        <button className="link trend-theme" onClick={e=>{
+          const dialog=e.currentTarget.closest('dialog')
+          if(dialog)dialog.scrollTop=0
+          view(g.topic)
+        }}><ChartSpline size={16}/>このテーマの推移</button>
+        {start.length<total&&<button className="link train-entire" onClick={()=>begin(chooseSet(rows))}>全{total}問を解く</button>}
+      </div>
       {!active.length&&c.unaided===total&&<p className="theme-done"><CheckCircle2 size={16}/>全問、直近の挑戦で自力正解</p>}
     </div>}
   </section>
+}
+
+function ThemeProgress({group,matches}:{group:Group;matches:MatchCount[]}){
+  const data=evidence(matches,group.rows,group.topic)
+  const minor=group.blunders===0
+  const games=recentChange(data.games,'games',minor)
+  const practice=recentChange(data.practice,'practice')
+  if(!games&&!practice)return null
+  return <div className="theme-progress">
+    <h4>直近とその前の比較</h4>
+    {games&&<Comparison title={minor?'疑問手率':'悪手率'} unit="局" result={games}/>}
+    {practice&&<Comparison title="自力正解率" unit="回" result={practice}/>}
+  </div>
+}
+
+function Comparison({title,unit,result}:{title:string;unit:string;result:NonNullable<ReturnType<typeof recentChange>>}){
+  const {now,then,change,size}=result
+  return <div className="compare-row">
+    <span>{title}<small>{size}{unit}ずつ</small></span>
+    <div><span>{then}% → {now}%</span>
+      <b className={change>0?'improved':change<0?'declined':'steady'}>
+        {change===0?'変化なし':Math.abs(change)+'ポイント'+(change>0?'改善':'悪化')}
+      </b>
+    </div>
+  </div>
 }
