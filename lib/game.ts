@@ -35,7 +35,7 @@ export const size = (kind:Kind) => kind === 'gomoku' ? 15 : kind==='go'||kind===
 export const sideName = (kind:Kind, side:Side) => kind==='shogi'?(side===0?'先手':'後手'):(kind==='chess') === (side===0) ? '白' : '黒'
 export const square = (i:number) => ('abcdefgh'[i%8] + (8 - Math.floor(i/8))) as Square
 const index = (sq:string) => 'abcdefgh'.indexOf(sq[0]) + (8-Number(sq[1]))*8
-const chessCells = (game:Chess) => game.board().flat().map(piece => piece ? piece.color+piece.type : '')
+export const chessCells = (game:Chess) => game.board().flat().map(piece => piece ? piece.color+piece.type : '')
 const key = (game:Chess) => game.fen().split(' ').slice(0,4).join(' ')
 const axes = [[1,0],[0,1],[1,1],[1,-1]]
 
