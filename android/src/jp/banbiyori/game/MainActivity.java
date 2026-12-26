@@ -82,18 +82,25 @@ public final class MainActivity extends Activity {
         // Keep authentication and account play in a browser-backed Custom
         // Tab. No OAuth page, credentials or cookies enter the game WebView.
         @JavascriptInterface public boolean openAccount() {
-            return launchAccount(false);
+            return launchAccount("/?account=1", true);
         }
         @JavascriptInterface public boolean openFriends() {
-            return launchAccount(true);
+            return launchAccount("/?account=1&friends=1", true);
         }
-        private boolean launchAccount(boolean friends) {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "/?account=1" + (friends ? "&friends=1" : "")));
+        @JavascriptInterface public boolean openNotifications() {
+            // Ask for Web Push permission in the full browser where the
+            // account's service worker can receive messages in the background.
+            return launchAccount("/?account=1&friends=1&notifications=1", false);
+        }
+        private boolean launchAccount(String path, boolean inTab) {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + path));
             intent.addCategory(Intent.CATEGORY_BROWSABLE);
-            Bundle extra = new Bundle();
-            extra.putBinder("android.support.customtabs.extra.SESSION", null);
-            intent.putExtras(extra);
-            intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xff19192b);
+            if (inTab) {
+                Bundle extra = new Bundle();
+                extra.putBinder("android.support.customtabs.extra.SESSION", null);
+                intent.putExtras(extra);
+                intent.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xff19192b);
+            }
             try {
                 startActivity(intent);
                 return true;

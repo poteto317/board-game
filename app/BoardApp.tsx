@@ -112,7 +112,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
-  if(p==='friends'||p==='chooseFriend')return <FriendDialog t={t} friends={friends}/>
+  if(p==='friends'||p==='notifications'||p==='chooseFriend')return <FriendDialog t={t} friends={friends}/>
   if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
@@ -161,6 +161,26 @@ function Game(){
   const friends=useFriends(t)
   const sound=useSound(t)
   const device=useDevice()
+  const [confirmFriends,prompt]=useState(false)
+  const [inbox,refreshInbox]=useState(0)
+  function openInbox(){
+    prompt(false)
+    if(t.pos)t.home()
+    t.show('friends')
+    refreshInbox(n=>n+1)
+    void friends.refresh()
+  }
+  useEffect(()=>{
+    if(!('serviceWorker' in navigator))return
+    const open=(event:MessageEvent)=>{
+      if(event.origin!==location.origin||event.data?.type!=='banbiyori-open-friends'||event.data.test)return
+      // A notification never replaces an active board or form without consent.
+      if(t.pos||t.panel&&t.panel!=='friends'||friends.busy)prompt(true)
+      else openInbox()
+    }
+    navigator.serviceWorker.addEventListener('message',open)
+    return ()=>navigator.serviceWorker.removeEventListener('message',open)
+  })
   function goHome(){
     if(t.busy)return
     if(t.pos&&!t.pos.outcome&&(!t.live||t.live.paired))t.show('leave')
@@ -192,6 +212,11 @@ function Game(){
       </div>
     </header>
     {waiting?(t.live?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    <Panels t={t} friends={friends} install={device.install}/>
+    <Panels key={inbox} t={t} friends={friends} install={device.install}/>
+    {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
+      <p>{t.pos?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
+        <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
+    </Modal>}
   </div>
 }

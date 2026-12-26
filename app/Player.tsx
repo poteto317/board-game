@@ -1,6 +1,7 @@
-import {useState,type ReactNode} from 'react'
-import {Check,CloudCheck,CloudOff,Fingerprint,IdCard,LoaderCircle,LogIn,LogOut,Pencil,RefreshCw,ShieldCheck,Smartphone,UserRound,UsersRound} from 'lucide-react'
+import {useState,type MouseEvent,type ReactNode} from 'react'
+import {Bell,Check,CloudCheck,CloudOff,Fingerprint,IdCard,LoaderCircle,LogIn,LogOut,Pencil,RefreshCw,ShieldCheck,Smartphone,UserRound,UsersRound} from 'lucide-react'
 import {Modal} from './Modal'
+import {canHaveSubscription,logoutPush} from '../lib/push/client'
 import {nameFor,nameHelp,tagText,type Player} from '../lib/player/identity'
 import {activeBook} from '../lib/player/book'
 import {PlayerError,changeName} from '../lib/player/client'
@@ -29,27 +30,40 @@ function Privacy(){
   </p>
 }
 
-export function SignIn({room,friends=false}:{room?:string;friends?:boolean}){
+export function SignIn({room,friends=false,notifications=false}:{room?:string;friends?:boolean;notifications?:boolean}){
   const [blocked,failed]=useState(false)
   if(window.Banbiyori?.openAccount)return <>
     <p>ログインすると、端末のブラウザでアカウント版を開きます。アプリに戻るとゲストで遊べます。</p>
     <button className="primary player-login" onClick={()=>{
       try{failed(!(friends&&window.Banbiyori?.openFriends?window.Banbiyori.openFriends():window.Banbiyori?.openAccount?.()))}catch{failed(true)}
     }}><LogIn size={20}/>ブラウザでログイン</button>
+    {friends&&window.Banbiyori.openNotifications&&<button className="sub open-notifications" onClick={()=>{
+      try{failed(!window.Banbiyori?.openNotifications?.())}catch{failed(true)}
+    }}><Bell size={18}/>ブラウザで通知設定を開く</button>}
     {blocked&&<p role="alert">ブラウザを開けません。端末のブラウザから盤日和を開いてログインしてください。</p>}
   </>
-  return <a className="primary player-login" target="_top" href={loginPath(room,friends)}><LogIn size={20}/>ChatGPTでログイン</a>
+  return <a className="primary player-login" target="_top" href={loginPath(room,friends,notifications)}><LogIn size={20}/>ChatGPTでログイン</a>
 }
 
 function Exit(){
   const [asked,ask]=useState(false)
+  const [leaving,wait]=useState(false)
   const player=usePlayer()
   const dirty=player?.sync==='retry'||player?.sync==='saving'
+  async function exit(event:MouseEvent<HTMLAnchorElement>){
+    if(!canHaveSubscription()){beginExit();return}
+    event.preventDefault()
+    if(leaving)return
+    wait(true)
+    await logoutPush(player?.profile.tag)
+    beginExit()
+    window.open(logoutPath,'_top')
+  }
   if(dirty&&!asked)return <button className="sub player-exit" onClick={()=>ask(true)}><LogOut size={19}/>ログアウト</button>
   return <>
     {dirty&&<p role="alert">まだ保存できていない記録があります。今ログアウトすると未保存の変更は失われます。</p>}
-    <a className="sub player-exit" target="_top" href={logoutPath} onClick={beginExit}>
-      <LogOut size={19}/>{dirty?'未保存の変更を破棄してログアウト':'ログアウト'}
+    <a className="sub player-exit" target="_top" href={logoutPath} onClick={exit} aria-disabled={leaving}>
+      <LogOut size={19}/>{leaving?'ログアウト中…':dirty?'未保存の変更を破棄してログアウト':'ログアウト'}
     </a>
     {dirty&&<button className="link" onClick={()=>ask(false)}>キャンセル</button>}
   </>
@@ -178,10 +192,12 @@ export function PlayerGate({children}:{children:ReactNode}){
     <Exit/>
   </Page>
   const offline=state.page==='unavailable'
+  const params=new URL(location.href).searchParams
   return <Page>
     <h1>{offline?'記録を開けません':state.page==='login'?'ログインが必要です':'ログインが終了しました'}</h1>
     <p>{offline?'接続を確認して、もう一度お試しください。ゲストで遊んでもログアウトはされません。共有端末では再接続後にログアウトしてください。':'自分の記録を開くには、ChatGPTでログインしてください。'}</p>
-    {offline?<button className="primary" onClick={()=>location.reload()}>再試行</button>:<SignIn room={new URL(location.href).searchParams.get('room')??undefined} friends={new URL(location.href).searchParams.get('friends')==='1'}/>}
+    {offline?<button className="primary" onClick={()=>location.reload()}>再試行</button>:<SignIn
+      room={params.get('room')??undefined} friends={params.get('friends')==='1'} notifications={params.get('notifications')==='1'}/>}
     <button onClick={guestHome} className="sub player-guest">ゲストで遊ぶ</button>
     {offline&&<Exit/>}
   </Page>

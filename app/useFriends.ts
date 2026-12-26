@@ -47,7 +47,7 @@ export function useFriends(t:Table){
   const [refreshing,loading]=useState(false)
   const sequence=useRef(0)
   const acting=useRef(false)
-  const open=t.panel==='friends'||t.panel==='chooseFriend'
+  const open=t.panel==='friends'||t.panel==='notifications'||t.panel==='chooseFriend'
   const enabled=!!tag&&!t.pos&&(!t.panel||open)
   const invalidate=useCallback(()=>{sequence.current++},[])
   const refresh=useCallback(async()=>{

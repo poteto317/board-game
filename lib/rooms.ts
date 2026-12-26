@@ -1,3 +1,4 @@
+import type {Notify} from './push/types.ts'
 import {friend,ongoing,withinLimit} from './friends/store.ts'
 import {validId} from './friends/types.ts'
 import {authorize,type Actor} from './player/access.ts'
@@ -75,7 +76,7 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
   return joined?reply(snapshot(joined,state,id)):failure('inviteGone',409)
 }
 
-async function handle(request:Request,db:D1Database,actor:Actor|null) {
+async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Notify) {
   if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')||
      Number(request.headers.get('content-length'))>2048)return failure('invalid')
   const input=await request.text()
@@ -125,7 +126,12 @@ async function handle(request:Request,db:D1Database,actor:Actor|null) {
           .bind(code,id,encoded,now+duration,crypto.randomUUID(),cmd.friendId,profile.tag,profile.tag,cmd.friendId,now).first<Row>():
         await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
           .bind(code,id,encoded,now+duration).first<Row>()
-      if(row)return reply(snapshot(row,state,id))
+      if(row){
+        if(invited&&profile){
+          try{await notify?.(invited.tag,profile.tag,{type:'invite',game:cmd.kind})}catch{}
+        }
+        return reply(snapshot(row,state,id))
+      }
       if(invited&&!await db.prepare('SELECT 1 FROM rooms WHERE code=?').bind(code).first())return failure('alreadyInvited',409)
     }
     return failure('unavailable',503)
@@ -195,9 +201,9 @@ async function handle(request:Request,db:D1Database,actor:Actor|null) {
     return failure('noRematch',409)
   return updated?reply(snapshot(updated,state,id)):failure('conflict',409)
 }
-export async function roomApi(request:Request,db?:D1Database,actor:Actor|null=null) {
+export async function roomApi(request:Request,db?:D1Database,actor:Actor|null=null,notify?:Notify) {
   if(!db)return failure('unavailable',503)
-  try{return await handle(request,db,actor)}
+  try{return await handle(request,db,actor,notify)}
   catch(e){
     if(e instanceof Illegal)return e.message?reply({error:'illegal',message:e.message},400):failure('illegal')
     if(e instanceof SyntaxError)return failure('invalid')

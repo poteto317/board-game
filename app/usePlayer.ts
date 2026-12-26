@@ -2,6 +2,7 @@ import {useEffect,useState,useSyncExternalStore} from 'react'
 import {changeName,loadBook,PlayerError,who} from '../lib/player/client'
 import {activeBook,openBook,playerState,watchPlayer} from '../lib/player/book'
 import type {Identity,Player} from '../lib/player/identity'
+import {checkOwner} from '../lib/push/client'
 import {chatGPTSignInPath,chatGPTSignOutPath} from '../lib/player/paths'
 
 const preference='banbiyori-player-mode'
@@ -9,8 +10,8 @@ const exitEvent='banbiyori-player-exit'
 const server=()=>undefined
 export const usePlayer=()=>useSyncExternalStore(watchPlayer,playerState,server)
 export const logoutPath=chatGPTSignOutPath('/?account=out')
-export function loginPath(room?:string,friends=false){
-  return chatGPTSignInPath('/?account=1'+(friends?'&friends=1':room&&/^\d{6}$/.test(room)?'&room='+room:''))
+export function loginPath(room?:string,friends=false,notifications=false){
+  return chatGPTSignInPath('/?account=1'+(friends?'&friends=1'+(notifications?'&notifications=1':''):room&&/^\d{6}$/.test(room)?'&room='+room:''))
 }
 
 export function beginExit(){
@@ -52,6 +53,7 @@ function denied(error:unknown){
 }
 function signedIn(profile:Player,entries:Awaited<ReturnType<typeof loadBook>>){
   openBook(profile,entries)
+  void checkOwner(profile.tag).catch(()=>{})
   try{
     localStorage.setItem(preference,'on')
     const url=new URL(location.href)

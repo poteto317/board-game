@@ -1,14 +1,15 @@
 import {useState,type ReactNode} from 'react'
-import {Check,LoaderCircle,RefreshCw,Send,UserMinus,UserPlus,UsersRound} from 'lucide-react'
+import {Bell,Check,LoaderCircle,RefreshCw,Send,UserMinus,UserPlus,UsersRound} from 'lucide-react'
 import type {Contact,FriendAction,FriendRoomAction} from '../lib/friends/types'
 import {titles,type Kind} from '../lib/game'
 import {AddFriend,InviteGame,MyNumber,Person,gameLabel,type Props} from './FriendControls'
 import {Modal} from './Modal'
 import {SignIn} from './Player'
+import {PushSettings} from './PushSettings'
 import {Notice} from './Match'
 import {Art} from './Pieces'
 
-type View={page:'list'|'add'}|{page:'remove'|'invite';id:string}
+type View={page:'list'|'add'|'notifications'}|{page:'remove'|'invite';id:string}
 const labels:Record<FriendAction,string>={
   accept:'フレンドになりました。',decline:'申請を見送りました。',withdraw:'申請を取り消しました。',remove:'フレンドを解除しました。'
 }
@@ -60,7 +61,10 @@ function FriendList({t,friends:f,show,done}:Props&{show:(view:View)=>void;done:(
   }
   return <>
     <MyNumber tag={f.profile!.tag}/>
-    <button className="sub add-by-number" onClick={()=>show({page:'add'})} disabled={f.busy}><UserPlus size={19}/>識別番号で追加</button>
+    <div className="friend-tools">
+      <button className="sub add-by-number" onClick={()=>show({page:'add'})} disabled={f.busy}><UserPlus size={19}/>識別番号で追加</button>
+      <button className="sub push-open" onClick={()=>show({page:'notifications'})} disabled={f.busy}><Bell size={18}/>通知設定</button>
+    </div>
     {selected&&<p className="friend-intro">{selected}に招待する相手を選んでください。</p>}
     {f.loading&&<p role="status" className="friend-loading"><LoaderCircle className="spin" size={18}/>フレンドを確認中…</p>}
     {!f.loading&&!f.offline&&!f.items.length&&<div className="friend-empty">
@@ -84,11 +88,11 @@ function FriendList({t,friends:f,show,done}:Props&{show:(view:View)=>void;done:(
 }
 
 export function FriendDialog({t,friends:f}:Props){
-  const [view,select]=useState<View>({page:'list'})
+  const [view,select]=useState<View>({page:t.panel==='notifications'?'notifications':'list'})
   const [message,notice]=useState('')
   const current='id' in view?f.items.find(c=>c.id===view.id):undefined
   const choosing=t.panel==='chooseFriend'
-  const title=view.page==='add'?'フレンドを追加':view.page==='remove'?'フレンドを解除':
+  const title=view.page==='notifications'?'通知設定':view.page==='add'?'フレンドを追加':view.page==='remove'?'フレンドを解除':
     view.page==='invite'||choosing?'フレンドを招待':'フレンド'
   const close=()=>{if(!f.busy)t.show(null)}
   function show(next:View){
@@ -109,13 +113,13 @@ export function FriendDialog({t,friends:f}:Props){
     await t.invite(current.id,kind)
     void f.refresh()
   }
-  return <Modal className="friends-dialog" title={title} key={view.page} close={close} icon={<UsersRound size={23}/>}
+  return <Modal className="friends-dialog" title={title} key={view.page} close={close} icon={view.page==='notifications'?<Bell size={22}/>:<UsersRound size={23}/>}
     action={f.profile&&view.page==='list'?<button className="icon refresh-friends" aria-label="フレンド一覧を更新" disabled={f.busy||f.refreshing}
       onClick={()=>{notice('');t.setError('');void f.refresh()}}><RefreshCw size={18}/></button>:undefined}>
     <div className="friends-body">
       {!f.profile?<div className="friends-login">
         <div className="friend-empty"><UsersRound size={38}/><h3>部屋番号なしで友だちと対戦</h3>
-          <p>ログインすると自分の識別番号が使えます。お互いをフレンドに追加して、好きなゲームに招待しましょう。</p></div>
+          <p>ログインすると識別番号でフレンドを追加できます。申請や対戦の招待は、通知設定をオンにするとゲームを閉じていても届きます。</p></div>
         <SignIn friends/>
         <button className="link guest-stay" onClick={close}>ゲストのまま遊ぶ</button>
       </div>:<>
@@ -123,6 +127,7 @@ export function FriendDialog({t,friends:f}:Props){
           <button className="link" disabled={f.busy||f.refreshing} onClick={()=>void f.refresh()}>再試行</button></div>}
         {message&&<div className="friend-success" role="status"><Check size={18}/>{message}</div>}
         {view.page==='list'&&<FriendList t={t} friends={f} show={show} done={done}/>}
+        {view.page==='notifications'&&<PushSettings tag={f.profile.tag}/>}
         {view.page==='add'&&<><MyNumber tag={f.profile.tag}/><AddFriend t={t} friends={f} done={done}/></>}
         {view.page==='invite'&&(current?.status==='friend'&&!current.invite?
           <InviteGame t={t} friends={f} entry={current} choose={choose} initial={choosing?t.selected:undefined}/>:

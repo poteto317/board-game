@@ -57,3 +57,39 @@ self.addEventListener('fetch',event=>{
     event.respondWith(caches.open(cache).then(async local=>(await local.match(url.pathname))||fetch(req)))
   }
 })
+
+// Only display predefined copy. Payloads never select a URL or perform
+// an action such as adding a friend or occupying a seat.
+self.addEventListener('push',event=>{
+  let data
+  try{data=event.data?.json()}catch{}
+  const games={reversi:'オセロ',chess:'チェス',go:'囲碁',gomoku:'五目並べ',shogi:'将棋'}
+  const game=Object.prototype.hasOwnProperty.call(games,data?.game)?games[data.game]:''
+  const request=data?.type==='request',invite=data?.type==='invite',test=data?.type==='test'
+  const kind=request?'request':invite?'invite':test?'test':'friends'
+  const title=request?'フレンド申請が届きました':invite?(game?game+'の対戦に招待されました':'対戦の招待が届きました'):
+    test?'盤日和のテスト通知':'盤日和に新着のお知らせ'
+  const body=test?'この端末で通知を受け取れます。':'盤日和のフレンド一覧で確認できます。'
+  event.waitUntil(self.registration.showNotification(title,{
+    body,icon:'/icon-192.png',lang:'ja',tag:'banbiyori-'+kind,renotify:true,data:{kind}
+  }))
+})
+
+self.addEventListener('notificationclick',event=>{
+  event.notification.close()
+  event.waitUntil((async()=>{
+    const windows=await self.clients.matchAll({type:'window'})
+    const game=windows.find(client=>{
+      const url=new URL(client.url)
+      return url.origin===location.origin&&url.pathname==='/'&&client.frameType!=='nested'
+    })
+    if(game){
+      try{
+        await game.focus()
+        game.postMessage({type:'banbiyori-open-friends',test:event.notification.data?.kind==='test'})
+        return
+      }catch{/* A tab may have closed between matchAll and focus. */}
+    }
+    await self.clients.openWindow('/?account=1&friends=1')
+  })())
+})

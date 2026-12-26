@@ -49,3 +49,15 @@ export const friendships = sqliteTable('friendships', {
   uniqueIndex('friendships_pair').on(table.a, table.b),
   index('friendships_b').on(table.b),
 ])
+
+// Only encrypted Web Push subscription data persists here. The endpoint
+// digest is unique per browser profile, never a user-supplied account ID.
+export const pushDevices = sqliteTable('push_devices', {
+  id: text('id').primaryKey(),
+  owner: text('owner').notNull(),
+  address: text('address').notNull(),
+  revision: text('revision').notNull(),
+  requests: integer('requests').notNull(),
+  invites: integer('invites').notNull(),
+  updated: integer('updated').notNull(),
+}, table => [index('push_devices_owner').on(table.owner,table.updated)])

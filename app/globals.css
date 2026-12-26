@@ -12,6 +12,7 @@
 @import "./daily.css";
 @import "./player.css";
 @import "./friends.css";
+@import "./push.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

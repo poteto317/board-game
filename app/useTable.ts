@@ -14,7 +14,7 @@ import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'friends'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 type Resume=Pick<Live,'code'|'expires'>&{game:Pick<Position,'kind'>;token?:string;inviteId?:string}
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
@@ -264,9 +264,11 @@ export function useTable() {
       return
     }
     if(activeBook()&&url.searchParams.get('friends')==='1'){
+      const settings=url.searchParams.get('notifications')==='1'
+      url.searchParams.delete('notifications')
       url.searchParams.delete('friends')
       history.replaceState(history.state,'',url)
-      setPanel('friends')
+      setPanel(settings?'notifications':'friends')
       return
     }
     if(id&&/^\d{6}$/.test(id)){

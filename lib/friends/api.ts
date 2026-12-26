@@ -3,9 +3,11 @@ import {isPlayer,type Player} from '../player/identity.ts'
 import {normalizeTag,validId} from './types.ts'
 import {addRequest,changeRelation,contacts,withinLimit} from './store.ts'
 
+import type {Notify} from '../push/types.ts'
+
 const maxBytes=1024
 
-export async function friendsApi(request:Request,db:D1Database|undefined,user:{userId:string}|null){
+export async function friendsApi(request:Request,db:D1Database|undefined,user:{userId:string}|null,notify?:Notify){
   try{
     if(!db)return problem('unavailable',503)
     const actor=await authorize(request,db,await actorFor(user))
@@ -28,6 +30,8 @@ export async function friendsApi(request:Request,db:D1Database|undefined,user:{u
       if(!isPlayer(player))return problem('unknown',404)
       if(op==='find')return privateReply({player})
       if(!await addRequest(db,tag,number))return problem('duplicate',409)
+      // The request already committed. Delivery cannot change its result.
+      try{await notify?.(number,tag,{type:'request'})}catch{}
       return privateReply({ok:true})
     }
     if(!['accept','decline','remove','withdraw'].includes(op)||!validId(id))return problem('invalid',400)
