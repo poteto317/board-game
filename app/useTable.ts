@@ -10,7 +10,7 @@ import {useResults} from './useResults'
 import type { Snapshot } from '../lib/rooms'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
 const cpuKey=(kind:Kind)=>'banbiyori-cpu-v1-'+kind

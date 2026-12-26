@@ -7,6 +7,17 @@ import {reviewFive} from './gomoku.ts'
 import {reviewGo} from './go.ts'
 import {royalReviewer} from './royal.ts'
 
+// A drill evaluates the player's proposed move against exactly the same
+// criteria as the corresponding turn in a saved game.
+export function inspectMove(before:Position,after:Position,royal=royalReviewer()):Insight{
+  switch(before.kind){
+    case 'reversi':return reviewDisks(before,after)
+    case 'gomoku':return reviewFive(before,after)
+    case 'go':return reviewGo(before,after)
+    default:return royal(before,after)
+  }
+}
+
 // Yield one result per played turn. Never count a resignation, a scoring
 // edit or a return from scoring as a stone or piece move.
 export function* analyze(record:Result):Generator<Entry>{
@@ -21,13 +32,7 @@ export function* analyze(record:Result):Generator<Entry>{
     if(after.go&&(!after.last||after.go.review))after=play(before,{to:-1,control:'pass'})
     if(after.shogi&&after.outcome?.reason.startsWith('入玉宣言'))after=play(before,after.last!)
     const move=after.last!
-    let advice:Insight
-    switch(before.kind){
-      case 'reversi':advice=reviewDisks(before,after);break
-      case 'gomoku':advice=reviewFive(before,after);break
-      case 'go':advice=reviewGo(before,after);break
-      default:advice=royal(before,after)
-    }
+    const advice=inspectMove(before,after,royal)
     // Check each independent variation with the same rules used in play.
     if(flagged(advice)&&!advice.better)throw Error('Missing alternative')
     if(advice.better){

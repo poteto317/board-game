@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react'
-import {Check,ChevronDown,ChevronLeft,ChevronRight,GitBranch,RotateCw,ScanSearch,Undo2,CornerDownRight} from 'lucide-react'
+import {Check,ChevronDown,ChevronLeft,ChevronRight,GitBranch,RotateCw,ScanSearch,Undo2,CornerDownRight,Puzzle} from 'lucide-react'
 import {play,sideName,type Side} from '../lib/game'
 import {moveText} from '../lib/notation'
 import {analysisPlaces} from '../lib/places'
@@ -16,16 +16,19 @@ const sideEntries=(list:Entry[],side:Scope)=>side==='all'?list:list.filter(e=>e.
 const defaultSide=(r:Result,entries:Entry[]):Scope=>r.mode==='shared'||!entries.some(e=>e.side===r.side)?'all':r.side
 export const hasMoves=(r:Result)=>r.ply>(r.line?.start?.ply??0)
 
-export function AnalysisLink({r,open}:{r:Result;open:()=>void}){
+export function AnalysisLink({r,open,drill}:{r:Result;open:()=>void;drill:()=>void}){
   const {entries,done,failed}=useAnalysis(r)
   const total=r.ply-(r.line?.start?.ply??0)
   const scope=entries?defaultSide(r,entries):'all'
   const count=entries&&sideEntries(entries,scope).filter(flagged).length
   const status=failed?'再試行':!entries?'分析中 '+done+' / '+total+'手':
     count?(scope==='all'?'見直したい手 ':'あなたの見直し ')+count+'手':'分析完了・'+total+'手'
-  return <button className="review-button" data-ready={entries?'yes':undefined} onClick={open}>
+  const canSolve=entries?.some(e=>flagged(e)&&(r.mode==='shared'||e.side===r.side))
+  return <><button className="review-button" data-ready={entries?'yes':undefined} onClick={open}>
     <ScanSearch size={20}/>CPU分析<span>{status}</span><ChevronRight size={18}/>
   </button>
+    {canSolve&&<button className="finish-drill" onClick={drill}><Puzzle size={18}/>次の一手を解く<ChevronRight size={17}/></button>}
+  </>
 }
 
 export function Analysis(props:ViewProps){

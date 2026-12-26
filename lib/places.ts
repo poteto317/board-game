@@ -93,10 +93,11 @@ export function analysisPlaces(pos:Position,entry:Entry){
   return pins
 }
 
-export function movePlaces(pos:Position,move?:Action){
-  const {mark,pins}=mapPlaces(pos)
-  mark(move?.to,'target')
+export function movePlaces(pos:Position,move?:Action,text='',shape:Shape='target'){
+  const {mark,pins,explain}=mapPlaces(pos)
+  mark(move?.to,shape)
   mark(move?.from,'origin')
+  if(text)explain(text)
   return pins
 }
 

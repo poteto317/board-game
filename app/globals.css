@@ -6,6 +6,7 @@
 @import "./analysis.css";
 @import "./hint.css";
 @import "./places.css";
+@import "./drill.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

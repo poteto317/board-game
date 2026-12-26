@@ -9,7 +9,9 @@ import {Modal} from './Modal'
 
 type Table=ReturnType<typeof useTable>
 type Props={t:Table;pos:Position;disabled:boolean}
-type BoardProps=(Props|{t?:never;pos:Position;disabled:true})&{overlay?:ReactNode}
+// The same input grid can submit an isolated exercise instead of a game.
+type BoardInput={move:(action:Action)=>void;setError:(message:string)=>void}&Partial<Pick<Table,'live'|'local'>>
+type BoardProps={pos:Position;overlay?:ReactNode}&({t:BoardInput;disabled:boolean}|{t?:never;disabled:true})
 
 function navigate(e:KeyboardEvent<HTMLButtonElement>,n:number,index:number){
   const offset:Record<string,number>={ArrowLeft:-1,ArrowRight:1,ArrowUp:-n,ArrowDown:n}

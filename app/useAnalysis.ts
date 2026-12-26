@@ -77,35 +77,48 @@ function run(r:Result,job:Job){
   }catch{void fallback()}
 }
 
+// Share a running analysis between the end screen, viewer and drill list.
+export function watchAnalysis(r:Result,notify:(value:Progress)=>void){
+  const cached=recent.get(r.id)
+  if(cached){
+    notify({entries:cached,done:cached.length})
+    return ()=>{}
+  }
+  let job=tasks.get(r.id)
+  if(!job){
+    job={listeners:new Set(),state:idle,cancel:()=>{}}
+    tasks.set(r.id,job)
+    run(r,job)
+  }
+  const current=job
+  current.listeners.add(notify)
+  notify(current.state)
+  return ()=>{
+    current.listeners.delete(notify)
+    if(current.listeners.size)return
+    current.cancel()
+    tasks.delete(r.id)
+  }
+}
+
+function restartAnalysis(r?:Result){
+  if(!r)return
+  const job=tasks.get(r.id)
+  if(!job||!job.state.failed)return
+  job.cancel()
+  job.state=idle
+  for(const fn of job.listeners)fn(idle)
+  run(r,job)
+}
+
 export function useAnalysis(r?:Result){
   const [snapshot,set]=useState<{id:string;value:Progress}>()
   useEffect(()=>{
     if(!r||recent.has(r.id))return
     const notify=(value:Progress)=>set({id:r.id,value})
-    let job=tasks.get(r.id)
-    if(!job){
-      job={listeners:new Set(),state:idle,cancel:()=>{}}
-      tasks.set(r.id,job)
-      run(r,job)
-    }
-    const current=job
-    current.listeners.add(notify)
-    notify(current.state)
-    return ()=>{
-      current.listeners.delete(notify)
-      if(current.listeners.size)return
-      current.cancel()
-      tasks.delete(r.id)
-    }
+    return watchAnalysis(r,notify)
   },[r])
-  function retry(){
-    const job=r&&tasks.get(r.id)
-    if(!job||!r||!job.state.failed)return
-    job.cancel()
-    job.state=idle
-    for(const fn of job.listeners)fn(idle)
-    run(r,job)
-  }
+  const retry=()=>restartAnalysis(r)
   const cached=r&&recent.get(r.id)
   const state:Progress=cached?{entries:cached,done:cached.length}:r&&snapshot?.id===r.id?snapshot.value:idle
   return {...state,retry}
