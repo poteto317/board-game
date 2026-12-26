@@ -1,6 +1,7 @@
 import {Chess,type Move} from 'chess.js'
 import {type Position,type Action,play} from '../game.ts'
 import {declarePoints,handOrder,shogiLegal,shogiPromotion,shogiDrops} from '../shogi.ts'
+import type {Decision,Variation} from './decision.ts'
 import type {Search} from './search.ts'
 
 export const mate=1_000_000
@@ -123,21 +124,23 @@ export function shogiMoves(pos:Position):Node[]{
 
 // Both games use their normal legal move generators. Search can be
 // interrupted between nodes without changing the user's position.
-export function royal(pos:Position,search:Search):Action{
+export function royal(pos:Position,search:Search):Decision{
   const hard=search.level==='hard'
   const root=pos.shogi?shogiMoves(pos):chessMoves(pos.fen!,pos.repeats)
   if(!root.length)throw Error('No legal move')
-  if(root.length===1)return root[0].action
+  if(root.length===1)return {move:root[0].action,method:'only'}
   const compare=(a:Node,b:Node)=>(b.final??b.order)-(a.final??a.order)
   root.sort(compare)
   if(search.level==='easy'){
     const pool=root.filter(n=>n.final!==-mate)
     const options=pool.length?pool:root
-    return search.pick(options,search.random()<.44?Math.min(5,options.length):options.length).action
+    const shortlist=search.random()<.44
+    const move=search.pick(options,shortlist?5:options.length).action
+    return {move,method:shortlist?'shortlist':'random'}
   }
-  if(root[0].final===mate)return root[0].action
+  if(root[0].final===mate)return {move:root[0].action,method:'win'}
   const children=new Map<Node,Node[]>()
-  function opponent(node:Node,depth:number,alpha:number,beta:number,ply:number,extra:number):number{
+  function opponent(node:Node,depth:number,alpha:number,beta:number,ply:number,extra:number,line?:Variation):number{
     search.check()
     const quiet=depth<=0
     if(quiet&&(extra<=0||!node.tactical))return -node.value
@@ -148,7 +151,10 @@ export function royal(pos:Position,search:Search):Action{
       options.sort(compare)
       if(ply===1)children.set(node,options)
     }
-    if(options[0].final===mate)return mate-ply
+    if(options[0].final===mate){
+      if(line)line.reply=options[0].action
+      return mate-ply
+    }
     let high=-Infinity,seen=0
     if(quiet&&!node.check){
       high=-node.value
@@ -165,6 +171,7 @@ export function royal(pos:Position,search:Search):Action{
         if(depth<=1&&(!extra||!m.tactical))value=m.value
         else value=-opponent(m,depth-1,-beta,-alpha,ply+1,quiet?extra-1:extra)
       }
+      if(line&&value>high)line.reply=m.action
       high=Math.max(high,value)
       alpha=Math.max(alpha,value)
       if(alpha>=beta)break
@@ -174,16 +181,19 @@ export function royal(pos:Position,search:Search):Action{
   const noise=new Map(root.map(m=>[m,search.random()*(hard?7:52)]))
   const candidates=root.filter((m,i)=>i<42||m.check||m.final!==undefined||pos.check!==undefined)
   const first=hard?root[0]:search.pick(root.filter(m=>m.order>=root[0].order-36),3)
+  let reply:Action|undefined
   const choice=search.deepen(first,2,hard?6:2,(depth,prior)=>{
-    let high=-Infinity,best=prior
+    let high=-Infinity,best=prior,bestLine:Variation={}
     const ordered=[prior,...candidates.filter(m=>m!==prior)]
     for(const m of ordered){
       const bias=(noise.get(m)??0)+(m.check?4:0)
       const ext=hard&&depth>=3?2:0
-      const value=m.final??(-opponent(m,depth-1,-Infinity,-high+bias,1,ext)+bias)
-      if(value>high){best=m;high=value}
+      const line:Variation={}
+      const value=m.final??(-opponent(m,depth-1,-Infinity,-high+bias,1,ext,line)+bias)
+      if(value>high){best=m;high=value;bestLine=line}
     }
+    reply=bestLine.reply
     return best
   })
-  return choice.action
+  return {move:choice.action,reply,method:search.completed?'search':'quick'}
 }

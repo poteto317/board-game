@@ -1,6 +1,7 @@
 import {Illegal,other,stone} from '../common.ts'
 import {placeGo} from '../go.ts'
 import type {Action,Position} from '../game.ts'
+import type {Decision} from './decision.ts'
 import type {Search} from './search.ts'
 
 type Chain={color:string;points:number[];liberties:Set<number>}
@@ -119,32 +120,34 @@ export function goGrid(n:number){
 }
 
 const pass:Action={to:-1,control:'pass'}
-export function go(pos:Position,search:Search):Action{
+export function go(pos:Position,search:Search):Decision{
   const {passes,n}=pos.go!
   // A pass by the human proposes scoring. They can edit dead groups
   // or resume before accepting, including on a very early pass.
-  if(passes)return pass
+  if(passes)return {move:pass,method:'answerPass'}
   const points=goGrid(n)
   const strong=search.level==='hard'
   const moves=rank(pos,points,strong)
   const best=moves[0]
-  if(!best||best.score<1||pos.ply>n*n*2)return pass
+  if(!best||best.score<1)return {move:pass,method:'noGain'}
+  if(pos.ply>n*n*2)return {move:pass,method:'longGame'}
   const reasonable=moves.filter(m=>m.score>0)
   if(search.level==='easy'){
-    const pool=search.random()<.55?reasonable:reasonable.slice(0,Math.max(2,Math.round(n*.75)))
-    return {to:search.pick(pool).to}
+    const wide=search.random()<.55
+    const pool=wide?reasonable:reasonable.slice(0,Math.max(2,Math.round(n*.75)))
+    return {move:{to:search.pick(pool).to},method:wide?'goPool':'goShortlist'}
   }
   if(!strong){
     const pool=reasonable.filter(m=>m.score>=best.score-Math.max(10,best.score*.2))
-    return {to:search.pick(pool,6).to}
+    return {move:{to:search.pick(pool,6).to},method:'goTop'}
   }
-  let chosen=best,high=-Infinity
+  let chosen=best,high=-Infinity,answer:Action|undefined
   for(const m of reasonable.slice(0,12)){
     if(m.score<best.score*.4)break
     const reply=rank(m.next,points,true)[0]
     const score=m.score-(reply?.score??0)*.84+search.random()*3
-    if(score>high){chosen=m;high=score}
+    if(score>high){chosen=m;high=score;answer=reply?{to:reply.to}:undefined}
     if(search.expired())break
   }
-  return {to:chosen.to}
+  return {move:{to:chosen.to},method:'goReply',reply:answer}
 }
