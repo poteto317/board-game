@@ -31,12 +31,10 @@ self.addEventListener('fetch',event=>{
   const req=event.request,url=new URL(req.url)
   if(url.origin!==location.origin||req.method!=='GET')return
   if(req.mode==='navigate'&&url.pathname==='/'){
-    event.respondWith((async()=>{
-      try{return await fetch(req)}catch{
-        const local=await caches.open(cache)
-        return (await local.match('/offline.html'))||Response.error()
-      }
-    })())
+    // Serve one self-contained application on every controlled navigation.
+    // A cached server document may depend on unavailable framework chunks.
+    event.respondWith(caches.open(cache).then(async local=>
+      (await local.match('/offline.html'))||fetch(req)))
     return
   }
   if(files.includes(url.pathname)){
