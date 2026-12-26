@@ -14,7 +14,7 @@ import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = 'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = 'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 type Resume=Pick<Live,'code'|'expires'>&{game:Pick<Position,'kind'>;token?:string;inviteId?:string}
 const savedKey='banbiyori-seat-v1'
 const localKey='banbiyori-local-v1'
