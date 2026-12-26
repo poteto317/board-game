@@ -16,18 +16,24 @@ import {Field} from './Field'
 import {GoBoard,ShogiBoard} from './JapaneseBoards'
 import {Board,type Comparison} from './ReviewBoard'
 import {usePlaces,MoveKey,PlaceHelp,PlaceText} from './Places'
+import {saveFirst,saveCorrection} from '../lib/training/storage'
+import {topicInfo} from '../lib/training/topics'
+import type {Attempt} from '../lib/training/track'
 import {remember} from './useDrills'
 import type {useTable} from './useTable'
 
 type Table=ReturnType<typeof useTable>
 const modes={cpu:'CPU',practice:'練習',online:'オンライン',shared:'1台で対戦'}
-export function sourceLabel(r:Result){
+export function timeLabel(r:Result){
   const d=new Date(r.at)
   const pad=(n:number)=>String(n).padStart(2,'0')
-  return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())+'　'+modes[r.mode]+(r.level?'・'+levelNames[r.level]:'')
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())
+}
+export function sourceLabel(r:Result){
+  return timeLabel(r)+'　'+modes[r.mode]+(r.level?'・'+levelNames[r.level]:'')
 }
 
-export function Round({questions,t,close}:{questions:Question[];t:Table;close:()=>void}){
+export function Round({questions,t,close,focused=false}:{questions:Question[];t:Table;close:()=>void;focused?:boolean}){
   const [list,setList]=useState(questions)
   const [index,setIndex]=useState(0)
   const [missed,setMissed]=useState<Question[]>([])
@@ -50,29 +56,30 @@ export function Round({questions,t,close}:{questions:Question[];t:Table;close:()
     const dialog=anchor.current?.closest('dialog')
     if(dialog){dialog.scrollTop=0;dialog.focus({preventScroll:true})}
   },[index,round])
-  return <Modal title="次の一手" icon={<Puzzle size={23}/>} close={close}
+  return <Modal title={focused?'重点練習':'次の一手'} icon={<Puzzle size={23}/>} close={close}
     className={'replay-dialog drill-dialog '+(q&&pos?'playing':'shelf')}
     action={q&&<span className="drill-number">{q.sample?'例題':(index+1)+' / '+total+' 問'}</span>}>
     <div ref={anchor}>
       {!q?<div className="drill-end" role="status">
         <Trophy size={36}/><h3>{list[0].sample?'例題を解きました':'おつかれさま！'}</h3>
-        <p>一発正解 <strong>{total-missed.length}</strong> / {total} 問</p>
+        <p>{focused?'自力正解':'一発正解'} <strong>{total-missed.length}</strong> / {total} 問</p>
         {!!missed.length&&<button className="primary drill-missed" onClick={()=>restart(missed)}>
           <RotateCcw size={18}/>もう一度考える（{missed.length}問）</button>}
         {(!missed.length||missed.length<total)&&<button className="sub drill-again" onClick={()=>restart(list)}>もう一周する</button>}
-        <button className="link drill-finish" onClick={close}>戻る</button>
-      </div>:pos?<PuzzleBoard key={round+'-'+index} q={q} pos={pos} t={t} next={next} last={last}/>:
+        <button className="link drill-finish" onClick={close}>{focused?'弱点分析に戻る':'戻る'}</button>
+      </div>:pos?<PuzzleBoard key={round+'-'+index} q={q} pos={pos} t={t} next={next} last={last} focused={focused}/>:
       <div className="drill-end"><p role="alert">この局面は復元できません。</p>
         <button className="sub" onClick={last?close:()=>next(false)}>{last?'戻る':'次の問題'}</button></div>}
     </div>
   </Modal>
 }
 
-type PuzzleProps={q:Question;pos:Position;t:Table;next:(first:boolean)=>void;last:boolean}
-function PuzzleBoard({q,pos,t,next,last}:PuzzleProps){
+type PuzzleProps={q:Question;pos:Position;t:Table;next:(first:boolean)=>void;last:boolean;focused:boolean}
+function PuzzleBoard({q,pos,t,next,last,focused}:PuzzleProps){
   const [answer,setAnswer]=useState<Answer>()
   const [reveal,show]=useState(false)
-  const first=useRef<boolean|undefined>(undefined)
+  const first=useRef<{outcome:Attempt;at:number}|undefined>(undefined)
+  const usedHint=useRef(false)
   const [hint,toggle]=useState(false)
   const [error,setError]=useState('')
   const [practice,playOn]=useState(false)
@@ -83,19 +90,27 @@ function PuzzleBoard({q,pos,t,next,last}:PuzzleProps){
   const royal=!!(pos.shogi||pos.fen)
   const reverse=royal&&turn===1
   const open=!!answer&&solved(answer.verdict)||reveal
+  function observe(outcome:Attempt){
+    if(!first.current){
+      const result=q.key?saveFirst(q.key,outcome):{saved:true,at:0}
+      first.current={at:result.at,outcome}
+      if(!result.saved)warn(true)
+    }else if(q.key&&(outcome==='solo'||outcome==='hint')&&!saveCorrection(q.key,first.current.at)){
+      warn(true)
+    }
+    if(!remember(q,outcome==='solo'||outcome==='hint'?'solved':'review'))warn(true)
+  }
   function revealAnswer(){
-    first.current??=false
-    if(!answer&&!remember(q,'review'))warn(true)
+    if(!answer)observe('reveal')
     show(true)
   }
   function move(input:Action){
     if(answer||open)return
     try{
       const result=judge(pos,item,input)
-      first.current??=solved(result.verdict)
+      observe(solved(result.verdict)?usedHint.current?'hint':'solo':'miss')
       setError('')
       setAnswer(result)
-      if(!remember(q,solved(result.verdict)?'solved':'review'))warn(true)
     }catch(e){
       setError(e instanceof Illegal?e.message||'そこには指せません。':'判定できません。別の手を試してください。')
     }
@@ -113,10 +128,11 @@ function PuzzleBoard({q,pos,t,next,last}:PuzzleProps){
       <span>{record?sourceLabel(record):'練習用の例題'}</span>
       <strong>あなたは{sideName(kind,turn)}</strong>
     </header>
+    {focused&&<div className="focus-theme">{topicInfo(kind,item.topic??'other').name}</div>}
     {open?<Solution pos={pos} item={item} answer={answer} reverse={reverse} sample={!!q.sample}>
       <div className="drill-actions">
         <button className="sub drill-retry" onClick={reset}><RotateCcw size={16}/>解き直す</button>
-        <button className="primary drill-next" onClick={()=>next(first.current===true)}>
+        <button className="primary drill-next" onClick={()=>next(first.current?.outcome==='solo'||(!focused&&first.current?.outcome==='hint'))}>
           {last?'結果を見る':'次の問題'}<ChevronRight size={17}/></button>
       </div>
       {record&&<button className="link drill-branch" onClick={()=>playOn(true)}><GitBranch size={16}/>出題局面からCPUと対戦</button>}
@@ -141,7 +157,7 @@ function PuzzleBoard({q,pos,t,next,last}:PuzzleProps){
         {!answer&&declarePoints(pos)>0&&<button className="sub" onClick={()=>move({control:'declare',to:-1})}>入玉宣言</button>}
         {answer&&<button className="primary drill-retry" onClick={reset}><RotateCcw size={16}/>もう一度考える</button>}
         <div className="drill-actions">
-          <button className="sub drill-hint" aria-pressed={hint} onClick={()=>toggle(!hint)}><Lightbulb size={16}/>{hint?'隠す':'ヒント'}</button>
+          <button className="sub drill-hint" aria-pressed={hint} onClick={()=>{usedHint.current=true;toggle(!hint)}}><Lightbulb size={16}/>{hint?'隠す':'ヒント'}</button>
           <button className="sub drill-reveal" onClick={revealAnswer}><Eye size={17}/>解答を見る</button>
           {!last&&<button className="link drill-skip" onClick={()=>next(false)}>スキップ<ChevronRight size={15}/></button>}
         </div>

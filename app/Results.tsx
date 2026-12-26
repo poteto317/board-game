@@ -5,6 +5,7 @@ import {levels,levelNames,type Level} from '../lib/cpu/level'
 import {byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {Modal} from './Modal'
 import {Drills} from './Drills'
+import {WeaknessLink} from './Weakness'
 import {eligible} from '../lib/drill/questions'
 import {Replay} from './Replay'
 import {AnalysisLink,hasMoves} from './Analysis'
@@ -130,7 +131,7 @@ export function ResultBook({t}:{t:Table}){
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
   const summary=summarize(rows)
   const showPractice=mode==='practice'||results.rows.some(r=>r.mode==='practice')
-  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" close={()=>t.show(null)}>
+  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">
         {modes.filter(m=>m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>

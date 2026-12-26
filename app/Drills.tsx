@@ -6,7 +6,8 @@ import type {Result} from '../lib/results'
 import {eligible,type Question} from '../lib/drill/questions'
 import {example} from '../lib/drill/examples'
 import {Modal} from './Modal'
-import {Art} from './Pieces'
+import {StudyGames} from './StudyGames'
+import {WeaknessLink} from './Weakness'
 import {progress,useDrills} from './useDrills'
 import {Round,sourceLabel} from './DrillPlay'
 import type {useTable} from './useTable'
@@ -24,16 +25,12 @@ export function Drills({t,record,close}:Props&{record?:Result}){
 function Library({t}:{t:Props['t']}){
   // Keep a stable set of records while solving, even on a storage event.
   const [records]=useState(()=>t.results.rows.filter(eligible))
+  // Re-read progress when a focused round updates an exercise in this pack.
+  const [,refresh]=useState(0)
   const [kind,choose]=useState<Kind>(()=>records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
   return <div className={'drill-library '+kind}>
-    <p>自分の「悪手」「疑問手」の直前から、次の一手を考えよう。</p>
-    <div className="result-games" role="group" aria-label="練習するゲーム">
-      {games.map(k=><button key={k} className={'result-game '+k} aria-label={titles[k]}
-        aria-pressed={kind===k} onClick={()=>choose(k)}>
-        <Art kind={k}/><b>{titles[k]}</b>
-        {kind===k&&<span className="result-tick"><Check size={13} strokeWidth={3}/></span>}
-      </button>)}
-    </div>
+    <div className="drill-intro"><p>自分の「悪手」「疑問手」の直前から、次の一手を考えよう。</p><WeaknessLink t={t} kind={kind} onClose={()=>refresh(n=>n+1)}/></div>
+    <StudyGames kind={kind} choose={choose}/>
     <Pack key={kind} kind={kind} records={records} t={t}/>
   </div>
 }

@@ -73,7 +73,7 @@ export function royalReviewer(){
       reason:at+'で'+after.outcome.reason+'です。',tip:'この手で勝ちが確定しました。'}
     const root=cached?.pos===p?cached.root:list(p)
     const won=root.find(m=>m.final===mate)
-    if(won)return {grade:'blunder',title:won.action.control?'勝てる宣言を見逃した':'1手で勝てる局面',
+    if(won)return {grade:'blunder',topic:won.action.control?'declare':'finish',title:won.action.control?'勝てる宣言を見逃した':'1手で勝てる局面',
       reason:at+'ではその場で勝ちになりません。',tip:immediate(p,won.action),better:won.action}
     if(root.length===1)return {grade:'normal',title:'唯一の合法手',reason:at+'と指しました。',
       tip:check+'を受けたときは、自分の'+(shogi?'玉':'キング')+'を守る手だけが選べます。'}
@@ -105,7 +105,7 @@ export function royalReviewer(){
     if(loss.amount===mate){
       const detail=reply?'相手の「'+moveText(after,reply)+'」で'+play(after,reply).outcome!.reason+'です。':
         at+'で'+after.outcome!.reason+'により負けました。'
-      if(proposal)return {grade:'blunder',title:reply?(shogi?'1手詰めを許した':'次にメイトされる手'):'負けを避ける手',
+      if(proposal)return {grade:'blunder',topic:'guard',title:reply?(shogi?'1手詰めを許した':'次にメイトされる手'):'負けを避ける手',
         reason:detail,tip:defense(p,after,proposal,reply),better:proposal,reply}
       return {grade:'normal',title:'相手に決め手',reason:detail,tip:'調べた候補では防げませんでした。少し前の局面から守り方を見直しましょう。',reply}
     }
@@ -120,7 +120,8 @@ export function royalReviewer(){
       const avoids=severe&&!remaining&&!capture&&!proposal.promotion
       const tip=avoids?moveText(p,proposal)+'なら、次の取り合いでの駒損を防げる見込みです。':
         describe(p,proposal)+(remaining?'取り返される分を考えても、実戦より駒の損得が改善します。':'次の取り合いでも駒得が見込めます。')
-      return {grade:bad?'blunder':'mistake',title,reason,tip,better:proposal,reply}
+      const topic=severe?(victim?'protect':'promotion'):capture?'trade':proposal.promotion?'promotion':'trade'
+      return {grade:bad?'blunder':'mistake',topic,title,reason,tip,better:proposal,reply}
     }
     const got=taken(p,move)
     if(net>=unit)return {grade:'good',title:got?'駒を取って得をする':shogi?'成って戦力を強化':'昇格で戦力を強化',

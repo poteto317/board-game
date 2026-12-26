@@ -14,11 +14,13 @@ const indexByResult=new WeakMap<Result,Entry[]>()
 
 // Run at most one historical review at a time. A completed game becomes
 // playable immediately, without waiting for the rest of the history.
-export function useDrills(records:Result[],seat?:Side){
+export type ChosenSeats=ReadonlyMap<string,Side>
+export function useDrills(records:Result[],seat?:Side,seats?:ChosenSeats){
   const [batch,set]=useState(initial)
   useEffect(()=>{
     let closed=false,release:(()=>void)|undefined,timer:number
     let index=0,failed=0,items:Question[]=[]
+    const chosen=(r:Result)=>seats?.get(r.id)??seat
     function next(){
       release?.()
       if(closed)return
@@ -26,7 +28,7 @@ export function useDrills(records:Result[],seat?:Side){
       const prior=index
       if(record&&indexByResult.has(record))items=items.slice()
       while(record&&indexByResult.has(record)){
-        items.push(...collect(record,indexByResult.get(record)!,seat))
+        items.push(...collect(record,indexByResult.get(record)!,chosen(record)))
         record=records[++index]
       }
       if(index!==prior)set({items,checked:index,failed,steps:0})
@@ -40,7 +42,7 @@ export function useDrills(records:Result[],seat?:Side){
         if(status.entries){
           const flaggedMoves=status.entries.filter(flagged)
           indexByResult.set(record,flaggedMoves)
-          items=items.concat(collect(record,flaggedMoves,seat))
+          items=items.concat(collect(record,flaggedMoves,chosen(record)))
         }else failed++
         index++
         set({items,checked:index,failed,steps:0})
@@ -49,7 +51,7 @@ export function useDrills(records:Result[],seat?:Side){
     }
     timer=window.setTimeout(next,0)
     return ()=>{closed=true;window.clearTimeout(timer);release?.()}
-  },[records,seat])
+  },[records,seat,seats])
   return {...batch,busy:batch.checked<records.length}
 }
 

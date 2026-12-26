@@ -93,7 +93,7 @@ export function reviewGo(before:Position,after:Position):Insight{
   if(exposed&&best.lost<actual.lost&&best.captured-best.lost>actual.captured-actual.lost){
     const self=at>=0&&actual.liberty===1&&actual.danger===only(chains(after.cells,points)[at]!.liberties)
     return {grade:actual.lost-actual.captured>=2?'blunder':'mistake',
-      title:self?'自分の石がアタリに':'アタリの石を守る',
+      topic:'liberty',title:self?'自分の石がアタリに':'アタリの石を守る',
       reason:(self?'呼吸点が一つだけです。':'')+'相手に'+name(actual.danger)+'と打たれると、'+actual.lost+'個の石を取られます。',
       tip:save?verb+'アタリの石を'+best.saved+'個助けられます。'+(best.to>=0?'打った石の呼吸点は'+best.liberty+'か所です。':''):
         capture?verb+'相手の石を'+best.captured+'個取って、損を減らせます。':
@@ -101,19 +101,19 @@ export function reviewGo(before:Position,after:Position):Insight{
       better,reply:{to:actual.danger}}
   }
   if(capture&&best.captured>best.lost){
-    return {grade:best.captured-actual.captured>=3?'blunder':'mistake',title:'石を取るチャンス',
+    return {grade:best.captured-actual.captured>=3?'blunder':'mistake',topic:'capture',title:'石を取るチャンス',
       reason,tip:there+'は相手の石の最後の呼吸点です。ここをふさぐと'+best.captured+'個取れます。',better}
   }
   if(actual.captured)return {grade:actual.captured>actual.lost?'good':'normal',title:'相手の石を取った',
     reason,tip:actual.lost?'相手は'+name(actual.danger)+'で'+actual.lost+'個取り返せます。取り合いの後の形も確認しましょう。':'相手の石の最後の呼吸点をふさぎました。次の1手で取られる石はありません。',
     reply:actual.lost?{to:actual.danger}:undefined}
   if(actual.saved)return {grade:'good',title:'アタリを解消',reason:actual.saved+'個の石を助けました。',tip:'呼吸点が一つの石は、先に逃げ道を増やすと取られにくくなります。'}
-  if(eye&&best.to!==at)return {grade:'mistake',title:'自分の眼を埋める前に',
+  if(eye&&best.to!==at)return {grade:'mistake',topic:'eye',title:'自分の眼を埋める前に',
     reason:here+'は上下左右を自分の石か盤端が囲む、眼の候補です。',
     tip:best.to===-1?'ほかに必要な手がなければ、パスで空点を残せます。':there+'など別の場所に打って、囲んだ空点を残す案があります。',better}
   if(at===-1)return {grade:'normal',title:'パスで手番を渡した',reason:'次に相手もパスすると、地の確認に移ります。',tip:'地が決まっているか、取られそうな石が残っていないか確認しましょう。'}
   if(edge&&best.to!==at&&best.liberty>actual.liberty)return {
-    grade:'mistake',title:'序盤の広がり',reason,
+    grade:'mistake',topic:'opening',title:'序盤の広がり',reason,
     tip:there+'なら呼吸点が'+best.liberty+'か所あります。隅から数えて3、4線を使うと両側へ伸びやすくなります。',better}
   if(actual.threatened)return {grade:'normal',title:'アタリをかけた',reason:'相手の石'+actual.threatened+'個の呼吸点を一つに減らしました。',tip:'相手が逃げた後も、自分の石がつながっているか確かめましょう。'}
   return {grade:'normal',title:'石の呼吸点',reason,

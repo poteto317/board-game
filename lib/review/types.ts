@@ -1,3 +1,4 @@
+import type {Topic} from '../training/topics.ts'
 import type {Action,Side} from '../game.ts'
 
 // A grade is a teaching priority, never a probability. Show a concrete
@@ -5,6 +6,7 @@ import type {Action,Side} from '../game.ts'
 // to the move that was played. These are independent branches.
 export type Insight={
   grade:'blunder'|'mistake'|'normal'|'good'
+  topic?:Topic
   title:string
   reason:string
   tip:string

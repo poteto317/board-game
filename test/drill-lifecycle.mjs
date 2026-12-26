@@ -63,7 +63,7 @@ await p.addInitScript(()=>{
   }
   const set=Storage.prototype.setItem
   Storage.prototype.setItem=function(k,v){
-    if(k.startsWith('banbiyori-drill-v1-'))throw new DOMException('No space for mark','QuotaExceededError')
+    if(k.startsWith('banbiyori-drill-'))throw new DOMException('No space for mark','QuotaExceededError')
     return set.call(this,k,v)
   }
 })
@@ -114,8 +114,23 @@ try{
   await choose('reversi');await done()
   assert.equal(await p.evaluate(()=>window.trials.started),count)
   await back()
+  await click('.weakness-open')
+  await click('.weakness-dialog .result-game.go')
+  await $('.weakness-dialog .focus-report').waitFor()
+  await $('.scan-status').waitFor({state:'hidden'})
+  assert.match(await $('.training .result-warning').innerText(),/1局/)
+  assert.deepEqual(await $('.training-totals strong').allTextContents(),['1局','3手','50%'])
+  assert.match(await $('.training-summary').innerText(),/1 \/ 2回/)
+  await click('.train-theme')
+  await click('.drill-reveal')
+  await $('.drill-alert').waitFor()
+  await back()
+  await $('.review-focus').waitFor()
+  assert.deepEqual(await $('.training-totals strong').allTextContents(),['1局','3手','33%'])
+  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
+  await back()
   await click('.results-open');await $('.result-scope span').waitFor()
   assert.equal(await $('.result-scope span').innerText(),'20局')
   assert.deepEqual(errors,[]);assert.deepEqual(api,[])
-  console.log('Drill PASS: cancelled scan, damaged record, storage full, skipped and retried, single worker, 30 questions, cached index, original 20 games')
+  console.log('Drill PASS: cancelled scan, damaged record, storage full, in-memory training stats, skipped and retried, single worker, 30 questions, cached index, original 20 games')
 }finally{await local?.disconnect();await browser.close()}

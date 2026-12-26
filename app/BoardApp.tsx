@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle} from 'lucide-react'
+import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
 import {titles, games, type Kind} from '../lib/game'
@@ -11,6 +11,7 @@ import {Rules,Help} from './Guide'
 import {Modal} from './Modal'
 import {ResultBook} from './Results'
 import {Drills} from './Drills'
+import {Weakness} from './Weakness'
 import {Practice} from './Practice'
 
 type Table=ReturnType<typeof useTable>
@@ -69,6 +70,7 @@ function CodeForm({t}:{t:Table}){
 function Lobby({t}:{t:Table}){
   return <main className="lobby">
     <div className="lobby-heading"><h1>ゲームを選ぶ</h1><svg aria-hidden="true" width="39" height="36" viewBox="0 0 48 44" fill="currentColor"><path d="M14 7Q15 22 28 23Q15 24 14 40Q12 24 0 23Q13 22 14 7M34 0Q35 10 44 11Q35 12 34 22Q33 12 24 11Q33 10 34 0"/></svg>
+      <button className="weakness-open" disabled={t.busy} onClick={()=>t.show('weakness')}><Target size={20}/>弱点分析</button>
       <button className="drill-open" disabled={t.busy} onClick={()=>t.show('drill')}><Puzzle size={20}/>次の一手</button>
       <button className="solo-shortcut" disabled={t.busy} onClick={()=>t.show('cpu-list')}><Bot/>CPUと対戦</button>
     </div>
@@ -100,6 +102,7 @@ function Panels({t,install}:{t:Table;install?:()=>void}){
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
   if(p==='results')return <ResultBook t={t}/>
+  if(p==='weakness')return <Weakness t={t} close={dismiss}/>
   if(p==='drill')return <Drills t={t} close={dismiss}/>
   if(p==='practice'&&t.local?.line?.start)return <Practice t={t} pos={t.local.line.start}
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>

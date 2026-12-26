@@ -32,7 +32,7 @@ export function reviewFive(before:Position,after:Position):Insight{
   moves.sort((a,b)=>b.score-a.score)
   const actual=moves.find(m=>m.to===at)!
   const end=moves.find(m=>m.a===win)
-  if(end)return {grade:'blunder',title:'その場で勝てた一手',
+  if(end)return {grade:'blunder',topic:'five',title:'その場で勝てた一手',
     reason:label(at)+'では五目が完成せず、相手に手番が渡ります。',
     tip:label(end.to)+'に打てば、この手で5個以上がつながって勝ちです。',better:{to:end.to}}
   const danger=moves.filter(m=>m.d===win).map(m=>m.to)
@@ -41,7 +41,7 @@ export function reviewFive(before:Position,after:Position):Insight{
     tip:'この手では両方を止められません。相手が四を作る前の局面を見直しましょう。',reply:{to:danger.find(i=>i!==at)!}}
   if(danger.length===1&&danger[0]!==at){
     const to=danger[0]
-    return {grade:'blunder',title:'五目を止める一手',reason:label(at)+'に打つと、相手が次に'+label(to)+'で五目を完成できます。',
+    return {grade:'blunder',topic:'block',title:'五目を止める一手',reason:label(at)+'に打つと、相手が次に'+label(to)+'で五目を完成できます。',
       tip:label(to)+'を先にふさぎましょう。この局面で相手がすぐに勝てる場所はここだけです。',better:{to},reply:{to}}
   }
   if(fork(actual.a))return {grade:'good',title:'同時に二つの狙い',
@@ -51,7 +51,7 @@ export function reviewFive(before:Position,after:Position):Insight{
   const double=moves.find(m=>fork(m.a))
   if(double&&actual.a<4800){
     const to=double.to
-    return {grade:'blunder',title:'二つの勝ち筋を作れる',reason:label(at)+'では相手が自由に打てます。',
+    return {grade:'blunder',topic:'fork',title:'二つの勝ち筋を作れる',reason:label(at)+'では相手が自由に打てます。',
       tip:label(to)+'なら次に'+places(threats(to,side))+'で五目を作れます。片方を止められても、もう片方で勝てます。',better:{to}}
   }
   if(actual.a<4800){
@@ -70,7 +70,7 @@ export function reviewFive(before:Position,after:Position):Insight{
           board[to]=0
           return safe
         })
-        if(defence!==undefined)return {grade:'blunder',title:'二つの脅威を防ぐ',
+        if(defence!==undefined)return {grade:'blunder',topic:'stopFork',title:'二つの脅威を防ぐ',
           reason:'相手に'+label(threat.to)+'と打たれると、'+places(ends)+'の両方を止められません。',
           tip:label(defence)+'を押さえれば、相手が次に二つの勝ち筋を同時に作るのを防げます。',
           better:{to:defence},reply:{to:threat.to}}
@@ -84,7 +84,7 @@ export function reviewFive(before:Position,after:Position):Insight{
   const attack=moves.find(m=>m.a>=17000&&m.to!==at)
   if(attack&&actual.a<1000&&actual.d<4800){
     const to=attack.to,targets=threats(to,side)
-    if(targets.length)return {grade:'mistake',title:'四を作って先手を取る',
+    if(targets.length)return {grade:'mistake',topic:'attack',title:'四を作って先手を取る',
       reason:label(at)+'では、すぐに五目を狙う形になりません。',
       tip:label(to)+'で四を作ると、相手は次に'+label(targets[0])+'をふさぐ必要があります。',better:{to}}
   }
