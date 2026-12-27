@@ -242,6 +242,24 @@ test('九蓮宝燈の説明は13枚を列挙せず特殊な形として伝える
   assert.match(a.reason,/13枚/)
 })
 
+test('一二三の連番にも見える手牌を、ポン・チー・暗槓を含む役の組で見せる',()=>{
+  const cases=[
+    ['z555-',['対々和','三暗刻']],
+    ['s1-23',['三暗刻']],
+    ['z5555',['四暗刻単騎']]
+  ]
+  for(const [meld,roles] of cases){
+    const r=table('m111222333z1','z7',[meld])
+    for(const role of roles){
+      const a=route(r,role)
+      const groups=a.groups.map(g=>g.map(p=>p.tile))
+      assert.equal(groups.length,4)
+      assert.deepEqual(groups.filter(g=>g.length===3),['m111','m222','m333'].map(tiles),role)
+      assert.ok(groups.flat().every(t=>!tiles(meld).includes(t)))
+    }
+  }
+})
+
 test('対子・端牌・連番・染め手を生かして別々の役を選べる',()=>{
   const cases=[
     ['m1122p4466s99z336','z7','七対子'],

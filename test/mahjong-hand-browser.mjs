@@ -148,6 +148,22 @@ async function switchDiscard(){
   await p.context().close()
 }
 
+async function ambiguousSets(){
+  const p=await device()
+  await restoreFixture(p,'cpu','m111222333z15555','z7')
+  await p.locator('[data-mj-action=ankan]').click()
+  await open(p)
+  const d=panel(p)
+  await d.locator('.hg-choices button').filter({hasText:'四暗刻単騎'}).waitFor()
+  assert.deepEqual(await faces(d.locator('.hg-fixed')),Array(4).fill('白'))
+  const sets=d.locator('.hg-group:not(.hg-fixed)')
+  assert.equal(await sets.count(),4)
+  for(const [i,t] of ['一萬','二萬','三萬'].entries())assert.deepEqual(await faces(sets.nth(i+1)),[t,t,t])
+  await d.locator('.hg-example').scrollIntoViewIfNeeded()
+  await fit(p,'hand-sets')
+  await p.context().close()
+}
+
 async function uncommon(){
   const p=await device(320,710)
   await restoreFixture(p,'cpu','m1112345678999z4')
@@ -249,6 +265,7 @@ try{
     await inspectExample()
     await switchDiscard()
     await uncommon()
+    await ambiguousSets()
     await winningHand()
     await winningHonors()
     await coaching()
