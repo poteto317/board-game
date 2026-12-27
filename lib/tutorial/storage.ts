@@ -1,6 +1,5 @@
 import type {GameKind} from '../game.ts'
 import {activeBook} from '../player/book.ts'
-import {read,readPersisted,temporary,write} from '../training/cache.ts'
 import {storageKey} from '../mahjong/validation.ts'
 import {allCourses} from './courses.ts'
 import {tutorialPrefix,validProgress} from './progress.ts'
@@ -16,10 +15,7 @@ function parse(raw:string|null):string[]{
 }
 
 function readIds(kind:GameKind){
-  const key=progressKey(kind)
-  const latest=parse(read(key))
-  // Another tab may have advanced the course while local writes were denied.
-  return temporaryDone(kind)?[...new Set([...latest,...parse(readPersisted(key))])]:latest
+  return parse(activeBook()?.read(progressKey(kind))??null)
 }
 
 function visible(kind:GameKind,ids:string[]){
@@ -31,7 +27,8 @@ export function readDone(kind:GameKind):string[]{
 }
 
 function writeDone(kind:GameKind,done:string[]):boolean{
-  return validProgress(done)&&write(progressKey(kind),JSON.stringify(done))
+  const player=activeBook()
+  return !player||validProgress(done)&&player.write(progressKey(kind),JSON.stringify(done))
 }
 
 // An older app can see completion IDs added by a newer version. Keep them
@@ -51,8 +48,4 @@ export function completeLesson(kind:GameKind,session:string[],id:string){
 
 export function progressConflict(kind:GameKind){
   return activeBook()?.hasConflict(progressKey(kind))??false
-}
-
-export function temporaryDone(kind:GameKind){
-  return !activeBook()&&temporary(progressKey(kind))
 }
