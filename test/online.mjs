@@ -54,9 +54,11 @@ try{
       for(const i of arr)await p.locator('[data-idx="'+i+'"].enabled').click()
       await Promise.all([host,guest].map(page=>waitText(page,(idx+1)+'手')))
       if(kind==='reversi'&&idx===1){
-        await guest.reload({waitUntil:'domcontentloaded'})
+        await guest.locator('.brand').click()
+        await guest.locator('dialog .primary').click()
+        await guest.locator('.resumes button').click()
         await waitText(guest,'2手')
-        console.log('guest reload recovered')
+        console.log('guest resumed within the same document')
       }
     }
     if(kind==='reversi'){
@@ -72,6 +74,9 @@ try{
     await Promise.all([waitText(guest,'あなたの番'),waitText(host,'相手の番')])
     console.log(kind+' PASS sync, outcome, rematch with colours swapped')
   }
+  await guest.reload({waitUntil:'domcontentloaded'})
+  await guest.locator('dialog .join-form').waitFor()
+  assert.equal(await guest.locator('.resumes button,.match').count(),0)
   const status=await cache(host)
   console.log('PWA',status)
   assert.equal(status.shell,true)
@@ -94,4 +99,3 @@ try{
   console.log('errors',errors.slice(0,4))
   throw e
 }finally{await browser.close()}
-

@@ -27,7 +27,7 @@ try{
   await visible('a.player-login')
   await shot('dialog')
   const guest=await p.evaluate(()=>JSON.parse(localStorage.getItem('banbiyori-drill-daily-v1-reversi')))
-  assert.equal(guest.goal,5)
+  assert.equal(guest,null)
   await click('a.player-login')
   await visible('.player-button.personal,.player-name input,.player-screen .player-guest')
   if(await $('.player-name input').count()){
@@ -68,10 +68,10 @@ try{
   await visible('.player-button:not(.personal)')
   await second.locator('.player-guest').waitFor({timeout:9000})
   assert.equal(await second.locator('.result-book').count(),0)
-  assert.match(await $('.daily-short-detail').innerText(),/5問/)
+  assert.match(await $('.daily-short-detail').innerText(),/3問/)
   assert.equal((await ctx.request.get(url.origin+'/api/player')).status(),401)
   assert.deepEqual(errors,[])
-  console.log('Local gateway login, rename, separate goal, refresh, logout, other tab closed, guest retained PASS',wk?'WebKit':'Chrome')
+  console.log('Local gateway login, rename, separate goal, refresh, logout, other tab closed, guest progress discarded PASS',wk?'WebKit':'Chrome')
 } catch(e){
   console.log('State',new URL(p.url()).pathname,(await p.locator('body').innerText().catch(()=>'-')).slice(-360),errors.slice(-2))
   await shot('login-failed').catch(()=>{})
