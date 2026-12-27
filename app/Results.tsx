@@ -1,6 +1,6 @@
 import {useMemo,useState,type ReactNode} from 'react'
-import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy,Puzzle} from 'lucide-react'
-import {titles,games,sideName,type Kind} from '../lib/game'
+import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy,Puzzle,Target} from 'lucide-react'
+import {titles,allGames,sideName,type GameKind} from '../lib/game'
 import {levels,levelNames,type Level} from '../lib/cpu/level'
 import {byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {tagText} from '../lib/player/identity'
@@ -16,13 +16,23 @@ import {Art} from './Pieces'
 import {Bot} from './Solo'
 import type {useTable} from './useTable'
 
+import {useMahjongRecords} from './mahjong/useMahjongRecords'
+import {chooseSeat,inGroup,summarize as mahjongSummary} from '../lib/mahjong/storage'
+import {seats as players,wind} from '../lib/mahjong/model'
+import type {MahjongRecord} from '../lib/mahjong/session'
+import {MahjongPast} from './mahjong/History'
+
 type Table=ReturnType<typeof useTable>
-type Scope=Kind|'all'
+type Scope=GameKind|'all'
 const labels={practice:'練習',cpu:'CPU対戦',online:'オンライン',shared:'1台で対戦'}
 const name=(kind:Scope)=>kind==='all'?'全ゲーム':titles[kind]
 const seats=['先手','後手'] as const
 const number=(n:number)=>n.toLocaleString('ja-JP')
 
+function merge(a:Summary,b:Summary):Summary{
+  const wins=a.wins+b.wins,losses=a.losses+b.losses
+  return {wins,losses,draws:a.draws+b.draws,played:a.played+b.played,rate:wins+losses?wins/(wins+losses):null}
+}
 function Totals({s,kind,shared}:{s:Summary;kind:Scope;shared:boolean}){
   const rate=rateText(s)
   return <section className="result-overview" aria-label="通算成績" aria-live="polite">
@@ -35,7 +45,7 @@ function Totals({s,kind,shared}:{s:Summary;kind:Scope;shared:boolean}){
       <div><b>{rate}</b><small>{shared?'先手勝率':'勝率'}</small></div>
     </div>
     <div className="result-sum">
-      <div className="result-scope"><strong>{name(kind)}</strong><span>{number(s.played)}局</span></div>
+      <div className="result-scope"><strong>{name(kind)}</strong><span>{number(s.played)}{kind==='mahjong'?'対局':'局'}</span></div>
       <div className="counters">
         <div className="win"><b>{number(s.wins)}</b><small>{shared?'先手勝ち':'勝ち'}</small></div>
         <div className="loss"><b>{number(s.losses)}</b><small>{shared?'後手勝ち':'負け'}</small></div>
@@ -45,7 +55,7 @@ function Totals({s,kind,shared}:{s:Summary;kind:Scope;shared:boolean}){
   </section>
 }
 function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:string}){
-  return <tr data-row={id} className={s.played?'':'unplayed'}>
+  return <tr data-row={id} data-level={levels.some(l=>l===id)?id:undefined} className={s.played?'':'unplayed'}>
     <th scope="row"><div>{icon}{label}</div></th>
     <td className="win">{number(s.wins)}</td><td className="loss">{number(s.losses)}</td><td>{number(s.draws)}</td>
     <td className="result-rate">
@@ -53,19 +63,24 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
     </td>
   </tr>
 }
-function Breakdown({rows,mode}:{rows:Result[];mode:Mode}){
+type Listing={rows:Result[];extra:MahjongRecord[]}
+function Breakdown({rows,extra,mode,kind}:Listing&{mode:Mode;kind:Scope}){
   const cpu=mode==='cpu'||mode==='practice'
   return <table className={'result-table '+mode}>
-    <caption>{cpu?'CPUの強さ別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
-    <thead><tr><th scope="col">{cpu?'強さ':'手番'}</th>
+    <caption>{cpu?'CPUの強さ別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
+    <thead><tr><th scope="col">{cpu?'強さ':kind==='mahjong'?'席':'手番'}</th>
       {['勝ち','負け','引分','勝率'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>
-      {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={byLevel(rows,l,mode)}/>):
-        ([0,1] as const).map(side=>{
+      {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={merge(byLevel(rows,l,mode),mahjongSummary(extra,mode,l))}/>):
+        kind==='mahjong'?players.map(seat=>{
+          const matches=extra.filter(r=>mode==='shared'?r.people>seat:r.seat===seat)
+          return <StatRow id={'mj-'+seat} key={seat} label={wind(seat,0)+'家'} s={mahjongSummary(matches,mode,undefined,seat)}/>
+        }):([0,1] as const).map(side=>{
           // Both seats share one history on the same device.
           const seat=mode==='shared'?summarize(rows,side):summarize(rows.filter(r=>r.side===side))
           return <StatRow id={String(side)} key={side} label={seats[side]} s={seat}/>
         })}
+      {!cpu&&kind==='all'&&extra.length>0&&<StatRow id="mahjong" label="麻雀" s={mahjongSummary(extra,mode)}/>}
     </tbody>
   </table>
 }
@@ -102,13 +117,14 @@ function PastGame({r,open,solve}:{r:Result;solve:(r:Result)=>void;open:(r:Result
     </div>
   </li>
 }
-function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
+function Log({rows,extra,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refresh:(ok:boolean)=>void}){
   const [drill,drillFor]=useState<Result>()
   const [record,show]=useState<{r:Result;analyze:boolean}|null>(null)
   const open=(r:Result,analyze=false)=>show({r,analyze})
   const [filter,setFilter]=useState<Level|'all'>('all')
   const [limit,setLimit]=useState(10)
-  const filtered=filter==='all'?rows:rows.filter(r=>r.level===filter)
+  const all=[...rows,...extra].sort((a,b)=>b.at-a.at)
+  const filtered=filter==='all'?all:all.filter(r=>r.level===filter)
   return <section className="result-log">
     <header>
       <h3><History size={19}/>対戦履歴</h3>
@@ -119,7 +135,8 @@ function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
         </select><ChevronDown size={16} aria-hidden="true"/>
       </label>}
     </header>
-    {filtered.length?<ul>{filtered.slice(0,limit).map(r=><PastGame key={r.id} r={r} open={open} solve={drillFor}/>)}</ul>:
+    {filtered.length?<ul>{filtered.slice(0,limit).map(r=>'logs' in r?
+      <MahjongPast key={'mj-'+r.id} t={t} r={r} choose={s=>refresh(chooseSeat(r,s))}/>:<PastGame key={r.id} r={r} open={open} solve={drillFor}/>)}</ul>:
       <div className="result-empty"><Trophy size={24}/>まだ記録がありません。<small>対局が終わると自動で記録されます。</small></div>}
     {filtered.length>limit&&<button className="link more-records" onClick={()=>setLimit(n=>n+10)}>もっと見る（残り{number(filtered.length-limit)}局）</button>}
     {drill&&<Drills t={t} record={drill} close={()=>drillFor(undefined)}/>}
@@ -130,12 +147,21 @@ function Log({rows,cpu,t}:{rows:Result[];cpu:boolean;t:Table}){
 export function ResultBook({t}:{t:Table}){
   const player=usePlayer()
   const {pos,live,local,results}=t
-  const [mode,setMode]=useState<Mode>(live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
-  const [kind,setKind]=useState<Scope>(pos?.kind??'all')
+  const mj=t.mj.session?.mode
+  const [mode,setMode]=useState<Mode>(t.mj.live?'online':mj==='coach'?'practice':mj?mj:live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
+  const [kind,setKind]=useState<Scope>(t.mj.active?'mahjong':pos?.kind??'all')
+  const history=useMahjongRecords()
+  const mahjong=history??[]
+  const needsHistory=kind==='all'||kind==='mahjong'
+  const [failed,warn]=useState(false)
+  const [,refreshSeats]=useState(0)
+  function refresh(ok:boolean){refreshSeats(n=>n+1);warn(!ok)}
+  const extra=needsHistory?mahjong.filter(r=>inGroup(r,mode)):[]
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
-  const summary=summarize(rows)
-  const showPractice=mode==='practice'||results.rows.some(r=>r.mode==='practice')
-  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
+  const summary=merge(summarize(rows),mahjongSummary(extra,mode))
+  const showPractice=mode==='practice'||mahjong.some(r=>inGroup(r,'practice'))||results.rows.some(r=>r.mode==='practice')
+  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='mahjong'?
+    <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">
         {modes.filter(m=>m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
@@ -143,7 +169,7 @@ export function ResultBook({t}:{t:Table}){
         </button>)}
       </div>
       <div className="result-games" role="group" aria-label="ゲームを絞り込む">
-        {(['all',...games] as Scope[]).map(k=><button key={k} className={'result-game '+k}
+        {(['all',...allGames] as Scope[]).map(k=><button key={k} className={'result-game '+k}
           aria-label={name(k)} aria-pressed={kind===k} onClick={()=>setKind(k)}>
           {k==='all'?<span className="all-icon"><LayoutGrid size={27}/></span>:<Art kind={k}/>}
           <b>{k==='all'?'全体':titles[k]}</b>
@@ -151,11 +177,13 @@ export function ResultBook({t}:{t:Table}){
         </button>)}
       </div>
       {results.volatile&&<p role="alert" className="result-warning">記録を保存できません。画面を閉じると未保存の記録が消えます。</p>}
-      {results.ready||rows.length?<>
-        <Totals kind={kind} s={summary} shared={mode==='shared'}/>
-        <Breakdown rows={rows} mode={mode}/>
-        <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'?'先手と後手は同じ対局の成績です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}</p>
-        <Log key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
+      {failed&&<p role="alert" className="result-warning">自分の席を保存できませんでした。</p>}
+      {(!needsHistory||history!==null)&&(results.ready||rows.length||extra.length)?<>
+        <Totals kind={kind} s={summary} shared={mode==='shared'&&kind!=='mahjong'&&!extra.length}/>
+        <Breakdown rows={rows} extra={extra} mode={mode} kind={kind}/>
+        <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'&&kind!=='mahjong'?'2人対戦は先手から見た結果です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}
+          {(kind==='mahjong'||extra.length>0)&&<>麻雀は1位が勝ち、同点首位は引き分けです。{mode==='shared'?'合計と分析には、履歴で選んだ自分の席を使います。':''}</>}</p>
+        <Log extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
       <p className="result-storage">{player?player.profile.name+' のアカウントの対局を表示しています。':'ゲストとしてこのアプリまたはブラウザに保存した対局を表示しています。'}</p>
     </div>
