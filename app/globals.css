@@ -129,8 +129,6 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
 .mode b,.mode small,.piece-guide b,.wait-heading strong{display:block}
 .mode b{font-size:1.13rem}
 .mode small{margin-top:4px;color:#cbcbdf;line-height:1.55}
-.mode.online{background:#bfaaff;color:#231d3c}
-.mode.online small{color:#463962}
 .modes .link{margin-bottom:-7px}
 .guide h3,.install-guide h3{color:#d2c6ff;margin:22px 0 6px}
 .guide h3:first-child{margin-top:0}
