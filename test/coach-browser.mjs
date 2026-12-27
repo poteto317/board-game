@@ -1,3 +1,4 @@
+import {memberBook,readGame,seedGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {chromium,webkit} from 'playwright-core'
@@ -23,6 +24,7 @@ async function device(account=false){
     extraHTTPHeaders:account?{'oai-authenticated-user-id':'test-'+randomUUID(),'oai-authenticated-user-email':'test@example.invalid'}:{}})
   p=await ctx.newPage()
   if(remote&&wk)await p.route(url+'**',async r=>r.fulfill({response:await r.fetch()}))
+  if(!account)await memberBook(p)
   p.setDefaultTimeout(remote?15000:7000)
   p.setDefaultNavigationTimeout(40000)
   p.on('pageerror',e=>errors.push(e.message))
@@ -49,7 +51,7 @@ async function device(account=false){
 }
 const $=s=>p.locator(s)
 const click=s=>$(s).first().click()
-const read=key=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
+const read=key=>p.evaluate(k=>JSON.parse(testBook.getItem(k)),key)
 const cell=i=>'.cell[data-idx="'+i+'"]'
 const label=name=>p.getByText(name,{exact:true}).first().waitFor()
 const shot=async name=>{
@@ -108,7 +110,7 @@ async function check(actor,ply,reversed=false,worker=true){
     assert.equal(data.method,await card.getAttribute('data-method'))
     if(data.move.to>=0)assert.equal(data.move.to,Number(await $('.review-marks').getAttribute('data-to')))
     if(data.reply&&data.reply.to>=0){
-      const old=await p.evaluate(()=>JSON.stringify(localStorage))
+      const old=await p.evaluate(()=>JSON.stringify(testBook))
       await click('.coach-read')
       await $('.coach-card[data-example=true]').waitFor()
       assert.equal(data.reply.to,Number(await $('.review-marks').getAttribute('data-to')))
@@ -117,7 +119,7 @@ async function check(actor,ply,reversed=false,worker=true){
       if(reversed)await shot('reply')
       await click('.coach-read')
       assert.equal(data.move.to,Number(await $('.review-marks').getAttribute('data-to')))
-      assert.equal(await p.evaluate(()=>JSON.stringify(localStorage)),old)
+      assert.equal(await p.evaluate(()=>JSON.stringify(testBook)),old)
     }else assert.equal(await $('.coach-read').count(),0)
   }
   await fits()
@@ -190,14 +192,15 @@ async function suspended(){
   await device()
   const kind='go',key=coachKey(kind),plain='banbiyori-cpu-v1-go',fromLine='banbiyori-practice-v1-go'
   const practiceGame=practice(initial(kind,13),{human:0,level:'normal'})
-  await p.evaluate(([k,game])=>localStorage.setItem(k,JSON.stringify(game)),[fromLine,practiceGame])
+  await seedGame(p,fromLine,practiceGame)
+  await p.reload()
   await click('.game-card.go');await click('.cpu-entry')
   await click('.level.hard');await click('.side-picker button:last-child');await click('.sizes button:last-child')
   await click('.start-cpu')
   await label('あなたの番')
   assert.equal(await $('.coach-card').count(),0)
   await home()
-  const normal=await read(plain)
+  const normal=await readGame(p,plain)
   assert.equal(normal.pos.go.n,19)
   await begin(kind)
   await click(cell(0));await check('human',1)
@@ -254,8 +257,8 @@ async function suspended(){
   await label('あなたの番')
   assert.equal(await $('.cell').count(),81)
   await home()
-  assert.deepEqual(await read(plain),normal)
-  assert.deepEqual(await read(fromLine),JSON.parse(JSON.stringify(practiceGame)))
+  assert.deepEqual(await readGame(p,plain),normal)
+  assert.deepEqual(await read(fromLine),JSON.parse(packGame(practiceGame)))
   assert.deepEqual(await read('banbiyori-settings-v1-go'),normal.cpu)
   await click('.game-card.go');await click('.cpu-entry')
   assert.equal(await $('.level.hard').getAttribute('aria-pressed'),'true')
@@ -266,15 +269,7 @@ async function suspended(){
   await click('.practice-continue')
   assert.equal(await $('.cell').count(),169)
   await home()
-  const rows=await p.evaluate(()=>new Promise((resolve,reject)=>{
-    const open=indexedDB.open('banbiyori-results',1)
-    open.onsuccess=()=>{
-      const all=open.result.transaction('matches').objectStore('matches').getAll()
-      all.onsuccess=()=>{resolve(all.result);open.result.close()}
-      all.onerror=()=>reject(all.error)
-    }
-    open.onerror=()=>reject(open.error)
-  }))
+  const rows=await p.evaluate(()=>Object.entries(testBook).flatMap(([k,v])=>k.startsWith('banbiyori-result-v1-')?[JSON.parse(v)]:[]))
   assert.deepEqual(rows.map(r=>[r.id,r.mode,r.kind,r.level]),[[paused.id,'practice',kind,'easy']])
   await p.context().close()
   console.log('Go scoring, resume, all 3 saves, settings, result isolation PASS')
@@ -355,7 +350,7 @@ async function repeatedTaps(){
     await device()
     await p.setViewportSize({width,height})
     const key=coachKey(game.pos.kind)
-    await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,packGame(game)])
+    await p.evaluate(([k,v])=>testBook.setItem(k,v),[key,packGame(game)])
     await p.reload({waitUntil:'domcontentloaded'})
     await click('.coach-continue')
     const next=$('.coach-next')
@@ -392,7 +387,7 @@ async function endings(){
   async function load(kind,steps,human=0){
     const game=startCoach(kind,undefined,{human,level:'easy'})
     game.line.steps=steps.map(([from,to])=>to===undefined?{to:from}:{from,to})
-    await p.evaluate(([key,value])=>localStorage.setItem(key,value),[coachKey(kind),packGame(game)])
+    await p.evaluate(([key,value])=>testBook.setItem(key,value),[coachKey(kind),packGame(game)])
     await p.reload({waitUntil:'domcontentloaded'})
     await $('.coach-continue').filter({hasText:titles[kind]}).click()
     await $('.match.coached').waitFor()
@@ -454,7 +449,7 @@ async function account(){
   const summary=await $('.coach-card').innerText()
   await home()
   await $('.player-button i[data-status=saved]').waitFor({state:'attached'})
-  assert.equal(await read(coachKey('chess')),null)
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),coachKey('chess')),null)
   await p.reload({waitUntil:'domcontentloaded'})
   await $('.player-button.personal').waitFor()
   await click('.coach-continue')
