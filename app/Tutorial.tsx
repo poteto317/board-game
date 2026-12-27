@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,ChevronLeft,ChevronRight,GraduationCap,List,Medal,Play,RotateCcw} from 'lucide-react'
-import {games,titles,type Kind} from '../lib/game'
-import {courses} from '../lib/tutorial/courses'
+import {allGames,titles,type GameKind} from '../lib/game'
+import {MahjongLesson} from './mahjong/Lessons'
+import {allCourses as courses} from '../lib/tutorial/courses'
 import {firstOpen,toSummary} from '../lib/tutorial/progress'
 import {completeLesson,progressConflict,readDone,temporaryDone} from '../lib/tutorial/storage'
 import {Art} from './Pieces'
@@ -9,17 +10,18 @@ import {Modal} from './Modal'
 import {usePlayer} from './usePlayer'
 import {TutorialLesson} from './TutorialLesson'
 
-type Progress=Record<Kind,string[]>
+type Progress=Record<GameKind,string[]>
 type Page=number|'index'|'summary'
-const intro:Record<Kind,string>={
+const intro:Record<GameKind,string>={
   reversi:'石をはさんで裏返す',
   gomoku:'相手を止めて5つ並べる',
   chess:'駒の動きからチェックメイトまで',
   shogi:'駒の向きから成り、持ち駒、詰みまで',
+  mahjong:'牌の読み方から、役・守り・点数まで',
   go:'9路盤で石の取り方から得点計算まで'
 }
 
-function Meter({kind,count}:{kind:Kind;count:number}){
+function Meter({kind,count}:{kind:GameKind;count:number}){
   const total=courses[kind].length
   return <span className="tutorial-meter">
     <progress aria-label={titles[kind]+'の進み具合'} value={count} max={total}/>
@@ -27,10 +29,10 @@ function Meter({kind,count}:{kind:Kind;count:number}){
   </span>
 }
 
-function Courses({all,choose}:{all:Progress;choose:(kind:Kind)=>void}){
+function Courses({all,choose}:{all:Progress;choose:(kind:GameKind)=>void}){
   return <div className="tutorial-courses">
     <p>ゲームを選んで、盤を動かしながら遊び方を覚えよう。</p>
-    {games.map(kind=><button key={kind} data-course={kind} className="tutorial-course" onClick={()=>choose(kind)}>
+    {allGames.map(kind=><button key={kind} data-course={kind} className="tutorial-course" onClick={()=>choose(kind)}>
       <Art kind={kind}/>
       <span className="tutorial-course-label">
         <b>{titles[kind]}</b><small>{intro[kind]}</small>
@@ -41,7 +43,7 @@ function Courses({all,choose}:{all:Progress;choose:(kind:Kind)=>void}){
   </div>
 }
 
-function Index({kind,done,go}:{kind:Kind;done:string[];go:(i:number)=>void}){
+function Index({kind,done,go}:{kind:GameKind;done:string[];go:(i:number)=>void}){
   const lessons=courses[kind],start=firstOpen(lessons,done)
   const chapters=[...new Set(lessons.map(l=>l.chapter))]
   return <div className="tutorial-index">
@@ -51,7 +53,7 @@ function Index({kind,done,go}:{kind:Kind;done:string[];go:(i:number)=>void}){
     </div>
     <button className="tutorial-start primary" onClick={()=>go(Math.max(0,start))}>
       {start<0?<><RotateCcw size={18}/>最初から復習する</>:<><Play size={17} fill="currentColor"/>
-        {done.length?'続きから学ぶ（'+(start+1)+'問目）':'最初から始める'}</>}
+        {kind==='mahjong'?(done.length?'続きから学ぶ':'はじめから学ぶ'):done.length?'続きから学ぶ（'+(start+1)+'問目）':'最初から始める'}</>}
     </button>
     <p className="tutorial-index-note">好きな問題から選べます。練習用の例図で、成績には残りません。</p>
     {chapters.map((chapter,order)=><section key={chapter}>
@@ -65,8 +67,8 @@ function Index({kind,done,go}:{kind:Kind;done:string[];go:(i:number)=>void}){
   </div>
 }
 
-function Summary({kind,count,start,go,play}:{kind:Kind;count:number;start:number;go:(page:Page)=>void;play:()=>void}){
-  return <div className="tutorial-summary">
+function Summary({kind,count,start,go,play}:{kind:GameKind;count:number;start:number;go:(page:Page)=>void;play:()=>void}){
+  return <div className={'tutorial-summary'+(kind==='mahjong'?' mj-complete':'')}>
     <Medal size={60} strokeWidth={1.6}/>
     <h3>{start<0?titles[kind]+'の全問クリア！':'ここまでの振り返り'}</h3>
     <p>{courses[kind].length}問中、{count}問を学びました。</p>
@@ -76,7 +78,7 @@ function Summary({kind,count,start,go,play}:{kind:Kind;count:number;start:number
   </div>
 }
 
-function SyncNotice({kind,temporary}:{kind?:Kind;temporary:boolean}){
+function SyncNotice({kind,temporary}:{kind?:GameKind;temporary:boolean}){
   const sync=usePlayer()?.sync
   const message=kind&&progressConflict(kind)?'別の画面の記録と重なり、このゲームの進み具合を保存できませんでした。':
     temporary?'進み具合を保存できません。この画面では続けられます。':
@@ -86,17 +88,17 @@ function SyncNotice({kind,temporary}:{kind?:Kind;temporary:boolean}){
 }
 
 function loadProgress(){
-  return Object.fromEntries(games.map(kind=>[kind,readDone(kind)])) as Progress
+  return Object.fromEntries(allGames.map(kind=>[kind,readDone(kind)])) as Progress
 }
 
-type Props={initialKind?:Kind;close:()=>void;open:(kind:Kind)=>void}
+type Props={initialKind?:GameKind;close:()=>void;open:(kind:GameKind)=>void}
 export function Tutorial({initialKind,close,open}:Props){
   const [kind,select]=useState(initialKind)
   const [all,update]=useState(loadProgress)
   const [page,setPage]=useState<Page>('index')
   const [attempt,retry]=useState(0)
   const [next,setNext]=useState<Page>()
-  const [failed,setFailed]=useState<Kind[]>([])
+  const [failed,setFailed]=useState<GameKind[]>([])
   const content=useRef<HTMLDivElement>(null)
   const atStep=typeof page==='number'
   const lessons=kind?courses[kind]:[]
@@ -122,14 +124,15 @@ export function Tutorial({initialKind,close,open}:Props){
   }
   function complete(){
     if(!kind||!atStep||next!==undefined)return
-    const {before,after,saved}=completeLesson(kind,done,lessons[page].id)
+    const id=lessons[page].id
+    const {before,after,saved}=completeLesson(kind,done,id)
     setNext(toSummary(lessons,before,page)?'summary':page+1)
     update({...all,[kind]:after})
     setFailed(list=>saved?list.filter(k=>k!==kind):[...new Set([...list,kind])])
   }
   const back=kind&&(atStep?<button className="link" onClick={()=>go('index')}><List size={18}/>目次</button>:
     page==='index'?<button className="link" onClick={()=>select(undefined)}><ChevronLeft size={17}/>一覧</button>:null)
-  return <Modal className={'tutorial'+(atStep?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
+  return <Modal className={'tutorial'+(atStep&&kind!=='mahjong'?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
     <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
       aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
       <SyncNotice kind={kind} temporary={kind?failed.includes(kind)||temporaryDone(kind):false}/>
@@ -137,12 +140,13 @@ export function Tutorial({initialKind,close,open}:Props){
         page==='index'?<Index kind={kind} done={done} go={go}/>:
         page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:
         <>
-          <TutorialLesson key={attempt} lesson={lessons[page]} solved={complete}/>
+          {kind==='mahjong'?<MahjongLesson key={attempt} lesson={courses.mahjong[page]} solved={complete}/>:
+            <TutorialLesson key={attempt} lesson={courses[kind][page]} solved={complete}/>}
           <div className="tutorial-nav">
             <button className="link" onClick={()=>go(page===0?'index':page-1)}><ChevronLeft size={18}/>{page===0?'目次へ':'前へ'}</button>
             <button className="link" onClick={()=>go(page)}><RotateCcw size={16}/>やり直す</button>
             <button className="tutorial-next primary" disabled={next===undefined} onClick={()=>next!==undefined&&go(next)}>
-              {next==='summary'?'まとめへ':'次へ'}<ArrowRight size={18}/>
+              {next==='summary'?'まとめへ':kind==='mahjong'?'次の問題':'次へ'}<ArrowRight size={18}/>
             </button>
           </div>
         </>}
