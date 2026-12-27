@@ -48,8 +48,40 @@ try{
   for(const [i,q] of users.entries()){
     await q.locator('.mj-rack').waitFor()
     assert.equal(await q.locator('.mj-rack .mj-face').count(),i?13:14)
+    assert.equal(await button(q,'手牌ガイド').count(),1,'every seat can open its own guide')
     assert.equal(await button(q,'待った').count(),0)
     assert.equal(await button(q,'ヒント').count(),0)
+  }
+  const faces=(q,selector)=>q.locator(selector+' .mj-face').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')))
+  const observer=users[3]
+  if(observer){
+    await tap(p,'手牌ガイド')
+    if(await p.locator('.hg-mark-btn').count()){
+      assert.deepEqual(await faces(p,'.hg-strip'),await faces(p,'.mj-rack'))
+      const cut=await faces(p,'.hg-cut')
+      await tap(p,'卓で印をつける')
+      assert.deepEqual(await faces(p,'.hg-mark'),cut)
+      assert.equal(await p.locator('.mj-rack .selected,.mj-river .mj-face').count(),0)
+    }else await tap(p,'対局に戻る')
+    await tap(observer,'手牌ガイド')
+    await observer.locator('.hg-strip').waitFor()
+    assert.deepEqual(await faces(observer,'.hg-strip'),await faces(observer,'.mj-rack'))
+    assert.equal(await observer.locator('.hg-cut').count(),0)
+    await observer.locator('.hg-more').click()
+    await observer.locator('.yk-detail').waitFor()
+    await observer.route('**/api/room',r=>r.abort('failed'))
+    await observer.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await observer.locator('.hg-panel').getByText(/接続を確認/).waitFor()
+    assert.equal(await observer.locator('.yk-detail,.hg-panel .mj-face,.hg-choices').count(),0)
+    await observer.unroute('**/api/room')
+    // The simulated outage can be shorter than the double-tap guard.
+    // Open the re-created button with a distinct keyboard gesture.
+    await observer.evaluate(()=>window.dispatchEvent(new Event('online')))
+    await observer.locator('.hg-strip').waitFor()
+    assert.deepEqual(await faces(observer,'.hg-strip'),await faces(observer,'.mj-rack'))
+    assert.equal(await observer.locator('.yk-detail').count(),0)
+    await observer.locator('.hg-more').press('Enter')
+    await observer.locator('.yk-detail').waitFor()
   }
   const other=users[1]
   const compare=async()=>{
@@ -83,6 +115,15 @@ try{
     await other.evaluate(()=>window.dispatchEvent(new Event('online')))
   }
   await Promise.all(users.map(q=>q.locator('.mj-river .mj-face').first().waitFor()))
+  if(observer){
+    await observer.locator('.yk-detail').waitFor({state:'detached'})
+    assert.equal(await observer.locator('.hg-cut').count(),0)
+    if(await observer.locator('.hg-strip').count())
+      assert.deepEqual(await faces(observer,'.hg-strip'),await faces(observer,'.mj-rack'))
+    else assert.equal(await observer.locator('.hg-call,.hg-win').count()>0,true)
+    await tap(observer.locator('.hg-panel'),'閉じる')
+    assert.equal(await p.locator('.hg-mark').count(),0)
+  }
   if(inspect){
     await compare()
     assert.equal(await other.locator('.yk-detail').getByText(/接続を確認/).count(),0)
