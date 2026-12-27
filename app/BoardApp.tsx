@@ -29,6 +29,7 @@ import {FriendWaiting} from './FriendWaiting'
 import {useFriends,type Friends} from './useFriends'
 import {Practice} from './Practice'
 import {Tutorial} from './Tutorial'
+import {Jigsaw,JigsawCard} from './jigsaw/Jigsaw'
 
 type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分',mahjong:'5〜45分'}
@@ -103,6 +104,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
+      <JigsawCard disabled={t.busy} open={()=>t.show('jigsaw')}/>
     </section>
     <section className="join-section" aria-label="部屋に参加">
       <div className="join-copy"><TicketArt/><div><h2>部屋に参加</h2><p>友だちから届いた部屋番号を入力</p></div></div>
@@ -125,6 +127,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
+  if(p==='jigsaw')return <Jigsaw close={dismiss}/>
   if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend')return <FriendDialog t={t} friends={friends}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
   if(p==='mj-drill'||p==='mj-study'||p==='mj-daily')return <MahjongStudy key={p} t={t} close={dismiss}/>

@@ -20,6 +20,7 @@
 @import "./mahjong/study.css";
 @import "./mahjong/yaku.css";
 @import "./mahjong/hand.css";
+@import "./jigsaw/jigsaw.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
