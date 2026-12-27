@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {browser,bounds,button,device,errors,has,remote,tap,url,wk} from './mahjong-browser-tools.mjs'
+import {browser,bounds,button,device,memberDevice,errors,has,remote,tap,url,wk} from './mahjong-browser-tools.mjs'
 import {fixture,restoreFixture,restoreTable} from './mahjong-fixture.mjs'
 import {storageKey} from '../lib/mahjong/validation.ts'
 
@@ -7,7 +7,7 @@ const faces=l=>l.locator('.mj-face').evaluateAll(es=>es.map(e=>e.getAttribute('a
 const back=p=>p.evaluate(()=>window.banbiyoriBack())
 const panel=p=>p.locator('dialog.hg-panel')
 const rack=p=>p.locator('.mj-rack')
-const saved=(p,mode='cpu')=>p.evaluate(k=>localStorage.getItem(k),storageKey(mode))
+const saved=(p,mode='cpu')=>p.evaluate(k=>testBook.getItem(k),storageKey(mode))
 async function open(p){
   await tap(p,'手牌ガイド')
   await panel(p).waitFor()
@@ -24,7 +24,7 @@ async function fit(p,tag){
   assert.ok(!clipped,'clipped tile or text in '+tag)
 }
 async function winningHonors(){
-  const p=await device()
+  const p=await memberDevice()
   const start=fixture('m123p456z33555666')
   // Seat 1 has the ready hand and seat 0 draws the final green dragon.
   const pile=start.wall
@@ -47,7 +47,7 @@ async function winningHonors(){
 }
 
 async function choosePlan(){
-  const p=await device(390,844)
+  const p=await memberDevice(390,844)
   await restoreFixture(p,'cpu','m123p456s789z33557')
   const tiles=await faces(rack(p)),before=await saved(p)
   const first=rack(p).locator('button').first()
@@ -106,12 +106,12 @@ async function choosePlan(){
   await p.waitForTimeout(800)
   assert.equal(await saved(p),moved)
   await back(p)
-  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).logs[0].steps.length>1,storageKey('cpu'),{timeout:18000})
+  await p.waitForFunction(k=>JSON.parse(testBook.getItem(k)).logs[0].steps.length>1,storageKey('cpu'),{timeout:18000})
   await p.context().close()
 }
 
 async function inspectExample(){
-  const p=await device(320,700)
+  const p=await memberDevice(320,700)
   await restoreFixture(p,'practice','m234p234s248z11556')
   await open(p)
   const tabs=panel(p).locator('.hg-choices button')
@@ -130,7 +130,7 @@ async function inspectExample(){
   await p.context().close()
 }
 async function switchDiscard(){
-  const p=await device(375,812)
+  const p=await memberDevice(375,812)
   await restoreFixture(p,'cpu','m111236p2234s8899')
   await open(p)
   const d=panel(p),current=d.locator('.hg-strip .hg-point')
@@ -149,7 +149,7 @@ async function switchDiscard(){
 }
 
 async function ambiguousSets(){
-  const p=await device()
+  const p=await memberDevice()
   await restoreFixture(p,'cpu','m111222333z15555','z7')
   await p.locator('[data-mj-action=ankan]').click()
   await open(p)
@@ -165,7 +165,7 @@ async function ambiguousSets(){
 }
 
 async function uncommon(){
-  const p=await device(320,710)
+  const p=await memberDevice(320,710)
   await restoreFixture(p,'cpu','m1112345678999z4')
   await open(p)
   await fit(p,'hand-nine')
@@ -189,16 +189,23 @@ async function passingDevice(){
   const q=await p.context().newPage()
   if(has('shell'))await q.route(url,r=>r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}))
   await q.goto(url,{waitUntil:'domcontentloaded'})
-  await q.locator('.resumes button').filter({hasText:'麻雀'}).first().click()
+  await q.locator('.lobby').waitFor()
+  assert.equal(await q.locator('.resumes button,.mj-rack,.hg-panel').count(),0)
+  await p.locator('.yk-detail').waitFor()
+  await p.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  })
+  await p.locator('.lobby').waitFor()
+  assert.equal(await p.locator('.mj-rack,.hg-panel,.yk-detail,.resumes button').count(),0)
+  await tap(q,'麻雀')
+  await q.locator('dialog .mj-shared').click()
+  await tap(q,'対局を始める')
   await tap(q,'手牌を見る')
-  assert.deepEqual(await faces(rack(q)),await faces(rack(p)))
   await rack(q).locator('button').first().click()
   await tap(q,'この牌を切る')
   await q.locator('.mj-curtain').waitFor()
-  await panel(p).getByText(/別の画面で対局が変わった/).waitFor()
-  assert.equal(await p.locator('.mj-rack,.hg-panel .mj-face,.hg-choices,.yk-detail').count(),0)
-  await tap(panel(p),'閉じる')
-  assert.equal(await p.locator('.hg-open,.mj-rack').count(),0)
+  assert.equal(await q.locator('.hg-open,.mj-rack').count(),0)
   await tap(q,'手牌を見る')
   await open(q)
   if(await panel(q).locator('.hg-strip').count())
@@ -209,7 +216,7 @@ async function passingDevice(){
 }
 
 async function coaching(){
-  const p=await device()
+  const p=await memberDevice()
   await restoreFixture(p,'coach','m2222p456s789m33z45','s1')
   await open(p)
   assert.deepEqual(await faces(panel(p).locator('.hg-strip')),await faces(rack(p)))
@@ -246,7 +253,7 @@ async function separatedGestures(){
 }
 
 async function winningHand(){
-  const p=await device()
+  const p=await memberDevice()
   await restoreFixture(p,'cpu','m234p567s789m33z777')
   await open(p)
   assert.match(await panel(p).innerText(),/ツモ/)

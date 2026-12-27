@@ -2,28 +2,28 @@ import type {Level} from '../cpu/level.ts'
 import {activeBook} from '../player/book.ts'
 import {changedDaily} from '../training/dailyStore.ts'
 import type {Summary} from '../results.ts'
-import {currentTemporary,read,readPersisted,removeMatching,temporary,write} from '../training/cache.ts'
+import {read,write} from '../training/cache.ts'
 import {place} from './match.ts'
 import {seats,type Seat} from './model.ts'
 import {pack,restore,type LocalMode,type MahjongRecord,type Session} from './session.ts'
-import {emptyStudy,mergeStudy,type Study} from './study.ts'
+import {emptyStudy,type Study} from './study.ts'
 import {readAll} from './record.ts'
 import {checkRecord,recoverStudy,validMahjongRecord,validPacked,validStudy,storageKey} from './validation.ts'
 
 export {storageKey}
 
 export function save(s:Session){
+  if(!activeBook())return false
   const data=pack(s)
   if(!validPacked(data))return false
   const key=storageKey(s.mode),text=JSON.stringify(data)
   return text.length<=262144&&write(key,text)
 }
-export const savedVersion=(mode:LocalMode)=>readPersisted(storageKey(mode))
-export const temporarySession=(mode:LocalMode)=>currentTemporary(storageKey(mode))
+export const savedVersion=(mode:LocalMode)=>activeBook()?.read(storageKey(mode))??null
 
 export function loadSession(mode:LocalMode){
   try{
-    const raw=temporarySession(mode)?read(storageKey(mode)):savedVersion(mode)
+    const raw=savedVersion(mode)
     const data=JSON.parse(raw??'null')
     if(data?.mode!==mode||typeof data.id!=='string')return null
     const finished=read(storageKey('result-'+data.id))
@@ -35,32 +35,29 @@ export function loadSession(mode:LocalMode){
   }catch{return null}
 }
 export function clearSession(s:Session){
-  return removeMatching(storageKey(s.mode),raw=>JSON.parse(raw)?.id===s.id)
+  const player=activeBook()
+  if(!player)return true
+  const key=storageKey(s.mode)
+  try{
+    const raw=player.read(key)
+    return !raw||JSON.parse(raw)?.id!==s.id||player.write(key,null)
+  }catch{return false}
 }
 
-// Stage a failed guest write only in this document, never in another player's
-// book. A repeated final poll must not create a second row or change its date.
-const pending=new Map<string,MahjongRecord>()
+// A final poll may be repeated. Never overwrite a submitted result.
 export function archive(r:MahjongRecord){
-  if(!validMahjongRecord(r))return false
+  const player=activeBook()
+  if(!player||!validMahjongRecord(r))return false
   const key=storageKey('result-'+r.id)
-  const previous=read(key)
-  if(previous&&!temporary(key)){
+  const previous=player.read(key)
+  if(previous!==null){
     try{
       const saved=JSON.parse(previous)
-      if(validMahjongRecord(saved)&&saved.id===r.id)return true
-    }catch{}
-    // Submitted account results are immutable. A corrupted guest row
-    // can be repaired using the completed round still held in memory.
-    if(activeBook())return false
+      return validMahjongRecord(saved)&&saved.id===r.id
+    }catch{return false}
   }
   const text=JSON.stringify(r)
-  const ok=text.length<=262144&&write(key,text)
-  if(!activeBook()){
-    if(!ok)pending.set(r.id,r)
-    else pending.delete(r.id)
-  }
-  return ok
+  return text.length<=262144&&player.write(key,text)
 }
 // Results are immutable. Cache verified JSON strings on this client to
 // avoid replaying all previous matches whenever a panel is reopened.
@@ -76,29 +73,17 @@ function* readRecord(raw:string):Generator<void,MahjongRecord|null>{
   }catch{return null}
 }
 export function* recordReader():Generator<void,MahjongRecord[]>{
-  const prefix=storageKey('result-'),book=activeBook()
-  const rows=new Map<string,MahjongRecord>(book?[]:pending)
-  function* load(raw:string|null,key?:string){
+  const book=activeBook()
+  if(!book)return []
+  const rows:MahjongRecord[]=[]
+  for(const raw of book.values(storageKey('result-'))){
     if(raw){
       const r=yield* readRecord(raw)
-      if(r&&(!key||key===prefix+r.id))rows.set(r.id,r)
+      if(r)rows.push(r)
     }
     yield
   }
-  if(book){
-    for(const value of book.values(prefix))yield* load(value)
-  }else try{
-    const keys:string[]=[]
-    for(let i=0;i<localStorage.length;i++){
-      const key=localStorage.key(i)
-      if(key?.startsWith(prefix))keys.push(key)
-    }
-    for(const key of keys){
-      if(activeBook())return []
-      yield* load(read(key),key)
-    }
-  }catch{}
-  return Array.from(rows.values()).sort((a,b)=>b.at-a.at)
+  return rows.sort((a,b)=>b.at-a.at)
 }
 
 export function recordSeat(r:MahjongRecord):Seat{
@@ -126,15 +111,7 @@ export function summarize(records:MahjongRecord[],group:Group,level?:Level,share
   return {wins,losses,draws,played:wins+losses+draws,rate:wins+losses?wins/(wins+losses):null}
 }
 const studyKey=storageKey('study')
-function updatedStudy(){
-  if(activeBook()||!temporary(studyKey)||currentTemporary(studyKey))return null
-  const newer=readPersisted(studyKey)
-  return newer?readStudy(newer):null
-}
-export function studyData(){
-  const raw=read(studyKey),newer=updatedStudy()
-  return newer&&raw?JSON.stringify(mergeStudy(newer,readStudy(raw))):raw
-}
+export const studyData=()=>read(studyKey)
 export function readStudy(raw:string|null=studyData()):Study{
   try{
     return recoverStudy(JSON.parse(raw??'null'))
@@ -143,8 +120,7 @@ export function readStudy(raw:string|null=studyData()):Study{
 }
 export function writeStudy(data:Study){
   if(!validStudy(data))return false
-  const newer=updatedStudy()
-  const saved=write(studyKey,JSON.stringify(newer?mergeStudy(data,newer):data))
+  const saved=write(studyKey,JSON.stringify(data))
   changedDaily()
   return saved
 }

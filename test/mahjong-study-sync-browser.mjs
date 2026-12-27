@@ -28,27 +28,30 @@ try{
   second.on('pageerror',e=>errors.push(e.message))
   await second.goto(url,{waitUntil:'domcontentloaded'})
   await open(second)
+  // No guest study data or goal can cross into another tab, even on a
+  // browser that would accept writes. A quota failure is also harmless.
   await first.evaluate(k=>{
     const write=Storage.prototype.setItem
     Storage.prototype.setItem=function(name,value){
-      if(name===k&&window.full)throw new DOMException('full','QuotaExceededError')
+      if(name===k)throw new DOMException('full','QuotaExceededError')
       write.call(this,name,value)
     }
-    window.full=true
   },key)
   await solve(first,0)
-  await first.locator('.mj-shelf .result-warning').waitFor()
+  await first.locator('.mj-goal progress[value="1"]').waitFor()
+  await second.locator('.mj-goal progress[value="0"]').waitFor()
   await solve(second,1)
-  await first.locator('.mj-goal progress[value="2"]').waitFor()
-  await first.evaluate(()=>{window.full=false})
+  await solve(first,1)
   await solve(first,2)
-  for(const p of [first,second])await p.locator('.mj-achieved').waitFor()
-  const saved=await second.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
-  assert.equal(saved.attempts.length,3)
-  assert.equal(new Set(saved.attempts.map(a=>a.id)).size,3)
-  assert.equal(saved.days[0].slots.filter(s=>s.solved).length,3)
-  await first.reload({waitUntil:'domcontentloaded'})
-  await first.locator('.daily-open').filter({hasText:/達成/}).waitFor()
+  await first.locator('.mj-achieved').waitFor()
+  await second.locator('.mj-goal progress[value="1"]').waitFor()
+  for(const p of [first,second]){
+    assert.equal(await p.locator('.mj-shelf .result-warning').count(),0)
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),null)
+    await p.reload({waitUntil:'domcontentloaded'})
+    await open(p)
+    await p.locator('.mj-goal progress[value="0"]').waitFor()
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS',wk?'WebKit':'Chrome','3/3 after quota failure, concurrent tabs and reload')
+  console.log('PASS',wk?'WebKit':'Chrome','separate guest goals, answers and progress cleared on reload')
 }finally{await browser.close()}

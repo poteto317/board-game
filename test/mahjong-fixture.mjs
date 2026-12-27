@@ -22,7 +22,7 @@ export async function restoreFixture(p,mode,hand,afterKan){
 }
 export async function restoreTable(p,mode,start){
   const session=begin({mode,level:'normal',seat:0,people:mode==='shared'?4:1},newMatch('single',start))
-  await p.evaluate(([key,state])=>localStorage.setItem(key,JSON.stringify(state)),[storageKey(mode),pack(session)])
+  await p.evaluate(([key,state])=>testBook.setItem(key,JSON.stringify(state)),[storageKey(mode),pack(session)])
   await p.reload({waitUntil:'domcontentloaded'})
   await p.locator('.resumes button').filter({hasText:/麻雀/}).first().click()
   await p.locator(mode==='shared'?'.mj-curtain':'.mj-rack').waitFor()

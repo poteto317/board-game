@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import {browser,wk,button,tap,bounds,device,errors} from './mahjong-browser-tools.mjs'
+import {browser,wk,button,tap,bounds,memberDevice,errors} from './mahjong-browser-tools.mjs'
 import {replay} from '../lib/mahjong/record.ts'
 import {validMahjongRecord,storageKey} from '../lib/mahjong/validation.ts'
 
 try{
-  const p=await device(390,844)
+  const p=await memberDevice(390,844)
   await tap(p,'麻雀')
   await p.locator('dialog .cpu-entry').click()
   await tap(p,'強い')
@@ -30,8 +30,8 @@ try{
   await end.waitFor()
   assert.equal(await p.locator('.mj-tally li').count(),4)
   assert.equal(await p.locator('.mj-warning').count(),0)
-  const entries=await p.evaluate(key=>Object.keys(localStorage).filter(k=>k.startsWith(key))
-    .map(k=>JSON.parse(localStorage.getItem(k))),storageKey('result-'))
+  const entries=await p.evaluate(key=>Object.keys(testBook).filter(k=>k.startsWith(key))
+    .map(k=>JSON.parse(testBook.getItem(k))),storageKey('result-'))
   assert.equal(entries.length,1)
   const [row]=entries
   assert.ok(validMahjongRecord(row))
@@ -59,7 +59,7 @@ try{
   await tap(p,'もう一度遊ぶ')
   await p.locator('.mj-rack button').first().waitFor()
   assert.equal(await p.locator('.mj-river .mj-face').count(),0)
-  const id=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).id,storageKey('cpu'))
+  const id=await p.evaluate(k=>JSON.parse(testBook.getItem(k)).id,storageKey('cpu'))
   assert.notEqual(row.id,id)
   assert.deepEqual(errors,[])
   console.log('PASS',wk?'WebKit':'Chrome','complete game with hints, review, stored result and rematch',r.result.reason,log.steps.length)

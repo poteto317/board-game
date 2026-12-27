@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {browser,has,wk,tap,device,bounds,errors} from './mahjong-browser-tools.mjs'
+import {browser,has,wk,tap,memberDevice,bounds,errors} from './mahjong-browser-tools.mjs'
 import {lessons} from '../lib/mahjong/lessons.ts'
 import {firstStart} from '../lib/mahjong/model.ts'
 import {wall,tiles} from '../lib/mahjong/tiles.ts'
@@ -16,7 +16,7 @@ function sample(){
   return finish(move(move(game,0,'discard:p4'),0,'resign'))
 }
 try{
-  const p=await device(360,780)
+  const p=await memberDevice(360,780)
   const d=()=>p.locator('dialog[open]').last()
   const close=()=>tap(d(),'閉じる')
   await tap(p,'チュートリアル')
@@ -45,7 +45,8 @@ try{
   await bounds(p,'complete')
   await close()
   const row=sample()
-  await p.evaluate(([key,r])=>localStorage.setItem(key,JSON.stringify(r)),[storageKey('result-'+row.id),row])
+  await p.evaluate(([key,r])=>testBook.setItem(key,JSON.stringify(r)),[storageKey('result-'+row.id),row])
+  await p.reload({waitUntil:'domcontentloaded'})
   await tap(p,'対戦成績')
   await tap(d(),'麻雀')
   await bounds(p,'results')
@@ -62,7 +63,7 @@ try{
   await tap(d(),'ここから練習')
   await tap(d(),'対局を始める')
   await p.locator('.mj-table .mj-rack button').first().waitFor()
-  assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),storageKey('result-'+row.id)),JSON.parse(JSON.stringify(row)))
+  assert.deepEqual(await p.evaluate(k=>JSON.parse(testBook.getItem(k)),storageKey('result-'+row.id)),JSON.parse(JSON.stringify(row)))
   await tap(p,'投了')
   await tap(p,'投了する')
   await tap(p,'ホームへ')

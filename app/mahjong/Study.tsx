@@ -1,3 +1,4 @@
+import {usePlayer} from '../usePlayer'
 import {useEffect,useMemo,useState,useSyncExternalStore} from 'react'
 import {ArrowLeft,CalendarCheck,ChartNoAxesCombined,CheckCircle2,ChevronRight,Puzzle,Target} from 'lucide-react'
 import {focus,planDay,practiceResult,practiceOrder,sampleProblems,topicNames,type Problem,type Review,type Topic} from '../../lib/mahjong/study'
@@ -41,6 +42,7 @@ function useReviews(only?:MahjongRecord){
 
 type Props=MahjongProps&{close:()=>void;only?:MahjongRecord}
 export function MahjongStudy({t,close,only}:Props){
+  const player=usePlayer()
   const [phase,go]=useState<Phase>(!only&&t.panel==='mj-study'?'weakness':!only&&t.panel==='mj-daily'?'daily':'drill')
   const [topic,select]=useState<Topic>()
   const [quiz,open]=useState<Problem>()
@@ -106,6 +108,9 @@ export function MahjongStudy({t,close,only}:Props){
   return <Modal key={quiz?.id??phase} className="mj-book mahjong" title={'麻雀・'+title} close={close}
     action={<button className="link" onClick={back}><ArrowLeft size={17}/>戻る</button>}>
     <div className="mj-shelf">
+      {!player&&!quiz&&<p className="drill-caption">{only?
+        'ゲストの回答はホームに戻るか、次の対局を始めると消えます。':
+        'ゲストの練習記録はこの画面を閉じると消えます。'}</p>}
       {!saved&&<p className="result-warning" role="alert">進み具合を保存できませんでした。画面を閉じると失われることがあります。</p>}
       {loading?<p role="status">牌譜を読み込んでいます…</p>:!ready?<p role="status">自分の打牌を確認中…　{finished} / {total}局</p>:<>
         {reviews.length<total&&<p>読み取れない牌譜を{total-reviews.length}局除きました。</p>}
