@@ -65,6 +65,58 @@ async function resultVote(){
   await p.context().close()
 }
 
+// A handoff in another tab invalidates an already open guide even if
+// this tab makes no further moves. Unrelated keys leave this game intact.
+async function sharedTabs(){
+  const p=await device()
+  await tap(p,'麻雀')
+  await p.locator('dialog .mj-shared').click()
+  await tap(p,'4人')
+  await tap(p,'対局を始める')
+  await tap(p,'手牌を見る')
+  await lookup(p)
+  const hand=p.locator('.yk-hand')
+  assert.equal((await faces(hand)).length,14)
+  const q=await p.context().newPage()
+  if(has('shell'))await q.route(url,r=>r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}))
+  await q.goto(url,{waitUntil:'domcontentloaded'})
+  await q.locator('.resumes button').filter({hasText:'麻雀'}).first().click()
+  await tap(q,'手牌を見る')
+  assert.deepEqual(await faces(q.locator('.mj-rack')),await faces(hand))
+  const key=storageKey('shared')
+  await p.evaluate(()=>{
+    window.observed=[]
+    window.addEventListener('storage',e=>window.observed.push(e.key))
+  })
+  await q.evaluate(()=>localStorage.setItem('unrelated','1'))
+  await p.waitForFunction(()=>window.observed.includes('unrelated'))
+  assert.equal((await faces(hand)).length,14)
+  await q.locator('.mj-rack button').first().click()
+  await tap(q,'この牌を切る')
+  await q.locator('.mj-curtain').waitFor()
+  await p.waitForFunction(key=>window.observed.includes(key),key)
+  await hand.waitFor({state:'detached',timeout:3000})
+  assert.equal(await p.locator('.mj-rack').count(),0)
+  await detail(p).getByText(/別の画面で/).waitFor()
+  await tap(detail(p),'対局へ戻る')
+  await lookup(p)
+  assert.equal(await hand.count(),0)
+  await tap(detail(p),'対局へ戻る')
+  await tap(p,'ホームで確認')
+  await p.locator('.lobby').waitFor()
+  // If storage events were missed while suspended, check again on return.
+  await tap(q,'手牌を見る')
+  await lookup(q)
+  await q.locator('.yk-hand').waitFor()
+  await q.evaluate(key=>{
+    localStorage.removeItem(key)
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
+  },key)
+  await q.locator('.yk-hand').waitFor({state:'detached'})
+  assert.equal(await q.locator('.mj-rack').count(),0)
+  await p.context().close()
+}
+
 async function protectDiscard(width,height,touch){
   const p=await device(width,height)
   await tap(p,'麻雀')
@@ -96,7 +148,10 @@ async function protectDiscard(width,height,touch){
 
 try{
   if(!has('quick')&&!remote){
-    if(!has('offline')&&!url.startsWith('file:'))await resultVote()
+    if(!has('offline')&&!url.startsWith('file:')){
+      await sharedTabs()
+      await resultVote()
+    }
     await protectDiscard(1280,800,false)
     await protectDiscard(390,844,true)
   }

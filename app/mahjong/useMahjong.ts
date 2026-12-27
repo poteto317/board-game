@@ -6,7 +6,7 @@ import type {MahjongSnapshot} from '../../lib/mahjong/room'
 import {branch} from '../../lib/mahjong/record'
 import {actor,begin,continueSession,frameViews,cpuStep,finish,isHuman,move,skipFrame,undo,
   type Session,type Settings} from '../../lib/mahjong/session'
-import {archive,clearSession,loadSession,save,savedVersion,temporarySession} from '../../lib/mahjong/storage'
+import {archive,clearSession,loadSession,save,savedVersion,storageKey,temporarySession} from '../../lib/mahjong/storage'
 import {modes} from '../../lib/mahjong/validation'
 
 export type LiveMahjong=MahjongSnapshot&{token:string}
@@ -46,6 +46,27 @@ export function useMahjong(blocked:boolean){
     changed(true)
     return false
   },[])
+  // Another page may have made a shared hand private while this page
+  // was inactive or the reference guide was covering the table.
+  const mode=session?.mode
+  useLayoutEffect(()=>{
+    if(!mode||stale)return
+    const check=()=>{isCurrent()}
+    const stored=(event:StorageEvent)=>{
+      if(event.key===null||event.key===storageKey(mode))check()
+    }
+    const wake=()=>{if(!document.hidden)check()}
+    window.addEventListener('storage',stored)
+    window.addEventListener('pageshow',check)
+    window.addEventListener('focus',check)
+    document.addEventListener('visibilitychange',wake)
+    return ()=>{
+      window.removeEventListener('storage',stored)
+      window.removeEventListener('pageshow',check)
+      window.removeEventListener('focus',check)
+      document.removeEventListener('visibilitychange',wake)
+    }
+  },[mode,stale,isCurrent])
   const update=useCallback((s:Session)=>{
     if(isCurrent())display(s,persist(s))
   },[display,isCurrent])

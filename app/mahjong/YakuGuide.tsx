@@ -7,12 +7,13 @@ import {Basics,Dora,HandReference,status,value,YakuExample} from './YakuExample'
 import type {VisibleHand} from '../../lib/mahjong/view'
 
 export type Article=Yaku|'基本の形'|'ドラ'
-type GuideProps={close:()=>void;hand?:VisibleHand;inGame?:boolean}
+type GuideProps={close:()=>void;hand?:VisibleHand;notice?:string;inGame?:boolean}
 
-export function YakuDetail({article,close,hand,exit}:{article:Article;exit?:()=>void}&GuideProps){
+export function YakuDetail({article,close,hand,notice,exit}:{article:Article;exit?:()=>void}&GuideProps){
   const title=typeof article==='string'?article:article.name
   return <Modal title={title} className="yk-detail" close={close}
     action={exit&&<button className="yk-exit" onClick={exit}>対局へ戻る</button>}>
+    {notice&&<p className="mj-warning" role="status">{notice}</p>}
     {article==='基本の形'?<Basics/>:article==='ドラ'?<Dora/>:<YakuExample y={article} hand={hand}/>}
     {typeof article==='string'&&hand&&<HandReference hand={hand}/>}
     <button className="link yk-return" onClick={close}><ArrowLeft size={17}/>{exit?'役一覧に戻る':'戻る'}</button>
@@ -32,7 +33,7 @@ function Entry({y,select}:{y:Yaku;select:()=>void}){
   </button>
 }
 
-export function YakuGuide({close,hand,inGame}:GuideProps){
+export function YakuGuide({close,hand,notice,inGame}:GuideProps){
   const [article,show]=useState<Article>()
   const [filter,choose]=useState<Filter>('all')
   const [query,search]=useState('')
@@ -66,6 +67,6 @@ export function YakuGuide({close,hand,inGame}:GuideProps){
         </section>)}
       </div>
     </Modal>
-    {article&&<YakuDetail article={article} hand={hand} close={()=>show(undefined)} exit={inGame?close:undefined}/>}
+    {article&&<YakuDetail article={article} hand={hand} notice={notice} close={()=>show(undefined)} exit={inGame?close:undefined}/>}
   </>
 }

@@ -100,6 +100,7 @@ export function MahjongTable({t}:MahjongProps){
       <button className="link" onClick={t.home}>ホームで確認</button></div>:saveFailed&&<div className="mj-warning">記録を保存できませんでした。<button className="link" onClick={t.mj.retry}>再試行</button></div>}
     {cpuFailed&&<div className="mj-warning">CPUの手を計算できませんでした。<button className="link" onClick={t.mj.retryCPU}>再試行</button></div>}
     {!t.mj.stale&&<PlayArea key={revision} t={t}/>}
-    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj)} close={()=>t.show(null)}/>}
+    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj)}
+      notice={t.mj.stale?'別の画面で対局が変わったため、手牌を隠しています。':undefined} close={()=>t.show(null)}/>}
   </main>
 }
