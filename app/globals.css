@@ -124,11 +124,13 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
 .modes .cover{height:143px;width:100%;border-radius:16px;margin-bottom:6px}
 .modes .chess img{object-position:50% 20%}
 .modes .glint{width:13%}
-.mode{background:#323447;padding:18px 16px;border-radius:16px;gap:14px;justify-content:flex-start;text-align:left}
-.mode svg{width:28px;height:28px}
-.mode b,.mode small,.piece-guide b,.wait-heading strong{display:block}
-.mode b{font-size:1.13rem}
-.mode small{margin-top:4px;color:#cbcbdf;line-height:1.55}
+.mode-list{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr;gap:inherit}
+.mode-list>button{background:#323447;padding:18px 16px;border-radius:16px;gap:14px;justify-content:flex-start;text-align:left;scroll-margin-block:7px}
+.mode-list svg{width:28px;height:28px}
+.mode-list b,.mode-list small,.piece-guide b,.wait-heading strong{display:block}
+.mode-list b{font-size:1.13rem}
+.mode-list small{margin-top:4px;color:#cbcbdf;line-height:1.55;text-wrap:balance}
+.modes.go .mode-list>button{padding-block:12px}
 .modes .link{margin-bottom:-7px}
 .guide h3,.install-guide h3{color:#d2c6ff;margin:22px 0 6px}
 .guide h3:first-child{margin-top:0}
@@ -167,7 +169,7 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
   .game-card:hover .play{transform:scale(1.08)}
   .game-card:hover img{transform:scale(1.043)}
   .link:hover{color:#f5f1ff}
-  .primary:hover,.mode:hover{filter:brightness(1.07)}
+  .primary:hover,.mode-list>button:enabled:hover{filter:brightness(1.07)}
 }
 @media(max-width:1080px){
   :root{--pad:4.8vw}
@@ -232,8 +234,8 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
   .modal-panel{padding:17px 20px 23px}
   .modal-head{margin-bottom:14px}
   .modal-head h2{font-size:1.25rem}
-  .mode{padding:15px 13px;gap:11px}
-  .mode small{font-size:.82rem}
+  .mode-list>button{padding:15px 13px;gap:11px}
+  .mode-list small{font-size:.82rem}
   .waiting{margin-top:24px;max-width:448px}
   .wait-heading{margin-bottom:14px}
   .invitation{grid-template-columns:1fr;gap:22px;padding:23px 22px;border-radius:20px}
@@ -246,6 +248,9 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
   .cancel-room{margin-top:7px}
   .scan{gap:13px}
   .scan p{margin:0}
+}
+@media(max-height:730px){
+  .modes .mode-list>button{padding-block:11px}
 }
 @media(max-width:410px){
   .meta i,.meta>span:first-child{display:none}
