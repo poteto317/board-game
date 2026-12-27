@@ -144,7 +144,7 @@ try{
   await click(b,'.push-topic.requests')
   await wait(b,'.push-topic.requests[aria-checked=false]')
   await shot(b,'invites-only')
-  for(const [kind,title] of Object.entries({shogi:'将棋',go:'囲碁',chess:'チェス',gomoku:'五目並べ',reversi:'オセロ'})){
+  for(const [kind,title] of Object.entries({shogi:'将棋',go:'囲碁',chess:'チェス',gomoku:'五目並べ',reversi:'オセロ',mahjong:'麻雀'})){
     await b.close()
     await stopReceiver()
     await click(a,'.choose-game')
@@ -188,7 +188,7 @@ try{
   await wait(b,'.friends-open')
   assert.equal(await current(b),null)
   assert.deepEqual(errors,[])
-  console.log('All 5 closed-page invitations and request, worker restarted for each, invite deep-link, category persisted, disable, re-enable and logout PASS')
+  console.log('All 6 closed-page invitations and request, worker restarted for each, invite deep-link, category persisted, disable, re-enable and logout PASS')
 }catch(e){
   for(const p of [a,b])if(p&&!p.isClosed()){
     console.log('State',(await p.locator('body').innerText().catch(()=>'-')).slice(-280))

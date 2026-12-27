@@ -23,9 +23,9 @@ const content=`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta 
 const bundleId=createHash('sha256').update(content).digest('hex').slice(0,16)
 const tagged=content.replace('<div id="root">','<div id="root" data-bundle="'+bundleId+'">')
 await writeFile('public/offline.html',tagged)
-const libraries=['chess.js/LICENSE','qrcode/license','dijkstrajs/LICENSE.md','lucide-react/LICENSE','react/LICENSE','react-dom/LICENSE','scheduler/LICENSE']
+const libraries=['@kobalab/majiang-core/LICENSE','chess.js/LICENSE','qrcode/license','dijkstrajs/LICENSE.md','lucide-react/LICENSE','react/LICENSE','react-dom/LICENSE','scheduler/LICENSE']
 const notices=await Promise.all(libraries.map(async name=>{
-  return name.split('/')[0]+'\n\n'+await readFile('node_modules/'+name,'utf8')
+  return name.slice(0,name.lastIndexOf('/'))+'\n\n'+await readFile('node_modules/'+name,'utf8')
 }))
 await writeFile('public/licenses.txt',notices.join('\n\n==================\n\n'))
 const files=['/offline.html','/cpu-v1.js','/review-v1.js','/hint-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
