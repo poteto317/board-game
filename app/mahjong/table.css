@@ -25,6 +25,7 @@
 .mj-top h1 span{font-size:.83rem;font-weight:700;letter-spacing:.06em;padding:4px 10px;color:var(--mint);background:#71eed012;border:1px solid #79d6c82b;border-radius:9px}
 .mj-top small,.mj-zoom small,.mj-top>div>small{color:var(--quiet)}
 .mj-minor{min-height:38px;font-size:.88rem;font-weight:650;line-height:1;gap:6px;padding:6px 12px;border:1px solid var(--rim);border-radius:12px;background:#fff1}
+.mj-minor.yk-open{background:#68edd215;border-color:#75f3d950;color:var(--mint)}
 .mj-minor:hover{background:#ffffff20}
 .mj-felt{position:relative;overflow:hidden;border-radius:25px;box-shadow:inset 0 0 0 2px #87e9d332,inset 0 0 60px #072e30ad,0 6px 20px #03081555;background:
   repeating-linear-gradient(125deg,#bbffef04 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 44%,#217e69 0%,#11564f 60%,#103d41);padding:0 clamp(10px,2vw,23px)}
@@ -112,7 +113,9 @@
 .mj-tally{display:grid;gap:14px}
 .mj-tally h2{color:#ffdf88}
 .mj-show-win{--tile:clamp(22px,5vw,32px)}
-.mj-yaku span{font-weight:bold;background:#b9a3ff1f;color:#e1d4ff;border-radius:8px;padding:6px 9px;font-size:.89rem}
+.mj-yaku span,.mj-yaku button{font-weight:bold;background:#b9a3ff1f;color:#e1d4ff;border-radius:8px;padding:6px 9px;font-size:.89rem}
+.mj-yaku button{min-height:38px;border:1px solid #c9b5ff42;gap:7px}
+.mj-yaku button:hover{background:#b9a3ff36}
 .mj-tally ol{padding:0;list-style:none;display:grid;gap:5px;margin:5px 0 12px}
 .mj-tally li{display:grid;grid-template-columns:2.25em minmax(0,1fr) 5em 4.5em;align-items:center;gap:5px;font-size:.94rem;padding:13px;background:#0f11214d;border-radius:11px;font-variant-numeric:tabular-nums}
 .mj-tally li.mine{box-shadow:inset 0 0 0 1px #79e3cf8c;background:#228d7d24}
@@ -175,10 +178,16 @@
   .mj-comment .row>button{min-height:44px;padding-block:9px;font-size:.91rem}
   .mj-zoom .mj-river{--tile:11.7vw}
 }
+@media(max-width:460px){
+  .mj-top .mj-minor:not(:last-child) svg{display:none}
+}
+@media(max-width:375px){
+  .mj-top .mj-minor.mj-rules svg{display:block}
+  .mj-top .mj-rules span{display:none}
+}
 @media(max-width:370px){
   .mj-top{gap:3px}
   .mj-minor{padding-inline:7px}
-  .mj-top .mj-minor:first-child svg,.mj-top .mj-minor:nth-child(2) svg{display:none}
   .mj-hand-head .mj-minor{font-size:.76rem}
   .mj-field .mj-river{--tile:3.98vw}
   .mj-actions .primary,.mj-gold,.mj-actions .sub{padding-inline:8px;font-size:.83rem}
