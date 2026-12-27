@@ -119,6 +119,7 @@ export function StartTable({t,mode,from,initial=0,back}:{t:MahjongProps['t'];mod
 export function MahjongPanels({t}:MahjongProps){
   const p=t.panel
   if(p==='mj')return <Pick t={t}/>
+  if(p==='mj-hand')return null
   if(p==='mj-yaku')return t.mj.active?null:<YakuGuide close={()=>t.show('mj')}/>
   if(p==='mj-rules'||p==='help')return <Modal title="麻雀の遊び方" close={()=>t.show(t.mj.active?null:'mj')}><Rules/></Modal>
   if(p==='mj-leave'||p==='mj-resign'){

@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict'
+import {browser,bounds,button,device,errors,has,remote,tap,url,wk} from './mahjong-browser-tools.mjs'
+import {fixture,restoreFixture,restoreTable} from './mahjong-fixture.mjs'
+import {storageKey} from '../lib/mahjong/validation.ts'
+
+const faces=l=>l.locator('.mj-face').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')))
+const back=p=>p.evaluate(()=>window.banbiyoriBack())
+const panel=p=>p.locator('dialog.hg-panel')
+const rack=p=>p.locator('.mj-rack')
+const saved=(p,mode='cpu')=>p.evaluate(k=>localStorage.getItem(k),storageKey(mode))
+async function open(p){
+  await tap(p,'手牌ガイド')
+  await panel(p).waitFor()
+}
+async function fit(p,tag){
+  await bounds(p,tag)
+  const clipped=await panel(p).evaluate(root=>{
+    const box=root.getBoundingClientRect()
+    return [root,...root.querySelectorAll('.hg-content,button,.hg-example,.hg-strip,.hg-group,.mj-face')].some(e=>{
+      const r=e.getBoundingClientRect()
+      return r.left<box.left-1||r.right>box.right+1||e.scrollWidth>e.clientWidth+1
+    })
+  })
+  assert.ok(!clipped,'clipped tile or text in '+tag)
+}
+async function winningHonors(){
+  const p=await device()
+  const start=fixture('m123p456z33555666')
+  // Seat 1 has the ready hand and seat 0 draws the final green dragon.
+  const pile=start.wall
+  start.wall=[...pile.slice(13,26),...pile.slice(0,13),...pile.slice(26)]
+  await restoreTable(p,'shared',start)
+  await tap(p,'手牌を見る')
+  await rack(p).locator('.drawn').click()
+  await tap(p,'この牌を切る')
+  await tap(p,'手牌を見る')
+  await open(p)
+  assert.match(await panel(p).innerText(),/ロン/)
+  for(const text of ['役牌・白','役牌・發']){
+    const entry=panel(p).locator('.hg-more').filter({hasText:text})
+    assert.equal(await entry.count(),1,'specific honor '+text)
+    await entry.click()
+    await p.locator('.yk-detail').waitFor()
+    await back(p)
+  }
+  await p.context().close()
+}
+
+async function choosePlan(){
+  const p=await device(390,844)
+  await restoreFixture(p,'cpu','m123p456s789z33557')
+  const tiles=await faces(rack(p)),before=await saved(p)
+  const first=rack(p).locator('button').first()
+  await first.click()
+  assert.equal(await button(p,'手牌ガイド').count(),1,'hand guide belongs next to the rack')
+  await bounds(p,'hand-table')
+  await open(p)
+  const page=panel(p)
+  assert.deepEqual(await faces(page.locator('.hg-strip')),tiles)
+  assert.deepEqual(await faces(page.locator('.hg-cut')),['中'])
+  assert.deepEqual(await faces(page.locator('.hg-strip .hg-point')),['中'])
+  assert.deepEqual(await faces(page.locator('.hg-add')),['白'])
+  assert.deepEqual(await faces(page.locator('.hg-example .hg-new')),['白'])
+  assert.equal((await faces(page.locator('.hg-example'))).length,14)
+  assert.match(await page.innerText(),/白を2枚/)
+  await fit(p,'hand-white')
+  const tabs=page.locator('.hg-choices button')
+  assert.ok(await tabs.count()>=2)
+  await tabs.nth(1).click()
+  assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true')
+  assert.match(await page.innerText(),/リーチ/)
+  await page.locator('.hg-more').click()
+  await p.locator('.yk-detail').waitFor()
+  await back(p)
+  await p.locator('.yk-detail').waitFor({state:'detached'})
+  assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true')
+  await p.keyboard.press('Escape')
+  await page.waitFor({state:'detached'})
+  assert.equal(await first.getAttribute('aria-pressed'),'true')
+  assert.equal(await rack(p).locator('.hg-mark').count(),0)
+  assert.equal(await saved(p),before)
+  await open(p)
+  await tap(page,'卓で印をつける')
+  await page.waitFor({state:'detached'})
+  assert.deepEqual(await faces(rack(p).locator('.hg-mark')),['中'])
+  assert.equal(await first.getAttribute('aria-pressed'),'true')
+  assert.equal(await saved(p),before)
+  await bounds(p,'hand-mark')
+  await tap(p,'ヒント')
+  assert.equal(await rack(p).locator('.hg-mark').count(),0)
+  await tap(p,'閉じる')
+  await open(p)
+  await page.locator('.modal-head .icon').dblclick({delay:45})
+  await page.waitFor({state:'detached'})
+  assert.equal(await p.locator('dialog[open]').count(),0,'second tap must not open the help behind the close button')
+  await button(p,'この牌を切る').dispatchEvent('keydown',{key:'Enter',repeat:true})
+  assert.equal(await saved(p),before)
+  await button(p,'この牌を切る').evaluate(b=>{
+    b.click()
+    return new Promise(resolve=>setTimeout(()=>{document.querySelector('.hg-open').click();resolve()},0))
+  })
+  await page.waitFor()
+  const moved=await saved(p)
+  assert.equal(JSON.parse(moved).logs[0].steps.length,1)
+  assert.equal(await page.locator('.hg-cut').count(),0)
+  await p.waitForTimeout(800)
+  assert.equal(await saved(p),moved)
+  await back(p)
+  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).logs[0].steps.length>1,storageKey('cpu'),{timeout:18000})
+  await p.context().close()
+}
+
+async function inspectExample(){
+  const p=await device(320,700)
+  await restoreFixture(p,'practice','m234p234s248z11556')
+  await open(p)
+  const tabs=panel(p).locator('.hg-choices button')
+  await tabs.filter({hasText:'三色同順'}).click()
+  assert.equal(await panel(p).locator('.hg-new').count(),2)
+  assert.equal((await faces(panel(p).locator('.hg-groups'))).length,14)
+  await fit(p,'hand-small')
+  for(const [width,height,label] of [[844,390,'landscape'],[1280,900,'desktop']]){
+    await p.setViewportSize({width,height})
+    await fit(p,'hand-'+label)
+  }
+  await panel(p).locator('.hg-more').click()
+  await p.keyboard.press('Escape')
+  await p.locator('.yk-detail').waitFor({state:'detached'})
+  await tap(panel(p),'閉じる')
+  await p.context().close()
+}
+async function switchDiscard(){
+  const p=await device(375,812)
+  await restoreFixture(p,'cpu','m111236p2234s8899')
+  await open(p)
+  const d=panel(p),current=d.locator('.hg-strip .hg-point')
+  const first=await faces(current)
+  await d.locator('.hg-choices button').filter({hasText:'七対子'}).click()
+  assert.notDeepEqual(await faces(current),first)
+  assert.deepEqual(await faces(current),['四筒'])
+  assert.deepEqual(await faces(d.locator('.hg-cut')),['四筒'])
+  assert.equal(await d.locator('.hg-new').count(),3)
+  assert.equal(await d.locator('.hg-group').count(),7)
+  await fit(p,'hand-switch')
+  await tap(d,'卓で印をつける')
+  assert.deepEqual(await faces(rack(p).locator('.hg-mark')),['四筒'])
+  assert.equal(await p.locator('.mj-rack .selected,.mj-commit').count(),0)
+  await p.context().close()
+}
+
+async function uncommon(){
+  const p=await device(320,710)
+  await restoreFixture(p,'cpu','m1112345678999z4')
+  await open(p)
+  await fit(p,'hand-nine')
+  await panel(p).locator('.hg-example').scrollIntoViewIfNeeded()
+  await bounds(p,'hand-nine-example')
+  await p.context().close()
+}
+
+async function passingDevice(){
+  const p=await device()
+  await tap(p,'麻雀')
+  await p.locator('dialog .mj-shared').click()
+  await tap(p,'4人')
+  await tap(p,'対局を始める')
+  await p.locator('.mj-curtain').waitFor()
+  assert.equal(await p.locator('.hg-open,.hg-strip').count(),0)
+  await tap(p,'手牌を見る')
+  await open(p)
+  await panel(p).locator('.hg-more').first().click()
+  await p.locator('.yk-detail').waitFor()
+  const q=await p.context().newPage()
+  if(has('shell'))await q.route(url,r=>r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}))
+  await q.goto(url,{waitUntil:'domcontentloaded'})
+  await q.locator('.resumes button').filter({hasText:'麻雀'}).first().click()
+  await tap(q,'手牌を見る')
+  assert.deepEqual(await faces(rack(q)),await faces(rack(p)))
+  await rack(q).locator('button').first().click()
+  await tap(q,'この牌を切る')
+  await q.locator('.mj-curtain').waitFor()
+  await panel(p).getByText(/別の画面で対局が変わった/).waitFor()
+  assert.equal(await p.locator('.mj-rack,.hg-panel .mj-face,.hg-choices,.yk-detail').count(),0)
+  await tap(panel(p),'閉じる')
+  assert.equal(await p.locator('.hg-open,.mj-rack').count(),0)
+  await tap(q,'手牌を見る')
+  await open(q)
+  if(await panel(q).locator('.hg-strip').count())
+    assert.deepEqual(await faces(panel(q).locator('.hg-strip')),await faces(rack(q)))
+  else assert.ok(await panel(q).locator('.hg-call,.hg-win').count())
+  assert.equal(await button(q,'ヒント').count(),0)
+  await p.context().close()
+}
+
+async function coaching(){
+  const p=await device()
+  await restoreFixture(p,'coach','m2222p456s789m33z45','s1')
+  await open(p)
+  assert.deepEqual(await faces(panel(p).locator('.hg-strip')),await faces(rack(p)))
+  await back(p)
+  await p.locator('[data-mj-action=ankan]').click()
+  await p.locator('.mj-comment').waitFor()
+  assert.equal(await p.locator('.hg-open').count(),0)
+  await tap(p,'打つ前へ')
+  assert.equal(await p.locator('.hg-open').count(),0)
+  await tap(p,'次へ')
+  await open(p)
+  assert.equal((await faces(panel(p).locator('.hg-strip'))).length,11)
+  assert.deepEqual(await faces(panel(p).locator('.hg-fixed')),Array(4).fill('二萬'))
+  await fit(p,'hand-kan')
+  await p.context().close()
+}
+
+async function separatedGestures(){
+  const p=await device()
+  await tap(p,'麻雀')
+  await p.locator('dialog .cpu-entry').click()
+  await tap(p,'対局を始める')
+  const point={clientX:80,clientY:160,detail:1,bubbles:true,cancelable:true}
+  await rack(p).locator('button').first().dispatchEvent('click',point)
+  await button(p,'手牌ガイド').press('Enter')
+  await panel(p).locator('.icon').dispatchEvent('click',point)
+  await panel(p).waitFor({state:'detached'})
+  assert.equal(await rack(p).locator('.selected').count(),1)
+  await button(p,'麻雀からホームに戻る').press('Enter')
+  await tap(p,'戻る')
+  await button(p,'麻雀').dispatchEvent('click',point)
+  await p.locator('.modes.mahjong').waitFor()
+  await p.context().close()
+}
+
+async function winningHand(){
+  const p=await device()
+  await restoreFixture(p,'cpu','m234p567s789m33z777')
+  await open(p)
+  assert.match(await panel(p).innerText(),/ツモ/)
+  assert.match(await panel(p).innerText(),/天和/)
+  assert.equal(await panel(p).locator('.hg-cut').count(),0)
+  await back(p)
+  await p.locator('[data-mj-action=tsumo]').click()
+  await p.locator('.mj-tally').waitFor()
+  assert.equal(await button(p,'手牌ガイド').count(),0)
+  await p.context().close()
+}
+
+try{
+  await choosePlan()
+  if(!has('quick')){
+    await inspectExample()
+    await switchDiscard()
+    await uncommon()
+    await winningHand()
+    await winningHonors()
+    await coaching()
+    await separatedGestures()
+    if(!has('offline')&&!remote&&!url.startsWith('file:'))await passingDevice()
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS',wk?'WebKit':'Chrome','現在の手牌と候補の連動・位置・印・解説・CPU再開・上がり')
+}finally{await browser.close()}

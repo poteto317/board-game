@@ -1,4 +1,5 @@
-import {useMemo,useRef,useState,type MouseEvent} from 'react'
+import {useTableClickGuard} from './useTableClickGuard'
+import {useMemo,useState} from 'react'
 import {ArrowRight,BookOpen,LibraryBig,Flag,House,LockKeyhole,LoaderCircle} from 'lucide-react'
 import {levelNames} from '../../lib/cpu/level'
 import {formats,wind} from '../../lib/mahjong/model'
@@ -11,9 +12,10 @@ import {Finish} from './Finish'
 import type {MahjongProps} from './Setup'
 import {modeName} from './useMahjong'
 import {Tile} from './Tile'
+import {GuideUnavailable} from './HandGuide'
 import {YakuGuide} from './YakuGuide'
 
-function PlayArea({t}:MahjongProps){
+function PlayArea({t,available}:MahjongProps&{available:boolean}){
   const {session,live,frame,seat,curtain,thinking}=t.mj
   const [before,showBefore]=useState(false)
   const v=useMemo(()=>frame?(before?frame.before:frame.after):session?view(session.match.round,seat):live?.view,
@@ -45,7 +47,8 @@ function PlayArea({t}:MahjongProps){
         </div>
       </div>
     </div>:<>
-      <Controls v={v} solo={solo} disabled={!!t.panel||t.busy||thinking}
+      <Controls guide={available?{shown:t.panel==='mj-hand',open:()=>t.show('mj-hand'),close:()=>t.show(null)}:undefined}
+        v={v} solo={solo} disabled={!!t.panel||t.busy||thinking}
         act={key=>live?void t.submitMahjong('move',key):t.mj.act(key)}
         undo={session&&undoIndex(session)>=0?()=>t.mj.next('undo'):undefined}/>
       {!v.options.length&&<div role="status" className="mj-thinking"><LoaderCircle className="spin" size={15}/>
@@ -64,24 +67,11 @@ export function MahjongTable({t}:MahjongProps){
   const ended=!!session?.match.round.result||!!live?.view?.result
   // Votes update the room, not the finished hand whose explanation is open.
   const liveRevision=live?.view?.result?[live.round,live.view.number,live.view.honba].join(':'):live?.version
-  const revision=live?live.table+'-'+liveRevision:
+  const revision=live?[live.table,live.seat,liveRevision].join('-'):
     [session?.id,session?.match.past.length,session?.match.log.steps.length,session?.frames.length].join('-')
-  const last=useRef<{x:number;y:number;time:number;target:Element}|null>(null)
-  function protect(e:MouseEvent){
-    // Keyboard and accessibility activations separate two pointer gestures.
-    if(e.detail===0){last.current=null;return}
-    if(!(e.target instanceof Element))return
-    // A click on the dialog backdrop can expose a discard button at
-    // exactly the same spot. Keep it in the table's gesture history.
-    const target=e.target.closest('button')??(e.target instanceof HTMLDialogElement?e.target:null)
-    if(!target)return
-    const old=last.current,x=e.clientX,y=e.clientY,time=performance.now()
-    if(old&&time-old.time<420&&Math.hypot(x-old.x,y-old.y)<24&&old.target!==target){
-      e.preventDefault();e.stopPropagation();return
-    }
-    last.current={x,y,time,target}
-  }
-  return <main className="mj-table" onClickCapture={protect} onKeyDownCapture={e=>{
+  const hand=visibleGuideHand(t.mj,t.offline)
+  useTableClickGuard()
+  return <main className="mj-table" onKeyDownCapture={e=>{
     if(e.repeat&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation()}
   }}>
     <div className="mj-top">
@@ -101,8 +91,9 @@ export function MahjongTable({t}:MahjongProps){
     {t.mj.stale?<div className="mj-warning" role="alert">別の画面で中断した対局が変わりました。
       <button className="link" onClick={t.home}>ホームで確認</button></div>:saveFailed&&<div className="mj-warning">記録を保存できませんでした。<button className="link" onClick={t.mj.retry}>再試行</button></div>}
     {cpuFailed&&<div className="mj-warning">CPUの手を計算できませんでした。<button className="link" onClick={t.mj.retryCPU}>再試行</button></div>}
-    {!t.mj.stale&&<PlayArea key={revision} t={t}/>}
-    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj,t.offline)}
+    {!t.mj.stale&&<PlayArea key={revision} t={t} available={!!hand}/>}
+    {t.panel==='mj-hand'&&!hand&&<GuideUnavailable notice={notice} close={()=>t.show(null)}/>}
+    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={hand}
       notice={notice} close={()=>t.show(null)}/>}
   </main>
 }
