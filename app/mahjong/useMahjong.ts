@@ -10,7 +10,7 @@ import {archive,clearSession,loadSession,save,savedVersion,storageKey,temporaryS
 import {modes} from '../../lib/mahjong/validation'
 
 export type LiveMahjong=MahjongSnapshot&{token:string}
-export type MahjongPanel='mj'|'mj-yaku'|'mj-cpu'|'mj-coach'|'mj-shared'|'mj-room'|'mj-friend'|'mj-rules'|'mj-learn'|'mj-results'|'mj-study'|'mj-daily'|'mj-drill'|'mj-leave'|'mj-resign'
+export type MahjongPanel='mj'|'mj-hand'|'mj-yaku'|'mj-cpu'|'mj-coach'|'mj-shared'|'mj-room'|'mj-friend'|'mj-rules'|'mj-learn'|'mj-results'|'mj-study'|'mj-daily'|'mj-drill'|'mj-leave'|'mj-resign'
 export type RoomOptions={format:Format;level:Level;people:number}
 export const modeName={cpu:'CPU対戦',coach:'解説付き練習',shared:'1台での対戦',practice:'牌譜からの練習',online:'オンライン'}
 const saves=()=>modes.flatMap(m=>loadSession(m)??[]).sort((a,b)=>b.updated-a.updated)

@@ -1,14 +1,15 @@
 import {useState} from 'react'
-import {Lightbulb,Undo2} from 'lucide-react'
+import {Compass,Lightbulb,Undo2} from 'lucide-react'
 import {actionNames,furiten,waits,type Option} from '../../lib/mahjong/actions'
 import {advise,type Advice} from '../../lib/mahjong/advice'
 import {name,tiles,type Tile as Face} from '../../lib/mahjong/tiles'
 import type {View} from '../../lib/mahjong/view'
+import {HandGuide,type GuideControl,type Mark} from './HandGuide'
 import {Tile,Faces} from './Tile'
 
 type Pick={tile:Face;drawn:boolean;index:number}
-type RackProps={v:View;pick?:(p:Pick)=>void;selected?:number;hint?:Option;mark?:Face;locked?:boolean}
-export function Rack({v,pick,selected,hint,mark,locked}:RackProps){
+type RackProps={v:View;pick?:(p:Pick)=>void;selected?:number;hint?:Option;mark?:Face;markIndex?:number;locked?:boolean}
+export function Rack({v,pick,selected,hint,mark,markIndex,locked}:RackProps){
   const hand=v.own
   const all=hand.draw?[...hand.tiles,hand.draw]:hand.tiles
   return <div className="mj-rack" role="group" aria-label="手牌">
@@ -18,10 +19,10 @@ export function Rack({v,pick,selected,hint,mark,locked}:RackProps){
         hint?.meld?tiles(hint.meld).includes(tile):false
       const active=v.options.some(o=>o.type==='discard'&&o.tile===tile&&o.drawn===drawn)
       const ready=v.options.some(o=>o.type==='riichi'&&o.tile===tile&&o.drawn===drawn)
-      const css=(ready?' ready':'')+(selected===i?' selected':'')+(drawn?' drawn':'')+(hintTarget?' is-hint':'')+(tile===mark?' marked':'')
+      const css=(ready?' ready':'')+(selected===i?' selected':'')+(drawn?' drawn':'')+(hintTarget?' is-hint':'')+(tile===mark?' marked':'')+(i===markIndex?' hg-mark':'')
       const content=<>{drawn&&<span className="mj-draw-label">ツモ</span>}<Tile tile={tile}/></>
       return pick?<button key={i} type="button" disabled={locked||!active} className={css} aria-pressed={selected===i}
-        aria-label={(drawn?'ツモ牌 ':'手牌 ')+name(tile)+' '+(i+1)+'枚目'} onClick={()=>pick({tile,drawn,index:i})}>{content}</button>:
+        aria-label={(drawn?'ツモ牌 ':'手牌 ')+name(tile)+' '+(i+1)+'枚目'+(markIndex===i?' ガイドの候補':'')} onClick={()=>pick({tile,drawn,index:i})}>{content}</button>:
         <span className={css} key={i}>{content}</span>
     })}
   </div>
@@ -43,10 +44,12 @@ export function WaitInfo({v}:{v:View}){
   </>
 }
 
-type ControlProps={v:View;act:(k:string)=>void;solo:boolean;disabled:boolean;undo?:()=>void}
-export function Controls({v,act,solo,disabled,undo}:ControlProps){
+type ControlProps={v:View;act:(k:string)=>void;solo:boolean;disabled:boolean;undo?:()=>void;guide?:GuideControl}
+export function Controls({v,act,solo,disabled,undo,guide}:ControlProps){
   const [chosen,choose]=useState<Pick>()
   const [hint,showHint]=useState<Advice>()
+  const [marked,mark]=useState<Mark>()
+  const point=guide&&marked
   const selected=(type:'discard'|'riichi')=>v.options.find(o=>o.type===type&&o.tile===chosen?.tile&&o.drawn===chosen?.drawn)
   const discard=selected('discard'),ready=selected('riichi')
   const canSelect=v.options.some(o=>o.type==='discard')
@@ -55,11 +58,21 @@ export function Controls({v,act,solo,disabled,undo}:ControlProps){
   return <div className="mj-controls">
     <div className="mj-hand-head">
       <b>{v.options.length?v.responding?'鳴き・ロンの選択':v.own.riichi?'リーチ中':'あなたの手番':'あなたの手牌'}</b>
-      {solo&&<div>{undo&&<button disabled={disabled} className="mj-minor" onClick={undo}><Undo2 size={16}/>待った</button>}
-        {!!v.options.length&&<button disabled={disabled} className="mj-minor" onClick={()=>showHint(hint?undefined:advise(v))}>
-          <Lightbulb size={16}/>{hint?'閉じる':'ヒント'}</button>}</div>}
+      <div>{solo&&undo&&<button disabled={disabled} className="mj-minor" onClick={undo}><Undo2 size={16}/>待った</button>}
+        {solo&&!!v.options.length&&<button disabled={disabled} className="mj-minor"
+          onClick={()=>{mark(undefined);showHint(hint?undefined:advise(v))}}>
+          <Lightbulb size={16}/>{hint?'閉じる':'ヒント'}</button>}
+        {guide&&<button className="mj-minor hg-open" onClick={guide.open}><Compass size={16}/>手牌ガイド</button>}
+      </div>
     </div>
-    <Rack v={v} pick={canSelect?choose:undefined} locked={disabled} selected={chosen?.index} hint={hint?.option}/>
+    <Rack v={v} pick={canSelect?p=>{choose(p);mark(undefined)}:undefined} locked={disabled}
+      selected={chosen?.index} hint={hint?.option} markIndex={point?.index}/>
+    {point&&<div className="hg-mark-note" role="status">
+      <span>▼ {point.title}の候補
+        {chosen&&chosen.index!==point.index&&' ・ 選択中の牌は別です'}</span>
+      <button onClick={()=>mark(undefined)}>印を消す</button>
+    </div>}
+    {guide?.shown&&<HandGuide v={v} close={guide.close} mark={p=>{showHint(undefined);mark(p);guide.close()}}/>}
     <WaitInfo v={chosen&&discard?{...v,...discardWaits(v,chosen)}:v}/>
     {hint&&<div className="mj-advice" role="status">
       {hint.option.tile&&<Tile tile={hint.option.tile}/>}<div><b>おすすめ　{hint.option.type==='discard'?'この牌を切る':actionNames[hint.option.type]}</b>
