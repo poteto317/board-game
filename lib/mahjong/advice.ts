@@ -10,15 +10,23 @@ export type Candidate={
   option:Option;distance:number;count:number;improving:Tile[]
   safe:boolean;keep:number;ready?:Option
 }
+export function visibleTiles(v:View){
+  const result=[...v.own.tiles,...v.indicators]
+  if(v.own.draw)result.push(v.own.draw)
+  for(const h of v.hands){
+    for(const d of h.river)if(!d.called)result.push(d.tile)
+    for(const m of h.melds)result.push(...tiles(m))
+  }
+  // During the robbing window the added tile is public, but still in the
+  // declarer's rack. After resolution the kan itself accounts for it.
+  if(v.responding&&v.last?.type==='kakan'&&v.last.seat!==v.seat&&v.last.tile)result.push(v.last.tile)
+  return result
+}
 export function visibleCounts(v:View){
   const counts=new Map<Tile,number>()
-  const add=(tile:Tile)=>counts.set(normal(tile),(counts.get(normal(tile))??0)+1)
-  v.own.tiles.forEach(add)
-  if(v.own.draw)add(v.own.draw)
-  v.indicators.forEach(add)
-  for(const h of v.hands){
-    for(const d of h.river)if(!d.called)add(d.tile)
-    for(const m of h.melds)tiles(m).forEach(add)
+  for(const p of visibleTiles(v)){
+    const tile=normal(p)
+    counts.set(tile,(counts.get(tile)??0)+1)
   }
   return counts
 }
