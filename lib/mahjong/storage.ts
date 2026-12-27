@@ -8,7 +8,7 @@ import {seats,type Seat} from './model.ts'
 import {pack,restore,type LocalMode,type MahjongRecord,type Session} from './session.ts'
 import {emptyStudy,type Study} from './study.ts'
 import {readAll} from './record.ts'
-import {checkRecord,validMahjongRecord,validPacked,validStudy,storageKey} from './validation.ts'
+import {checkRecord,recoverStudy,validMahjongRecord,validPacked,validStudy,storageKey} from './validation.ts'
 
 export {storageKey}
 
@@ -128,8 +128,7 @@ export function summarize(records:MahjongRecord[],group:Group,level?:Level,share
 export const studyData=()=>read(storageKey('study'))
 export function readStudy(raw:string|null=studyData()){
   try{
-    const data=JSON.parse(raw??'null')
-    if(validStudy(data))return data
+    return recoverStudy(JSON.parse(raw??'null'))
   }catch{}
   return emptyStudy()
 }
