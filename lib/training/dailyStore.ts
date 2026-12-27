@@ -1,13 +1,11 @@
-import {activeBook} from '../player/book.ts'
 import {games,type Kind} from '../game.ts'
-import {read,temporary,write} from './cache.ts'
+import {read,write} from './cache.ts'
 import {answer,dayKey,keepDay,parseJournal,type Day,type Goal} from './daily.ts'
 import type {Attempt} from './track.ts'
 
 const prefix='banbiyori-drill-daily-v1-'
 const lastPlayed=prefix+'last'
 const eventName='banbiyori-daily-change'
-export const volatileMenu=(kind:Kind)=>temporary(prefix+kind)
 export const dailyData=(kind:Kind)=>read(prefix+kind)
 export const journalFor=(kind:Kind)=>parseJournal(dailyData(kind))
 export function lastDailyGame(){
@@ -21,20 +19,15 @@ export function changedDaily(){
 }
 function save(key:string,value:string){
   const changed=read(key)!==value
-  if(!changed&&!temporary(key))return true
+  if(!changed)return true
   const saved=write(key,value)
-  if(changed||saved)changedDaily()
+  if(saved)changedDaily()
   return saved
 }
 export function watchDaily(refresh:()=>void){
-  const changed=(event:StorageEvent)=>{
-    if(!activeBook()&&(!event.key||event.key.startsWith(prefix)||event.key==='banbiyori-mj-v1-study'))refresh()
-  }
-  window.addEventListener('storage',changed)
   window.addEventListener(eventName,refresh)
   window.addEventListener('pageshow',refresh)
   return ()=>{
-    window.removeEventListener('storage',changed)
     window.removeEventListener(eventName,refresh)
     window.removeEventListener('pageshow',refresh)
   }

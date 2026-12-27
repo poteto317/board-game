@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {records,history,own} from './drill-fixtures.mjs'
 import {chromium,webkit,devices} from 'playwright-core'
@@ -10,6 +11,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?50000:30000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -20,7 +22,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.weakness-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}
@@ -57,23 +59,10 @@ const total=async()=>{
   await $('.weakness-dialog .scan-status').waitFor({state:'hidden'})
   return $('.training-totals strong').allTextContents()
 }
-const stat=q=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
+const stat=q=>p.evaluate(k=>JSON.parse(testBook.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
 const original=async()=>p.evaluate(async()=>{
-  const data=Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
-  const db=await new Promise((resolve,reject)=>{
-    const request=indexedDB.open('banbiyori-results')
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>resolve(request.result)
-  })
-  try{
-    const rows=await new Promise((resolve,reject)=>{
-      const request=db.transaction('matches','readonly').objectStore('matches').getAll()
-      request.onerror=()=>reject(request.error)
-      request.onsuccess=()=>resolve(request.result)
-    })
-    for(const row of rows)data['banbiyori-result-v1-'+row.id]=JSON.stringify(row)
-    return data
-  }finally{db.close()}
+  const data=Object.fromEntries(Object.entries(testBook).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
+  return data
 })
 async function verifyQuestion(q){
   await $('.answering .cell').first().waitFor()
@@ -91,7 +80,7 @@ try{
   await shot('empty')
   await click('.training-sample')
   await click('.drill-reveal');await back()
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
+  assert.equal(await p.evaluate(()=>Object.keys(testBook).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
   await back()
   const shared={...history('chess'),mode:'shared',level:undefined,side:0}
   const clean=history('gomoku',[112,113])

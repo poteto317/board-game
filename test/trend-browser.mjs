@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {records,history,own} from './drill-fixtures.mjs'
 import {startTry} from '../lib/training/track.ts'
@@ -12,6 +13,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?65000:45000)
 p.setDefaultNavigationTimeout(120000)
 const errors=[],api=[]
@@ -23,7 +25,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.weakness-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}
@@ -54,23 +56,10 @@ const choose=async kind=>{
   await $('.weakness-dialog .training.'+kind).waitFor()
   await $('.weakness-dialog .scan-status').waitFor({state:'hidden'})
 }
-const stat=q=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
+const stat=q=>p.evaluate(k=>JSON.parse(testBook.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
 const original=async()=>p.evaluate(async()=>{
-  const data=Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
-  const db=await new Promise((resolve,reject)=>{
-    const request=indexedDB.open('banbiyori-results')
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>resolve(request.result)
-  })
-  try{
-    const rows=await new Promise((resolve,reject)=>{
-      const request=db.transaction('matches','readonly').objectStore('matches').getAll()
-      request.onerror=()=>reject(request.error)
-      request.onsuccess=()=>resolve(request.result)
-    })
-    for(const row of rows)data['banbiyori-result-v1-'+row.id]=JSON.stringify(row)
-    return data
-  }finally{db.close()}
+  const data=Object.fromEntries(Object.entries(testBook).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
+  return data
 })
 const open=async()=>{await click('.weakness-open');await click('.trend-open')}
 const chart=metric=>'.rate-card.'+metric+' '
@@ -93,7 +82,7 @@ const setup=async()=>{
     const t=startTry(undefined,'miss',time(5))
     data[key(q)]={...t,solo:2,hint:1}
   }
-  await p.evaluate(data=>{for(const [key,t] of Object.entries(data))localStorage.setItem(key,JSON.stringify(t))},data)
+  await p.evaluate(data=>{for(const [key,t] of Object.entries(data))testBook.setItem(key,JSON.stringify(t))},data)
   await seed([...prep,...second])
 }
 async function check(r){
@@ -150,7 +139,7 @@ async function normalRun(){
   assert.equal(await value('practice'),'100%')
   await click('.trend-demo button')
   await back()
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
+  assert.equal(await p.evaluate(()=>Object.keys(testBook).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
   await setup()
   await open()
   await $('.trend-report').waitFor()
@@ -223,7 +212,7 @@ async function inspectLayout(){
   const base=own(group[0])[0]
   let track
   for(let i=0;i<37;i++)track=startTry(track,i%3===1?'hint':i%2?'miss':'solo',time(i*14+3))
-  await p.evaluate(([k,t])=>localStorage.setItem(k,JSON.stringify(t)),[key(base),track])
+  await p.evaluate(([k,t])=>testBook.setItem(k,JSON.stringify(t)),[key(base),track])
   const sharedOnly={...history('gomoku'),mode:'shared',level:undefined,side:0,at:time(1)}
   const damaged={...history('chess'),line:{version:1,steps:[{to:9999}]}}
   await seed([pair,sharedOnly,damaged,...group,{...history('go'),at:time(5)},second[0]])

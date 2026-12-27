@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {clearGuestPractice} from '../lib/training/cache.ts'
 import {games,play} from '../lib/game.ts'
 import {records,history,own} from './drill-fixtures.mjs'
 import {analyze} from '../lib/review/analyze.ts'
@@ -180,10 +181,10 @@ test('The next day rotates mastered basics and brings an unresolved exercise bac
   }
 })
 
-test('A stored menu survives a full storage device, per-game goal changes and a late answer',()=>{
+test('Guest goals and late answers work without storage and expire when leaving practice',()=>{
   const date=dayKey()
   const {day}=build('chess',[],emptyJournal(),date)
-  assert.equal(storeMenu('chess',day,5),false)
+  assert.equal(storeMenu('chess',day,5),true)
   const [id]=ids(day)
   dailyAnswer('chess',id,'solo',shiftDay(date,-1))
   assert.equal(progress(journalFor('chess').days[0]).done,0)
@@ -197,4 +198,6 @@ test('A stored menu survives a full storage device, per-game goal changes and a 
   assert.equal(next.goal,5)
   assert.equal(progress(next).done,0)
   assert.ok(!ids(next).includes(id))
+  assert.ok(clearGuestPractice())
+  assert.deepEqual(journalFor('chess'),emptyJournal())
 })
