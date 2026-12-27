@@ -144,7 +144,7 @@ export function Replay({r,t,close,analyze=false}:Props&{analyze?:boolean}){
   }}>{review?<><Clapperboard size={17}/>棋譜再生</>:<><ScanSearch size={17}/>CPU分析</>}</button>
   return createPortal(<Modal className={'replay-dialog'+(review?' review-dialog':'')} title={title}
     icon={review?<ScanSearch size={23}/>:<Clapperboard size={23}/>} action={switcher} close={close}>
-    {!frames?<p role="alert">この棋譜を読み込めませんでした。対戦成績はそのまま残ります。</p>:
+    {!frames?<p role="alert">この棋譜を読み込めませんでした。</p>:
       review?<Analysis {...props} frames={frames}/>:<Player {...props} frames={frames}/>}
   </Modal>,document.body)
 }
