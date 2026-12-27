@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Check,Copy,Search,Send,UserPlus,UsersRound} from 'lucide-react'
-import {games,titles,type Kind} from '../lib/game'
+import {formats,type Format} from '../lib/mahjong/model'
+import {allGames,titles,type GameKind} from '../lib/game'
 import {tagText,type Player} from '../lib/player/identity'
 import {normalizeTag,type Contact,type Invitation} from '../lib/friends/types'
 import {Sizes} from './Solo'
@@ -106,21 +107,25 @@ export function AddFriend({t,friends:f,done}:Props&{done:(s:string)=>void}){
   </section>
 }
 
-export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:Kind)=>void;initial?:Kind}){
-  const [selected,select]=useState<Kind|undefined>(initial)
+export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:GameKind,format?:Format)=>void;initial?:GameKind}){
+  const [selected,select]=useState<GameKind|undefined>(initial)
+  const [format,setFormat]=useState<Format>('single')
   return <div className="challenge">
     <Person player={entry.player}/>
     <b>対戦するゲームを選ぶ</b>
     <div className="friend-games" role="group" aria-label="対戦するゲーム">
-      {games.map(kind=><button key={kind} className={'friend-game '+kind} aria-pressed={selected===kind}
+      {allGames.map(kind=><button key={kind} className={'friend-game '+kind} aria-pressed={selected===kind}
         disabled={f.busy} onClick={()=>{t.setError('');select(kind)}}>
         <Art kind={kind}/><b>{titles[kind]}</b>
         {selected===kind&&<Check size={18}/>}
       </button>)}
     </div>
+    {selected==='mahjong'&&<div className="mj-form"><div className="mj-segment">{(Object.keys(formats) as Format[]).map(k=>
+      <button key={k} aria-pressed={k===format} onClick={()=>setFormat(k)}>{formats[k]}</button>)}</div>
+      <small>フレンドと2人で対戦します。残り2席はCPUです。</small></div>}
     {selected==='go'&&<Sizes t={t}/>}
     <small>招待は24時間有効です。相手が参加すると対局が始まります。</small>
-    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected)}>
+    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format)}>
       <Send size={18}/>{selected?titles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
     </button>
   </div>
