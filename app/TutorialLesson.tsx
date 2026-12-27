@@ -1,3 +1,4 @@
+import {useHintDisplay} from './Settings'
 import {useEffect,useRef,useState} from 'react'
 import {CheckCircle2,Hand,Lightbulb,Pointer,RotateCcw} from 'lucide-react'
 import {legal,promotionNeeded,sideName,stone,type Action,type Position} from '../lib/game'
@@ -50,11 +51,13 @@ export function TutorialLesson({lesson,solved}:{lesson:Lesson;solved:()=>void}){
   const [selected,select]=useState<Selection>()
   const [pending,promote]=useState<Action>()
   const [result,finish]=useState<Position>()
-  const [error,tell]=useState('')
-  const [hint,show]=useState(false)
+  const [feedback,tell]=useState('')
+  const [enabled,hint,show]=useHintDisplay(false)
   const answerArea=useRef<HTMLDivElement>(null)
   const {pos,answers,choices}=lesson
   const display=result??pos,guided=!lesson.solo||hint
+  const wrongPiece=guided&&selected!==undefined&&answers&&!answers.some(a=>(a.from??a.drop)===selected)
+  const error=feedback||(wrongPiece?'この問題では印の付いた駒を選んでみよう。':'')
   const player=sideName(display.kind,display.turn)
   const phase=display.outcome?'終局':display.go?.review?'地の確認（'+player+'）':choices?player:player+'の番'
   const control=answers?.[0]?.control
@@ -79,11 +82,8 @@ export function TutorialLesson({lesson,solved}:{lesson:Lesson;solved:()=>void}){
   }
   function pick(piece:number|string){
     if(result||pending||choices)return
-    const value=selected===piece?undefined:piece
-    select(value)
-    if(value!==undefined&&guided&&!answers.some(a=>(a.from??a.drop)===value)){
-      tell('この問題では印の付いた駒を選んでみよう。')
-    }else tell('')
+    select(selected===piece?undefined:piece)
+    tell('')
   }
   function tap(to:number){
     if(!pos.shogi&&pos.kind!=='chess'){
@@ -130,7 +130,7 @@ export function TutorialLesson({lesson,solved}:{lesson:Lesson;solved:()=>void}){
             <button className="sub" data-control="accept" onClick={()=>submit({control:'accept',to:-1})}>この結果で終局</button>
             <button className="sub" data-control="resume" onClick={()=>submit({control:'resume',to:-1})}><RotateCcw size={16}/>対局を再開</button>
           </div>}
-          {lesson.solo&&!hint&&<button className="tutorial-hint" onClick={()=>{show(true);tell('');select(undefined)}}><Lightbulb size={17}/>ヒント</button>}
+          {enabled&&lesson.solo&&!hint&&<button className="tutorial-hint" onClick={()=>{show(true);tell('');select(undefined)}}><Lightbulb size={17}/>ヒント</button>}
           <div role="status">
             {error?<p className="tutorial-error">{error}</p>:
               cue&&<p className="tutorial-cue">{hint&&lesson.hint&&<span>{lesson.hint}</span>}{cue}</p>}

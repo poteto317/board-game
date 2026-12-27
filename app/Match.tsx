@@ -8,6 +8,7 @@ import { Bot } from './Solo'
 import { other, score, sideName, titles, type Position, type Side } from '../lib/game'
 import type {useTable} from './useTable'
 import {ResultLink} from './Results'
+import {useHintsEnabled} from './Settings'
 import {useHint} from './useHint'
 import {HintButton,HintPanel} from './Hint'
 import {Board,Diagram} from './ReviewBoard'
@@ -66,7 +67,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const {advance,guard}=useCoachAdvance(t.advanceCoach)
   const shown=card?.board??pos
   const disabled=busy||!!waiting||!!outcome||!!card
-  const canHint=!!cpu&&!live&&!outcome&&!card&&!pos.go?.review
+  const canHint=useHintsEnabled()&&!!cpu&&!live&&!outcome&&!card&&!pos.go?.review
   const hintEnabled=canHint&&!disabled&&!t.thinking&&!t.cpuFailed&&!t.panel
   const hint=useHint(pos,hintEnabled)
   const advice=hint.current?.result

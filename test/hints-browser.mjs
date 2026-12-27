@@ -1,3 +1,4 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {checkPlaces,checkReason} from './places-check.mjs'
 import {hintPlaces} from '../lib/places.ts'
@@ -14,6 +15,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?25000:10000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -36,7 +38,7 @@ async function resign(){
 
 const label=s=>p.getByText(s,{exact:true}).first().waitFor()
 const ply=n=>label(n+'手')
-const read=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-cpu-v1-'+k)),kind)
+const read=kind=>readGame(p,'banbiyori-cpu-v1-'+kind)
 const config=async(kind,l,side,quick=false)=>{
   if(quick){
     await click('.solo-shortcut')
@@ -54,7 +56,7 @@ const config=async(kind,l,side,quick=false)=>{
 
 const fallback=process.argv.includes('fallback'),full=process.argv.includes('full')
 const tag=wk?'wk':'ch'
-const snapshot=()=>p.evaluate(()=>JSON.stringify(localStorage))
+const snapshot=()=>p.evaluate(()=>JSON.stringify(testBook))
 const shot=async name=>{if(process.argv.includes('shots'))await p.screenshot({path:'work/hint-'+name+'-'+tag+'.png'})}
 await p.addInitScript(disabled=>{
   window.hintCount=0

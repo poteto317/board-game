@@ -1,3 +1,4 @@
+import {useHintDisplay} from './Settings'
 import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {CheckCircle2,ChevronRight,Eye,GitBranch,Hand,Puzzle,RotateCcw,Lightbulb,Trophy} from 'lucide-react'
 import {Illegal,play,sideName,titles,type Action,type Position} from '../lib/game'
@@ -90,7 +91,7 @@ function PuzzleBoard({q,pos,t,next,last,focused,daily}:PuzzleProps){
   const [reveal,show]=useState(false)
   const first=useRef<{outcome:Attempt;at:number}|undefined>(undefined)
   const usedHint=useRef(false)
-  const [hint,toggle]=useState(false)
+  const [enabled,hint,toggle]=useHintDisplay(false)
   const [error,setError]=useState('')
   const [practice,playOn]=useState(false)
   const [volatile,warn]=useState(false)
@@ -170,7 +171,7 @@ function PuzzleBoard({q,pos,t,next,last,focused,daily}:PuzzleProps){
         {!answer&&declarePoints(pos)>0&&<button className="sub" onClick={()=>move({control:'declare',to:-1})}>入玉宣言</button>}
         {answer&&<button className="primary drill-retry" onClick={reset}><RotateCcw size={16}/>もう一度考える</button>}
         <div className="drill-actions">
-          <button className="sub drill-hint" aria-pressed={hint} onClick={()=>{usedHint.current=true;toggle(!hint)}}><Lightbulb size={16}/>{hint?'隠す':'ヒント'}</button>
+          {enabled&&<button className="sub drill-hint" aria-pressed={hint} onClick={()=>{usedHint.current=true;toggle(!hint)}}><Lightbulb size={16}/>{hint?'隠す':'ヒント'}</button>}
           <button className="sub drill-reveal" onClick={revealAnswer}><Eye size={17}/>解答を見る</button>
           {!last&&<button className="link drill-skip" onClick={()=>next(false)}>スキップ<ChevronRight size={15}/></button>}
         </div>
