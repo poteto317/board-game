@@ -67,12 +67,25 @@ try{
     await tap(other,'役一覧')
     await other.locator('.yk-card').first().click()
     await compare()
+    if(!remote){
+      await other.route('**/api/room',r=>r.abort('failed'))
+      await other.evaluate(()=>window.dispatchEvent(new Event('online')))
+      await other.locator('.mj-table').getByText(/接続を確認しています/).first().waitFor()
+      assert.equal(await other.locator('.yk-hand').count(),0,'hide stale comparison during a connection loss')
+      await other.locator('.yk-detail').getByText(/接続を確認/).waitFor()
+    }
   }
   await p.locator('.mj-rack button').first().click()
   await tap(p,'この牌を切る')
+  if(inspect&&!remote){
+    await p.locator('.mj-river .mj-face').first().waitFor()
+    await other.unroute('**/api/room')
+    await other.evaluate(()=>window.dispatchEvent(new Event('online')))
+  }
   await Promise.all(users.map(q=>q.locator('.mj-river .mj-face').first().waitFor()))
   if(inspect){
     await compare()
+    assert.equal(await other.locator('.yk-detail').getByText(/接続を確認/).count(),0)
     await tap(other,'対局へ戻る')
     assert.equal(moves,0)
     assert.equal(await other.locator('dialog.yk-index').count(),0)

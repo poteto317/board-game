@@ -39,9 +39,9 @@ type GuideSource={
 
 // Only the same seat and revision as the visible table may be compared.
 // Derive it on every render: a live game can advance with the guide open.
-export function visibleGuideHand({session,live,seat,curtain,frame,stale}:GuideSource):VisibleHand|undefined{
+export function visibleGuideHand({session,live,seat,curtain,frame,stale}:GuideSource,offline=false):VisibleHand|undefined{
   if(curtain||frame||stale||session&&live)return
-  if(live&&(live.seat!==seat||live.view?.seat!==seat))return
+  if(live&&(offline||live.seat!==seat||live.view?.seat!==seat))return
   const round=session?.match.round
   if(round?.result||live?.view?.result)return
   const own=round?.hands[seat]??live?.view?.own

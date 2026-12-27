@@ -59,6 +59,8 @@ export function MahjongTable({t}:MahjongProps){
   const mode=session?.mode??'online'
   const format=session?.match.format??live!.format
   const level=session?.level??live!.level
+  const notice=t.mj.stale?'別の画面で対局が変わったため、手牌を隠しています。':
+    live&&t.offline?'接続を確認しています。復帰すると手牌も更新します。':undefined
   const ended=!!session?.match.round.result||!!live?.view?.result
   // Votes update the room, not the finished hand whose explanation is open.
   const liveRevision=live?.view?.result?[live.round,live.view.number,live.view.honba].join(':'):live?.version
@@ -100,7 +102,7 @@ export function MahjongTable({t}:MahjongProps){
       <button className="link" onClick={t.home}>ホームで確認</button></div>:saveFailed&&<div className="mj-warning">記録を保存できませんでした。<button className="link" onClick={t.mj.retry}>再試行</button></div>}
     {cpuFailed&&<div className="mj-warning">CPUの手を計算できませんでした。<button className="link" onClick={t.mj.retryCPU}>再試行</button></div>}
     {!t.mj.stale&&<PlayArea key={revision} t={t}/>}
-    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj)}
-      notice={t.mj.stale?'別の画面で対局が変わったため、手牌を隠しています。':undefined} close={()=>t.show(null)}/>}
+    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj,t.offline)}
+      notice={notice} close={()=>t.show(null)}/>}
   </main>
 }
