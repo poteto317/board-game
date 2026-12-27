@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
 import {browser,button,device,bounds,errors,tap,leave,wk,remote,has,url} from './mahjong-browser-tools.mjs'
-import {firstStart} from '../lib/mahjong/model.ts'
+import {fixture,restoreFixture} from './mahjong-fixture.mjs'
 import {view} from '../lib/mahjong/view.ts'
 import {newMatch,nextRound,step} from '../lib/mahjong/match.ts'
-import {begin,pack} from '../lib/mahjong/session.ts'
 import {storageKey} from '../lib/mahjong/validation.ts'
-import {tiles,wall} from '../lib/mahjong/tiles.ts'
 
 const faces=l=>l.locator('.mj-face').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')))
 const back=p=>p.evaluate(()=>window.banbiyoriBack())
@@ -18,26 +16,6 @@ async function lookup(p){
   await guide(p).locator('.yk-card').first().click()
   await detail(p).waitFor()
 }
-function fixture(hand,afterKan){
-  const pile=wall().sort()
-  const held=tiles(hand)
-  assert.equal(held.length,14)
-  for(const t of [...held,...(afterKan?[afterKan]:[])]){
-    assert.ok(pile.includes(t))
-    pile.splice(pile.indexOf(t),1)
-  }
-  const ordered=[...held.slice(0,13),...pile.slice(0,39),held[13],...pile.slice(39)]
-  if(afterKan)ordered.push(afterKan)
-  return firstStart(ordered)
-}
-async function restoreFixture(p,mode,hand,afterKan){
-  const session=begin({mode,level:'normal',seat:0,people:1},newMatch('single',fixture(hand,afterKan)))
-  await p.evaluate(([key,state])=>localStorage.setItem(key,JSON.stringify(state)),[storageKey(mode),pack(session)])
-  await p.reload({waitUntil:'domcontentloaded'})
-  await p.locator('.resumes button').filter({hasText:/麻雀/}).first().click()
-  await p.locator('.mj-rack').waitFor()
-}
-
 // Keep the winning hand stable while another guest votes, then replace it
 // with the next hand when the last vote is accepted.
 async function resultVote(){
