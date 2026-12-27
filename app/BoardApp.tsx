@@ -1,6 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Settings, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
+import {Bot as BotIcon, CircleHelp, Settings, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import {HintsEnabled,SettingsDialog,useDeviceSwitch} from './Settings'
 import {GuestCleanup} from './GuestCleanup'
@@ -151,17 +151,19 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
     <div className={'modes '+kind}>
       <Art kind={kind}/>
       {kind==='go'&&<Sizes t={t}/>}
-      <button className="cpu-entry" disabled={t.busy} onClick={()=>t.show('cpu')}><Bot/><span><b>CPUと対戦</b><small>ひとりで遊ぶ・強さは3段階</small></span></button>
-      <button className="coach-entry" disabled={t.busy} onClick={()=>t.show('coach')}><MessagesSquare/>
-        <span><b>解説付き練習</b><small>あなたとCPUの手を一手ずつ解説</small></span>
-      </button>
-      <button className="mode-friend" disabled={t.busy} onClick={()=>t.show('chooseFriend')}><UsersRound/>
-        <span><b>フレンドを招待</b><small>部屋番号なしで対戦{!player&&'・ログインが必要'}</small></span>
-      </button>
-      <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
-        <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
-      </button>
-      <button className="mode" disabled={t.busy} onClick={()=>t.startLocal()}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
+      <div className="mode-list">
+        <button className="cpu-entry" disabled={t.busy} onClick={()=>t.show('cpu')}><BotIcon/><span><b>CPUと対戦</b><small>ひとりで遊ぶ・強さは3段階</small></span></button>
+        <button className="coach-entry" disabled={t.busy} onClick={()=>t.show('coach')}><MessagesSquare/>
+          <span><b>解説付き練習</b><small>あなたとCPUの手を一手ずつ解説</small></span>
+        </button>
+        <button className="mode-friend" disabled={t.busy} onClick={()=>t.show('chooseFriend')}><UsersRound/>
+          <span><b>フレンドを招待</b><small>部屋番号なしで対戦{!player&&'・ログインが必要'}</small></span>
+        </button>
+        <button className="mode online" disabled={t.busy} onClick={t.create}>{t.busy?<LoaderCircle className="spin"/>:<Globe/>}
+          <span><b>部屋をつくる</b><small>部屋番号やQRコードで友だちを招待</small></span>
+        </button>
+        <button className="mode" disabled={t.busy} onClick={()=>t.startLocal()}><Smartphone/><span><b>1台で遊ぶ</b><small>この端末を交互に操作して対戦</small></span></button>
+      </div>
       <Notice text={t.error}/>
       <div className="mode-guides">
         <button className="link" onClick={()=>t.show('learn')}><GraduationCap size={20}/>チュートリアル</button>

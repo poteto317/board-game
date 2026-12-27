@@ -1,7 +1,7 @@
 import {leaveNotice} from '../Guest'
 import {usePlayer} from '../usePlayer'
 import {useState} from 'react'
-import {ArrowLeft,BookOpen,Globe,GraduationCap,History,MessagesSquare,Play,Smartphone,UsersRound} from 'lucide-react'
+import {ArrowLeft,BookOpen,Bot as BotIcon,Globe,GraduationCap,History,MessagesSquare,Play,Smartphone,UsersRound} from 'lucide-react'
 import {formats,roundName,seats,wind,type Format,type Seat} from '../../lib/mahjong/model'
 import type {Match} from '../../lib/mahjong/match'
 import {loadSession} from '../../lib/mahjong/storage'
@@ -9,7 +9,7 @@ import type {LocalMode,Session} from '../../lib/mahjong/session'
 import type {Level} from '../../lib/cpu/level'
 import {Modal} from '../Modal'
 import {Art} from '../Pieces'
-import {Bot,LevelPicker} from '../Solo'
+import {LevelPicker} from '../Solo'
 import {Notice} from '../Match'
 import type {useTable} from '../useTable'
 import {modeName} from './useMahjong'
@@ -55,11 +55,13 @@ function Pick({t}:MahjongProps){
         <Art kind="mahjong"/>
         <button onClick={()=>t.show('mj-yaku')}><BookOpen size={17}/>役一覧</button>
       </div>
-      <button className="cpu-entry" onClick={()=>t.show('mj-cpu')}><Bot/><span><b>CPUと対戦</b><small>CPU3人と打つ・強さは3段階</small></span></button>
-      <button className="coach-entry" onClick={()=>t.show('mj-coach')}><MessagesSquare/><span><b>解説付き練習</b><small>自分とCPUの一手をゆっくり確認</small></span></button>
-      <button className="mode-friend" onClick={()=>t.show('mj-friend')}><UsersRound/><span><b>フレンドを招待</b><small>友だちと2人で参加・残りはCPU</small></span></button>
-      <button className="mode online" onClick={()=>t.show('mj-room')}><Globe/><span><b>部屋をつくる</b><small>2〜4人・番号やQRでゲストも参加</small></span></button>
-      <button className="mode mj-shared" onClick={()=>t.show('mj-shared')}><Smartphone/><span><b>1台で遊ぶ</b><small>手牌を隠して端末を受け渡します</small></span></button>
+      <div className="mode-list">
+        <button className="cpu-entry" onClick={()=>t.show('mj-cpu')}><BotIcon/><span><b>CPUと対戦</b><small>CPU3人と打つ・強さは3段階</small></span></button>
+        <button className="coach-entry" onClick={()=>t.show('mj-coach')}><MessagesSquare/><span><b>解説付き練習</b><small>自分とCPUの一手をゆっくり確認</small></span></button>
+        <button className="mode-friend" onClick={()=>t.show('mj-friend')}><UsersRound/><span><b>フレンドを招待</b><small>友だちと2人で参加・残りはCPU</small></span></button>
+        <button className="mode online" onClick={()=>t.show('mj-room')}><Globe/><span><b>部屋をつくる</b><small>2〜4人・番号やQRでゲストも参加</small></span></button>
+        <button className="mode mj-shared" onClick={()=>t.show('mj-shared')}><Smartphone/><span><b>1台で遊ぶ</b><small>手牌を隠して端末を受け渡します</small></span></button>
+      </div>
       <div className="mode-guides">
         <button className="link" onClick={()=>t.show('mj-learn')}><GraduationCap size={20}/>チュートリアル</button>
         <button className="link" onClick={()=>t.show('mj-rules')}><BookOpen size={17}/>遊び方</button>

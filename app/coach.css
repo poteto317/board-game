@@ -1,11 +1,7 @@
-.modes .coach-entry,.solo-setup .coach-link{
+.solo-setup .coach-link{
   background:linear-gradient(115deg,#1d4144,#263646);border:1px solid #67ebcc4f;color:#91ffde
 }
-.modes .coach-entry{border-radius:16px;justify-content:flex-start;gap:14px;padding:14px 16px;text-align:left}
-.modes .coach-entry b{font-size:1.1rem}
-.modes .coach-entry small{display:block;color:#d3eee9;line-height:1.5;margin-top:4px;font-size:.875rem}
-.modes .coach-entry svg{flex:none;width:28px;height:28px}
-@media(hover:hover){.modes .coach-entry:hover,.coach-read:hover{filter:brightness(1.12)}}
+@media(hover:hover){.coach-read:hover{filter:brightness(1.12)}}
 .solo-setup.coach-setup{gap:18px}
 .coach-intro{display:flex;gap:10px;background:#1a343a;color:#e5faf5;border-radius:15px;padding:13px 14px;line-height:1.6}
 .coach-intro svg{color:#8bf4d4;flex:none;margin-top:3px}
@@ -74,7 +70,6 @@
   .match.solo.coached .match-heading .match-mode{border:0;padding:0}
   .coach-buttons button{font-size:.875rem;gap:3px}
   .coach-buttons .coach-back svg{display:none}
-  .modes .coach-entry b{font-size:1rem}
 }
 .coach-card[data-example=true]{
   --coach:#ffbc92;--coach-line:#ffb67b77;
