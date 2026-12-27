@@ -61,7 +61,7 @@ export async function device(width=390,height=844,member=false){
     }
   }
   await page.locator('.game-card').first().waitFor()
-  assert.equal(await page.locator('.game-card').count(),6)
+  assert.equal(await page.locator('.game-card').count(),7)
   if(member)assert.equal(await page.locator('.player-button.personal').count(),1)
   return page
 }

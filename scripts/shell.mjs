@@ -28,7 +28,7 @@ const notices=await Promise.all(libraries.map(async name=>{
   return name.slice(0,name.lastIndexOf('/'))+'\n\n'+await readFile('node_modules/'+name,'utf8')
 }))
 await writeFile('public/licenses.txt',notices.join('\n\n==================\n\n'))
-const files=['/offline.html','/cpu-v1.js','/review-v1.js','/hint-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/licenses.txt']
+const files=['/offline.html','/cpu-v1.js','/review-v1.js','/hint-v1.js','/app.webmanifest','/apple.png','/favicon.svg','/icon-192.png','/icon-512.png','/reversi.webp','/gomoku.webp','/go.webp','/shogi.webp','/chess.webp','/jigsaw-reef.webp','/jigsaw-garden.webp','/jigsaw-train.webp','/licenses.txt']
 const hash=createHash('sha256')
 for(const file of files)hash.update(await readFile('public'+file))
 const prefix='banbiyori-shell-'
