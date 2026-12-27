@@ -11,7 +11,7 @@ import {pushApi} from '../lib/push/api.ts'
 import {pushConfig,pushEndpoint,subscription,unseal} from '../lib/push/config.ts'
 import {targets} from '../lib/push/devices.ts'
 import {deliver,notifications} from '../lib/push/send.ts'
-import {games} from '../lib/game.ts'
+import {allGames} from '../lib/game.ts'
 
 const base='https://game.example'
 const token=n=>randomBytes(n).toString('base64url')
@@ -121,18 +121,18 @@ test('Only committed requests and private invitations dispatch, every game and n
   const id=(await send(b,{op:'list'},'friends',{},push)).contacts[0].id
   await send(c,{op:'accept',id},'friends',{},push)
   await send(b,{op:'accept',id},'friends',{},push)
-  const invite=(actor,kind)=>send(actor,{op:'invite',friendId:id,kind,edition:2},'room',{},push)
+  const invite=(actor,kind)=>send(actor,{op:'invite',friendId:id,kind,edition:2,mj:1},'room',{},push)
   await invite(c,'chess')
   await send(a,{op:'create',kind:'chess',edition:2},'room',{},push)
   assert.equal(calls.length,1)
-  for(const game of games){
+  for(const game of allGames){
     const first=await invite(a,game)
     assert.equal(first.http,200)
     assert.deepEqual(calls.at(-1),[b.tag,a.tag,{type:'invite',game}])
     await invite(a,game)
-    await send(b,{op:'declineInvite',inviteId:first.invitation.id},'room',{},push)
+    assert.equal((await send(b,{op:'declineInvite',inviteId:first.invitation.id,mj:1},'room',{},push)).http,200)
   }
-  assert.equal(calls.length,6)
+  assert.equal(calls.length,allGames.length+1)
   const failed=async()=>{throw Error('Provider unavailable')}
   assert.equal((await send(b,{op:'invite',kind:'go',friendId:id,edition:2},'room',{},failed)).http,200)
   assert.equal((await send(b,{op:'request',tag:c.tag},'friends',{},failed)).http,200)
