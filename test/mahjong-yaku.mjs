@@ -155,3 +155,13 @@ test('比較欄は公開中の自分の牌だけ。受け渡し、解説、古�
   assert.equal(visibleGuideHand(local),undefined)
   assert.equal(visibleGuideHand({...live,live:{seat:1,view:view(r,1)}}),undefined)
 })
+
+test('通信が途切れた部屋では比較を止め、再接続時は更新後の自席を表示。端末内の卓は圏外でも比較できる',()=>{
+  const r=deal(firstStart(inventory))
+  const local={session:{match:{round:r}},live:null,seat:0,curtain:false,frame:null,stale:false}
+  const room={...local,session:null,live:{seat:0,view:view(r,0)}}
+  assert.ok(visibleGuideHand(local,true))
+  assert.equal(visibleGuideHand(room,true),undefined)
+  const fresh=deal(firstStart(inventory.slice().reverse()))
+  assert.deepEqual(visibleGuideHand({...room,live:{seat:0,view:view(fresh,0)}},false)?.tiles,fresh.hands[0].tiles)
+})
