@@ -1,9 +1,9 @@
 import {useMemo,useRef,useState,type MouseEvent} from 'react'
-import {ArrowRight,BookOpen,Flag,House,LockKeyhole,LoaderCircle} from 'lucide-react'
+import {ArrowRight,BookOpen,LibraryBig,Flag,House,LockKeyhole,LoaderCircle} from 'lucide-react'
 import {levelNames} from '../../lib/cpu/level'
 import {formats,wind} from '../../lib/mahjong/model'
 import {undoIndex} from '../../lib/mahjong/session'
-import {view} from '../../lib/mahjong/view'
+import {view,visibleGuideHand} from '../../lib/mahjong/view'
 import {Notice} from '../Match'
 import {Controls,Rack} from './Controls'
 import {defaultNames,Felt} from './Felt'
@@ -11,6 +11,7 @@ import {Finish} from './Finish'
 import type {MahjongProps} from './Setup'
 import {modeName} from './useMahjong'
 import {Tile} from './Tile'
+import {YakuGuide} from './YakuGuide'
 
 function PlayArea({t}:MahjongProps){
   const {session,live,frame,seat,curtain,thinking}=t.mj
@@ -59,13 +60,18 @@ export function MahjongTable({t}:MahjongProps){
   const format=session?.match.format??live!.format
   const level=session?.level??live!.level
   const ended=!!session?.match.round.result||!!live?.view?.result
-  const revision=live?live.table+'-'+live.version:session?.id+'-'+session?.match.past.length+'-'+session?.match.log.steps.length+'-'+session?.frames.length
+  // Votes update the room, not the finished hand whose explanation is open.
+  const liveRevision=live?.view?.result?[live.round,live.view.number,live.view.honba].join(':'):live?.version
+  const revision=live?live.table+'-'+liveRevision:
+    [session?.id,session?.match.past.length,session?.match.log.steps.length,session?.frames.length].join('-')
   const last=useRef<{x:number;y:number;time:number;target:Element}|null>(null)
   function protect(e:MouseEvent){
     // Keyboard and accessibility activations separate two pointer gestures.
     if(e.detail===0){last.current=null;return}
     if(!(e.target instanceof Element))return
-    const target=e.target.closest('button')
+    // A click on the dialog backdrop can expose a discard button at
+    // exactly the same spot. Keep it in the table's gesture history.
+    const target=e.target.closest('button')??(e.target instanceof HTMLDialogElement?e.target:null)
     if(!target)return
     const old=last.current,x=e.clientX,y=e.clientY,time=performance.now()
     if(old&&time-old.time<420&&Math.hypot(x-old.x,y-old.y)<24&&old.target!==target){
@@ -80,7 +86,8 @@ export function MahjongTable({t}:MahjongProps){
       <div><h1>麻雀 <span>{formats[format]}</span></h1>
         <small>{live?live.invitation?'フレンド対戦':'部屋 '+live.code:modeName[mode]}{(session?.people??live?.people??4)<4?' ・ '+levelNames[level]:''}</small></div>
       <div>
-        <button className="mj-minor" onClick={()=>t.show('mj-rules')}><BookOpen size={17}/>遊び方</button>
+        <button className="mj-minor yk-open" onClick={()=>t.show('mj-yaku')}><LibraryBig size={17}/>役一覧</button>
+        <button className="mj-minor mj-rules" aria-label="遊び方" onClick={()=>t.show('mj-rules')}><BookOpen size={17}/><span>遊び方</span></button>
         {!ended&&!frame&&!t.mj.curtain&&<button className="mj-minor" disabled={t.busy} onClick={()=>t.show('mj-resign')}><Flag size={16}/>投了</button>}
         <button className="mj-minor" aria-label="麻雀からホームに戻る" disabled={t.busy} onClick={()=>{
           if(!frame&&(session?.match.done||live?.record))t.home()
@@ -93,5 +100,6 @@ export function MahjongTable({t}:MahjongProps){
       <button className="link" onClick={t.home}>ホームで確認</button></div>:saveFailed&&<div className="mj-warning">記録を保存できませんでした。<button className="link" onClick={t.mj.retry}>再試行</button></div>}
     {cpuFailed&&<div className="mj-warning">CPUの手を計算できませんでした。<button className="link" onClick={t.mj.retryCPU}>再試行</button></div>}
     {!t.mj.stale&&<PlayArea key={revision} t={t}/>}
+    {t.panel==='mj-yaku'&&<YakuGuide inGame hand={visibleGuideHand(t.mj)} close={()=>t.show(null)}/>}
   </main>
 }

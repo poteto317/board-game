@@ -51,10 +51,32 @@ try{
     assert.equal(await button(q,'待った').count(),0)
     assert.equal(await button(q,'ヒント').count(),0)
   }
+  const other=users[1]
+  const compare=async()=>{
+    const faces=sel=>other.locator(sel+' .mj-face').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')))
+    const tiles=await faces('.mj-rack')
+    assert.ok(tiles.length>=13)
+    assert.deepEqual(await faces('.yk-hand'),tiles)
+  }
+  const inspect=!denied&&!conflict
+  let moves=0
+  if(inspect){
+    other.on('request',request=>{
+      if(request.url().endsWith('/api/room')&&request.method()==='POST'&&request.postDataJSON()?.op==='move')moves++
+    })
+    await tap(other,'役一覧')
+    await other.locator('.yk-card').first().click()
+    await compare()
+  }
   await p.locator('.mj-rack button').first().click()
   await tap(p,'この牌を切る')
   await Promise.all(users.map(q=>q.locator('.mj-river .mj-face').first().waitFor()))
-  const other=users[1]
+  if(inspect){
+    await compare()
+    await tap(other,'対局へ戻る')
+    assert.equal(moves,0)
+    assert.equal(await other.locator('dialog.yk-index').count(),0)
+  }
   if(conflict)assert.equal(staleTicks,1,'Read the current version after a conflicting tick')
   if(denied)await other.locator('.room-storage-warning').waitFor()
   await leave(other)
