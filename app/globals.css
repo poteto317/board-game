@@ -17,6 +17,7 @@
 @import "./coach.css";
 @import "./mahjong/table.css";
 @import "./mahjong/study.css";
+@import "./mahjong/yaku.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
