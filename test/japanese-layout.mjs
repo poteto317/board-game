@@ -32,7 +32,7 @@ async function wide(n){
 try{
   await p.goto(url,{waitUntil:'domcontentloaded'})
   await p.waitForFunction(()=>typeof window.banbiyoriBack==='function'&&[...document.images].every(img=>img.complete&&img.naturalWidth>0))
-  assert.equal(await p.locator('.game-card').count(),5)
+  assert.equal(await p.locator('.game-card').count(),6)
   await shot('home')
   await wide('home')
   if(!wk){
