@@ -3,7 +3,12 @@ import { useState, useEffect, useRef } from 'react'
 import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import { useTable } from './useTable'
-import {titles, games, type Kind} from '../lib/game'
+import {CurrentHistory} from './mahjong/History'
+import {MahjongStudy} from './mahjong/Study'
+import {MahjongPanels} from './mahjong/Setup'
+import {MahjongTable} from './mahjong/Table'
+import {modeName} from './mahjong/useMahjong'
+import {titles, allGames, type Kind} from '../lib/game'
 import {Art,TicketArt} from './Pieces'
 import {Waiting,Install,useDevice} from './Share'
 import {Match,Notice} from './Match'
@@ -23,7 +28,7 @@ import {Practice} from './Practice'
 import {Tutorial} from './Tutorial'
 
 type Table=ReturnType<typeof useTable>
-const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分'}
+const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分',mahjong:'5〜45分'}
 
 function useSound(t:Table){
   const [enabled,setEnabled]=useState(()=>{
@@ -55,7 +60,7 @@ function useSound(t:Table){
     const source=c.createBufferSource()
     source.buffer=b;source.connect(c.destination);source.start()
   }
-  const ply=t.pos?.ply
+  const ply=t.pos?.ply??t.mj.ply
   useEffect(()=>{
     if(enabled&&ply!==undefined&&lastPly.current!==undefined&&ply>lastPly.current)tap(ply%2===0)
     lastPly.current=ply
@@ -90,20 +95,22 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
     </div>
     <FriendNews t={t} friends={friends}/>
     <section aria-label="ゲーム一覧" className="covers">
-      {games.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
+      {allGames.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
         <Art kind={kind}/>
         <span className="game-label">
-          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>1〜2人</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
+          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>{kind==='mahjong'?'1〜4人':'1〜2人'}</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
+    </section>
     <section className="join-section" aria-label="部屋に参加">
       <div className="join-copy"><TicketArt/><div><h2>部屋に参加</h2><p>友だちから届いた部屋番号を入力</p></div></div>
       <CodeForm t={t}/>
     </section>
-    </section>
     {!t.panel&&<Notice text={t.error}/>}
-    {(showResume||t.savedLocal||t.solos.length>0)&&<section className="resumes" aria-label="前回の対戦">
+    {(showResume||t.savedLocal||t.solos.length>0||t.mj.saved.length>0)&&<section className="resumes" aria-label="前回の対戦">
+      {t.mj.saved.map(s=><button key={s.id} className="link solo-continue" disabled={t.busy} onClick={()=>t.resumeMahjong(s)}>
+        <History size={18}/>麻雀・{modeName[s.mode]}を再開（{s.match.log.steps.length}手）</button>)}
       {t.solos.map(save=><button key={save.pos.kind+(save.coach?'coach':save.practice?'practice':'cpu')} className={'link solo-continue'+(save.coach?' coach-continue':save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.coach?'解説付き練習':save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
       {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
@@ -117,7 +124,11 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
-  if(p==='friends'||p==='notifications'||p==='chooseFriend')return <FriendDialog t={t} friends={friends}/>
+  if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend')return <FriendDialog t={t} friends={friends}/>
+  if(p==='mj-results')return <CurrentHistory t={t}/>
+  if(p==='mj-drill'||p==='mj-study'||p==='mj-daily')return <MahjongStudy key={p} t={t} close={dismiss}/>
+  if(p==='mj-learn')return <Tutorial initialKind="mahjong" close={dismiss} open={t.open}/>
+  if(p.startsWith('mj'))return <MahjongPanels key={p} t={t}/>
   if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
@@ -127,6 +138,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
   if(p==='cpu-list')return <SoloList t={t}/>
   if(p==='cpu'||p==='coach')return <SoloSetup key={p} t={t} coach={p==='coach'}/>
+  if(p==='help'&&t.mj.active)return <MahjongPanels t={t}/>
   if(p==='help')return <Modal title="ボードゲームの使い方" close={dismiss}><Help/></Modal>
   if(p==='install')return <Modal title="アプリを入れる" close={dismiss}><Install install={install}/></Modal>
   if(p==='join')return <Modal title="部屋に参加" close={dismiss}>
@@ -158,7 +170,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   </Modal>
   const leave=p==='leave'
   return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
-    <p>{leave?t.live?'部屋は閉じずに残ります。ホームから対戦に戻れます。':player?'対戦を中断して、アカウントに保存します。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
+    <p>{leave?t.live?t.roomFailed?'このタブのホームから戻れます。終了や再読み込みで席を失うことがあります。':'部屋は閉じずに残ります。ホームから対戦に戻れます。':player?'対戦を中断して、アカウントに保存します。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
     <Notice text={t.error}/>
     <div className="row"><button className="sub" onClick={dismiss}>キャンセル</button><button className={leave?'primary':'danger'} disabled={t.busy} onClick={leave?t.home:t.resign}>{leave?<><House size={18}/>戻る</>:<><Flag size={18}/>投了する</>}</button></div>
   </Modal>
@@ -177,7 +189,7 @@ function Game(){
   const [inbox,refreshInbox]=useState(0)
   function openInbox(){
     prompt(false)
-    if(t.pos)t.home()
+    if(t.active)t.home()
     t.show('friends')
     refreshInbox(n=>n+1)
     void friends.refresh()
@@ -187,7 +199,7 @@ function Game(){
     const open=(event:MessageEvent)=>{
       if(event.origin!==location.origin||event.data?.type!=='banbiyori-open-friends'||event.data.test)return
       // A notification never replaces an active board or form without consent.
-      if(t.pos||t.panel&&t.panel!=='friends'||friends.busy)prompt(true)
+      if(t.active||t.panel&&t.panel!=='friends'||friends.busy)prompt(true)
       else openInbox()
     }
     navigator.serviceWorker.addEventListener('message',open)
@@ -195,6 +207,7 @@ function Game(){
   })
   function goHome(){
     if(t.busy)return
+    if(t.mj.active&&(t.mj.session&&(!t.mj.session.match.done||t.mj.frame)||t.mj.live?.paired&&!t.mj.live.record)){t.show('mj-leave');return}
     if(t.pos&&!t.pos.outcome&&(!t.live||t.live.paired))t.show('leave')
     else t.home()
   }
@@ -203,30 +216,34 @@ function Game(){
       const dialogs=document.querySelectorAll('dialog[open]')
       const modal=dialogs[dialogs.length-1]
       if(modal){modal.dispatchEvent(new Event('cancel',{cancelable:true}));return true}
-      if(t.pos){goHome();return true}
+      if(t.active){goHome();return true}
       return false
     }
     return ()=>{delete window.banbiyoriBack}
   })
-  const waiting=t.live&&!t.live.paired
+  const waiting=t.online&&!t.online.paired
   return <div className="app">
     <header className="top">
-      <div className={'top-inner'+(!t.pos?' lobby-top':'')}>
+      <div className={'top-inner'+(!t.active?' lobby-top':'')}>
         <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>ボードゲーム</button>
         <nav aria-label="設定">
-          {!t.pos&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
-          {!t.pos&&<FriendButton t={t} friends={friends}/>}
-          {!t.pos&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
-          {!device.installed&&!t.pos&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
+          {!t.active&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
+          {!t.active&&<FriendButton t={t} friends={friends}/>}
+          {!t.active&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
+          {!device.installed&&!t.active&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
           <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
           <button className="icon" aria-label="ヘルプ" onClick={()=>t.show('help')}><CircleHelp/></button>
         </nav>
       </div>
     </header>
-    {waiting?(t.live?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
+    {t.online&&t.roomFailed&&<div className="room-storage-warning" role="alert">
+      <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
+      <button className="link" onClick={t.retryRoom}>再試行</button>
+    </div>}
+    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
     <Panels key={inbox} t={t} friends={friends} install={device.install}/>
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
-      <p>{t.pos?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{t.active?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}
