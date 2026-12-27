@@ -1,76 +1,138 @@
-import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
-const base=process.argv[2]||'http://127.0.0.1:8820/'
-const browser=await chromium.launch({channel:'chrome'})
-const errors=[]
-const click=(p,s)=>p.locator(s).first().click()
-const count=(p,n)=>p.getByText(n+'局',{exact:true}).first().waitFor()
-async function tab(ctx){
-  const p=await ctx.newPage()
-  p.setDefaultTimeout(13000)
-  p.on('pageerror',e=>errors.push(e.message))
-  await p.goto(base,{waitUntil:'domcontentloaded'})
-  await p.waitForFunction(()=>!!window.banbiyoriBack)
-  return p
-}
-async function lose(p,kind){
-  await click(p,'.solo-shortcut');await click(p,'.solo-game.'+kind)
-  await click(p,'.level.normal');await click(p,'.start-cpu')
-  await click(p,'.match-actions .row .sub:nth-child(2)');await click(p,'dialog .danger')
-  await p.locator('.result-link').waitFor()
-}
-async function reopen(p,n){
-  await p.reload({waitUntil:'domcontentloaded'})
-  await p.waitForFunction(()=>!!window.banbiyoriBack)
-  await click(p,'.results-open')
-  await count(p,n)
-}
-async function storage(idb,local){
-  const ctx=await browser.newContext()
-  await ctx.addInitScript(({idb,local})=>{
-    if(sessionStorage.enable)return
-    const unavailable=()=>{throw new DOMException('Storage disabled','SecurityError')}
-    if(!idb)Object.defineProperty(window,'indexedDB',{get:unavailable})
-    if(!local)Object.defineProperty(window,'localStorage',{get:unavailable})
-  },{idb,local})
-  const p=await tab(ctx)
-  await lose(p,'reversi')
-  if(!idb&&!local)await p.locator('.result-warning').waitFor()
-  await click(p,'.result-link');await count(p,1)
-  await reopen(p,idb||local?1:0)
-  assert.equal(await p.locator('.result-book .result-warning').count(),Number(!idb&&!local))
-  if(!idb&&local){
-    const id=await p.evaluate(()=>{
-      const k=Object.keys(localStorage).find(k=>k.startsWith('banbiyori-result-v1-'))
-      sessionStorage.enable='1'
-      return k
+import {randomUUID} from 'node:crypto'
+import {history} from './drill-fixtures.mjs'
+import {profileHeader} from '../lib/player/identity.ts'
+import {browser,url,errors,has,tap,remote} from './mahjong-browser-tools.mjs'
+
+// Only send a simulated platform identity to the local development server.
+assert.ok(!remote&&new URL(url).hostname==='127.0.0.1')
+const db='banbiyori-results'
+const old=['seat-000123','banbiyori-local-v1','banbiyori-seat-v1','banbiyori-result-v1-broken',
+  'banbiyori-mj-v1-result-old','banbiyori-mj-v1-cpu','banbiyori-drill-v1-question',
+  'banbiyori-drill-daily-v1-last','banbiyori-tutorial-v1-shogi','banbiyori-mj-v1-study']
+const keep=['banbiyori-hints','banbiyori-audio','banbiyori-settings-v1-go','unrelated']
+async function setup(member=false){
+  const ctx=await browser.newContext({serviceWorkers:'block',locale:'ja-JP',
+    extraHTTPHeaders:member?{'oai-authenticated-user-id':'test-'+randomUUID(),'oai-authenticated-user-email':'test@example.invalid'}:{}})
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===new URL(url).origin?r.continue():r.abort())
+  const other=await ctx.newPage()
+  await other.route(url+'old.html',r=>r.fulfill({contentType:'text/html',body:'old version'}))
+  await other.goto(url+'old.html')
+  await other.evaluate(async({db,old,keep})=>{
+    window.create=(name)=>new Promise((resolve,reject)=>{
+      const open=indexedDB.open(name,1)
+      open.onupgradeneeded=()=>open.result.createObjectStore('results').put('legacy','id')
+      open.onsuccess=()=>resolve(open.result)
+      open.onerror=()=>reject(open.error)
     })
-    assert.ok(id)
-    await reopen(p,1)
-    await p.waitForFunction(k=>!localStorage.getItem(k),id)
-    await reopen(p,1)
-    console.log('synchronous fallback imported into IndexedDB exactly once PASS')
-  }
+    for(const k of old)localStorage.setItem(k,'{malformed')
+    for(const k of keep)localStorage.setItem(k,'off')
+    window.legacy=await create(db)
+    const control=await create('control')
+    control.close()
+  },{db,old,keep})
+  const p=await ctx.newPage()
+  p.on('pageerror',e=>errors.push(e.message))
+  p.setDefaultTimeout(15000)
+  if(has('shell'))await p.route(url,r=>r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}))
+  return {ctx,other,p}
+}
+async function open(p){
+  await p.goto(url,{waitUntil:'domcontentloaded'})
+  await p.locator('.lobby').waitFor()
+}
+async function gone(p){
+  await p.waitForFunction(async name=>!(await indexedDB.databases()).some(d=>d.name===name),db)
+  await p.waitForFunction(keys=>keys.every(k=>localStorage.getItem(k)===null),old)
+  assert.deepEqual(await p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keep),keep.map(()=>'off'))
+  const value=await p.evaluate(async()=>{
+    const control=await create('control')
+    const item=control.transaction('results').objectStore('results').get('id')
+    return new Promise(resolve=>{item.onsuccess=()=>{control.close();resolve(item.result)}})
+  })
+  assert.equal(value,'legacy')
+}
+async function blocked(){
+  const {p,ctx,other}=await setup()
+  const requests=[]
+  p.on('request',r=>{if(r.url().includes('/api/player'))requests.push(r.method())})
+  await open(p)
+  await p.locator('.guest-cleanup').getByText(/待っています/).waitFor()
+  await tap(p,'オセロ')
+  await p.locator('dialog .cpu-entry').click()
+  await tap(p,'対戦を始める')
+  await p.locator('.cell.enabled').first().click()
+  await other.evaluate(()=>legacy.close())
+  await p.locator('.guest-cleanup').waitFor({state:'detached'})
+  await gone(other)
+  await tap(p,'投了')
+  await tap(p,'投了する')
+  await p.locator('.instant-replay').waitFor()
+  await tap(p,'ボードゲーム ホーム')
+  await other.evaluate(async({db,old})=>{
+    const conn=await create(db)
+    for(const k of old)localStorage.setItem(k,'old tab')
+    conn.close()
+    localStorage.removeItem('banbiyori-result-v1-broken')
+  },{db,old})
+  await gone(other)
+  assert.deepEqual(requests,[])
   await ctx.close()
-  console.log('IndexedDB',idb,'localStorage',local,'storage or warning PASS')
+  console.log('blocked IDB unblocks without losing the current board, late writes removed')
+}
+async function locked(key){
+  const {ctx,other,p}=await setup()
+  await other.evaluate(()=>legacy.close())
+  await p.addInitScript(key=>{
+    const original=window[key]
+    window.restore=()=>Object.defineProperty(window,key,{configurable:true,value:original})
+    Object.defineProperty(window,key,{configurable:true,get(){throw new DOMException('Storage disabled','SecurityError')}})
+  },key)
+  await open(p)
+  await p.locator('.guest-cleanup').getByText(/削除できません/).waitFor()
+  if(key==='localStorage'){
+    await other.waitForFunction(async name=>!(await indexedDB.databases()).some(d=>d.name===name),db)
+  }else await other.waitForFunction(keys=>keys.every(k=>localStorage.getItem(k)===null),old)
+  await p.evaluate(()=>restore())
+  await p.locator('.guest-cleanup button').click()
+  await p.locator('.guest-cleanup').waitFor({state:'detached'})
+  await gone(other)
+  await ctx.close()
+  console.log(key,'storage failure shown, retry succeeded')
+}
+async function member(){
+  const {ctx,other,p}=await setup(true)
+  const {tag}=await (await ctx.request.get(url+'api/player')).json()
+  const send=async data=>{
+    const r=await ctx.request.post(url+'api/player',{headers:{[profileHeader]:tag,Origin:new URL(url).origin},data})
+    assert.equal(r.status(),200)
+    return r.json()
+  }
+  await send({op:'start',name:'こはく'})
+  const match=history('reversi')
+  const row={key:'banbiyori-result-v1-'+match.id,revision:0,value:JSON.stringify(match)}
+  assert.deepEqual((await send({op:'save',entries:[row]})).saved,[true])
+  await other.evaluate(k=>{
+    legacy.close()
+    localStorage.setItem('banbiyori-player-mode','on')
+    localStorage.setItem(k,'different guest')
+  },row.key)
+  await open(p)
+  await p.locator('.player-button.personal').waitFor()
+  await gone(other)
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),row.key),null)
+  assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-player-mode')),'on')
+  await tap(p,'対戦成績')
+  await p.getByText('1局',{exact:true}).first().waitFor()
+  const {entries}=await send({op:'load',after:''})
+  assert.equal(entries.find(e=>e.key===row.key)?.value,row.value)
+  await ctx.close()
+  console.log('member startup cleaned the old device copy, preserved the account row with the same key')
 }
 try{
-  await storage(false,true)
-  await storage(true,false)
-  await storage(false,false)
-  const ctx=await browser.newContext()
-  const [a,b,c]=await Promise.all([tab(ctx),tab(ctx),tab(ctx)])
-  await click(c,'.results-open');await count(c,0)
-  await Promise.all([lose(a,'chess'),lose(b,'shogi')])
-  await count(c,2)
-  assert.equal(await c.locator('.counters .loss b').innerText(),'2')
-  await Promise.all([a,b,c].map(p=>reopen(p,2)))
-  await c.evaluate(()=>{
-    const broken='0'.repeat(32)
-    localStorage.setItem('banbiyori-result-v1-'+broken,'{missing')
-    localStorage.setItem('banbiyori-result-v1-'+'1'.repeat(32),JSON.stringify({id:broken}))
-  })
-  await reopen(c,2)
+  await blocked()
+  await locked('localStorage')
+  await locked('indexedDB')
+  await member()
   assert.deepEqual(errors,[])
-  console.log('two games at the same time, third tab updates, invalid entries ignored PASS')
 }finally{await browser.close()}
