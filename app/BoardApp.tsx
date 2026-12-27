@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
+import {CircleHelp, Settings, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
+import {HintsEnabled,SettingsDialog,useDeviceSwitch} from './Settings'
 import {GuestCleanup} from './GuestCleanup'
 import {leaveNotice,useGuestPractice} from './Guest'
 import { useTable } from './useTable'
@@ -32,10 +33,9 @@ import {Tutorial} from './Tutorial'
 type Table=ReturnType<typeof useTable>
 const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分',mahjong:'5〜45分'}
 
-function useSound(t:Table){
-  const [enabled,setEnabled]=useState(()=>{
-    try{return localStorage.getItem('banbiyori-audio')!=='off'}catch{return true}
-  })
+type DeviceSwitch=ReturnType<typeof useDeviceSwitch>
+function useSound(t:Table,sound:DeviceSwitch){
+  const {enabled}=sound
   const audio=useRef<AudioContext|null>(null)
   const lastPly=useRef<number|undefined>(undefined)
   useEffect(()=>{
@@ -68,11 +68,10 @@ function useSound(t:Table){
     lastPly.current=ply
   },[ply,enabled])
   function toggle(){
-    setEnabled(!enabled)
-    try{localStorage.setItem('banbiyori-audio',enabled?'off':'on')}catch{}
+    sound.toggle()
     if(!enabled)tap(true)
   }
-  return {enabled,toggle}
+  return {...sound,toggle}
 }
 function CodeForm({t}:{t:Table}){
   return <form className="join-form" onSubmit={e=>{e.preventDefault();t.join()}}>
@@ -179,14 +178,16 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
 }
 
 export default function BoardApp(){
-  return <><GuestCleanup/><PlayerGate><Game/></PlayerGate></>
+  const sound=useDeviceSwitch('banbiyori-audio')
+  const hints=useDeviceSwitch('banbiyori-hints')
+  return <><GuestCleanup/><PlayerGate><Game audio={sound} hints={hints}/></PlayerGate></>
 }
 
-function Game(){
+function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
   const t=useTable()
   useGuestPractice(t)
   const friends=useFriends(t)
-  const sound=useSound(t)
+  const sound=useSound(t,audio)
   const device=useDevice()
   const player=usePlayer()
   const [confirmFriends,prompt]=useState(false)
@@ -226,7 +227,7 @@ function Game(){
     return ()=>{delete window.banbiyoriBack}
   })
   const waiting=t.online&&!t.online.paired
-  return <div className="app">
+  return <HintsEnabled.Provider value={hints.enabled}><div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.active?' lobby-top':'')}>
         <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>ボードゲーム</button>
@@ -235,7 +236,7 @@ function Game(){
           {!t.active&&<FriendButton t={t} friends={friends}/>}
           {!t.active&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
           {!device.installed&&!t.active&&<button className="get-app" aria-label="アプリを入れる" onClick={()=>t.show('install')}><Download size={19}/><span>アプリを入れる</span></button>}
-          <button className="icon" aria-label={sound.enabled?'効果音をオフにする':'効果音をオンにする'} aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
+          <button className="icon" aria-label="設定" onClick={()=>t.show('settings')}><Settings/></button>
           <button className="icon" aria-label="ヘルプ" onClick={()=>t.show('help')}><CircleHelp/></button>
         </nav>
       </div>
@@ -245,11 +246,12 @@ function Game(){
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
     {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    <Panels key={inbox} t={t} friends={friends} install={device.install}/>
+    {t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
+      <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
       <p>{t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}
-  </div>
+  </div></HintsEnabled.Provider>
 }

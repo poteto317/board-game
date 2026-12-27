@@ -1,3 +1,4 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
 
@@ -6,6 +7,7 @@ const wk=process.argv.includes('webkit')
 const base=siteUrl
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?25000:10000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -23,7 +25,7 @@ async function resign(){
 
 const label=s=>p.getByText(s,{exact:true}).first().waitFor()
 const ply=n=>label(n+'手')
-const read=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-cpu-v1-'+k)),kind)
+const read=kind=>readGame(p,'banbiyori-cpu-v1-'+kind)
 const config=async(kind,l,side,quick=false)=>{
   if(quick){
     await click('.solo-shortcut')

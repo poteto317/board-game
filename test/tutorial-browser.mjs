@@ -1,3 +1,5 @@
+import {memberBook} from './member-book.mjs'
+import {packGame} from '../lib/player/suspended.ts'
 import {chromium,webkit} from 'playwright-core'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -39,7 +41,7 @@ async function enter(p,kind){
 const step=(p,id)=>click(p,'[data-lesson="'+id+'"]')
 const cell=i=>'.tutorial-board [data-idx="'+i+'"]'
 const tap=(p,i)=>click(p,cell(i))
-const progress=(p,kind)=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]'),tutorialPrefix+kind)
+const progress=(p,kind)=>p.evaluate(key=>JSON.parse((window.testBook??localStorage).getItem(key)||'[]'),tutorialPrefix+kind)
 
 async function solve(p,l,details=false){
   const key=l.pos.kind+'-'+l.id
@@ -88,6 +90,7 @@ async function solve(p,l,details=false){
 }
 async function complete(){
   const p=await device()
+  await memberBook(p)
   await p.goto(url)
   await p.locator('.game-card').first().waitFor()
   assert.equal(await button(p,'チュートリアル').count(),1,'ホームからの入口')
@@ -166,12 +169,15 @@ async function layout(){
 }
 async function practice(){
   const p=await device()
+  await memberBook(p)
   await p.goto(url)
-  const prior=JSON.stringify(localTurn(start('reversi'),{to:19}))
-  await p.evaluate(game=>{localStorage.setItem('banbiyori-local-v1',game);localStorage.setItem('banbiyori-audio','off')},prior)
+  const prior=packGame(localTurn(start('reversi'),{to:19}))
+  await p.evaluate(game=>{testBook.setItem('banbiyori-local-v1',game);localStorage.setItem('banbiyori-audio','off')},prior)
   await p.reload()
   await p.locator('.resumes').waitFor()
-  await button(p,'効果音をオンにする').waitFor()
+  await button(p,'設定').click()
+  assert.equal(await p.getByRole('switch',{name:'効果音'}).getAttribute('aria-checked'),'false')
+  await button(p,'閉じる').click()
   await enter(p,'chess')
   await step(p,'first')
   await tap(p,48)
@@ -227,10 +233,11 @@ async function practice(){
   await click(p,'.tutorial-next')
   await p.locator('[data-tutorial-id=diagonal]').waitFor()
   await button(p,'閉じる').click()
-  assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-local-v1')),prior)
+  assert.equal(await p.evaluate(()=>testBook.getItem('banbiyori-local-v1')),prior)
   assert.equal(await p.locator('.resumes').count(),1)
-  assert.deepEqual(await p.evaluate(prefix=>Object.keys(localStorage).filter(k=>!k.startsWith(prefix)).sort(),tutorialPrefix),
-    ['banbiyori-audio','banbiyori-local-v1'])
+  assert.deepEqual(await p.evaluate(prefix=>Object.keys(testBook).filter(k=>!k.startsWith(prefix)).sort(),tutorialPrefix),
+    ['banbiyori-local-v1'])
+  assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-audio')),'off')
   await click(p,'.resumes button')
   await p.locator('.board-frame.reversi').waitFor()
   assert.equal(await p.locator('.tutorial-open').count(),0)
@@ -250,13 +257,13 @@ async function denied(){
   await enter(p,'go')
   await step(p,'first')
   await solve(p,courses.go[0])
-  assert.match(await p.locator('.tutorial-sync').textContent(),/保存できません/)
+  assert.equal(await p.locator('.tutorial-sync[role=status]').count(),0)
   await button(p,'閉じる').click()
   await enter(p,'go')
-  assert.equal(await p.locator('.tutorial-row.finished').count(),1)
+  assert.equal(await p.locator('.tutorial-row.finished').count(),0)
   assert.deepEqual(await progress(p,'go'),[])
   await p.context().close()
-  console.log('blocked storage keeps this session usable')
+  console.log('guests can complete lessons without saving even if storage is disabled')
 }
 
 async function accounts(){
@@ -307,7 +314,7 @@ async function accounts(){
   await p.locator('.player-button.personal').waitFor()
   await enter(p,'chess')
   assert.equal(await p.locator('[data-lesson=first].finished').count(),1)
-  assert.deepEqual(await progress(p,'chess'),['double'])
+  assert.deepEqual(await progress(p,'chess'),[])
   await button(p,'閉じる').click()
   await enter(p,'go')
   assert.equal(await p.locator('[data-lesson=first].finished').count(),1)
@@ -330,7 +337,8 @@ async function shell(){
     await button(p,'閉じる').click()
   }
   await p.reload({waitUntil:'domcontentloaded'})
-  for(const kind of games)assert.deepEqual(await progress(p,kind),['first'])
+  await p.locator('.lobby').waitFor()
+  for(const kind of games)assert.deepEqual(await progress(p,kind),[])
   await p.context().close()
   console.log('installed shell offline, all 5 games OK')
 }

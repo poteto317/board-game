@@ -17,7 +17,7 @@ import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = MahjongPanel|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = MahjongPanel|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }

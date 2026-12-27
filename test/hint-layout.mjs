@@ -1,3 +1,4 @@
+import {memberBook,seedGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {checkPlaces,checkReason} from './places-check.mjs'
 import {hintPlaces} from '../lib/places.ts'
@@ -10,6 +11,7 @@ const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -29,7 +31,7 @@ const cases=[
 const sizes=[[320,640],[360,740],[390,844],[430,932],[765,1024],[844,390],[1360,900]]
 const issues=[],layout=[]
 const cell=i=>click('main .cell.enabled[data-idx="'+i+'"]')
-const saved=()=>p.evaluate(()=>JSON.stringify(localStorage))
+const saved=()=>p.evaluate(()=>JSON.stringify(testBook))
 async function measure(name,dialog){
   for(const [width,height] of wk?[[375,812],[844,390]]:sizes){
     await p.setViewportSize({width,height})
@@ -64,10 +66,10 @@ try{
     const pos=t.pos,kind=pos.kind,advice=suggest(pos)
     const key='banbiyori-practice-v1-'+kind
     const value=practice(pos,{human:pos.turn,level:'hard'})
-    await p.evaluate(([key,value])=>{
-      for(const k of Object.keys(localStorage))if(k.startsWith('banbiyori-practice-v1-'))localStorage.removeItem(k)
-      localStorage.setItem(key,JSON.stringify({...value,updated:Date.now()}))
-    },[key,value])
+    await p.evaluate(()=>{
+      for(const k of Object.keys(testBook))if(k.startsWith('banbiyori-practice-v1-'))testBook.removeItem(k)
+    })
+    await seedGame(p,key,{...value,updated:Date.now()})
     await p.setViewportSize({width:390,height:844})
     await p.reload({waitUntil:'domcontentloaded'})
     await click('.practice-continue')
@@ -133,7 +135,7 @@ try{
       assert.match(await $('.turn-row h2').innerText(),/あなたの勝ち/)
     }else{
       await $('.hint-button:enabled').waitFor()
-      const practice=await p.evaluate(key=>JSON.parse(localStorage.getItem(key)),key)
+      const practice=await p.evaluate(key=>JSON.parse(testBook.getItem(key)),key)
       assert.equal(practice.line.steps[0].to,a.to)
     }
   }

@@ -1,3 +1,4 @@
+import {useHintDisplay} from '../Settings'
 import {useState} from 'react'
 import {Compass,Lightbulb,Undo2} from 'lucide-react'
 import {actionNames,furiten,waits,type Option} from '../../lib/mahjong/actions'
@@ -47,7 +48,7 @@ export function WaitInfo({v}:{v:View}){
 type ControlProps={v:View;act:(k:string)=>void;solo:boolean;disabled:boolean;undo?:()=>void;guide?:GuideControl}
 export function Controls({v,act,solo,disabled,undo,guide}:ControlProps){
   const [chosen,choose]=useState<Pick>()
-  const [hint,showHint]=useState<Advice>()
+  const [enabled,hint,showHint]=useHintDisplay<Advice|undefined>(undefined)
   const [marked,mark]=useState<Mark>()
   const point=guide&&marked
   const selected=(type:'discard'|'riichi')=>v.options.find(o=>o.type===type&&o.tile===chosen?.tile&&o.drawn===chosen?.drawn)
@@ -59,7 +60,7 @@ export function Controls({v,act,solo,disabled,undo,guide}:ControlProps){
     <div className="mj-hand-head">
       <b>{v.options.length?v.responding?'鳴き・ロンの選択':v.own.riichi?'リーチ中':'あなたの手番':'あなたの手牌'}</b>
       <div>{solo&&undo&&<button disabled={disabled} className="mj-minor" onClick={undo}><Undo2 size={16}/>待った</button>}
-        {solo&&!!v.options.length&&<button disabled={disabled} className="mj-minor"
+        {enabled&&solo&&!!v.options.length&&<button disabled={disabled} className="mj-minor"
           onClick={()=>{mark(undefined);showHint(hint?undefined:advise(v))}}>
           <Lightbulb size={16}/>{hint?'閉じる':'ヒント'}</button>}
         {guide&&<button className="mj-minor hg-open" onClick={guide.open}><Compass size={16}/>手牌ガイド</button>}

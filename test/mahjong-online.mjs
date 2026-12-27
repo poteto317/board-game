@@ -59,6 +59,11 @@ try{
   const recover=Promise.withResolvers()
   const p=await device()
   const users=[p]
+  await tap(p,'設定')
+  const hints=p.getByRole('switch',{name:'ヒント',exact:true})
+  await hints.click()
+  assert.equal(await hints.getAttribute('aria-checked'),'false')
+  await tap(p,'閉じる')
   await tap(p,'麻雀')
   await p.locator('dialog .mode.online').click()
   await tap(p,count+'人')
@@ -115,6 +120,8 @@ try{
   const faces=(q,selector)=>q.locator(selector+' .mj-face').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')))
   const observer=users[3]
   if(observer){
+    assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-hints')),'off')
+    assert.equal(await observer.evaluate(()=>localStorage.getItem('banbiyori-hints')),null)
     await tap(p,'手牌ガイド')
     if(await p.locator('.hg-mark-btn').count()){
       assert.deepEqual(await faces(p,'.hg-strip'),await faces(p,'.mj-rack'))
@@ -199,23 +206,35 @@ try{
     assert.equal(await other.locator('dialog.yk-index').count(),0)
   }
   if(conflict)assert.equal(staleTicks,1,'Read the current version after a conflicting tick')
-  if(denied)await other.locator('.room-storage-warning').waitFor()
+  assert.equal(await other.locator('.room-storage-warning').count(),0)
   await leave(other)
   await other.getByRole('button',{name:/麻雀・部屋/}).click()
   await other.locator('.mj-river .mj-face').first().waitFor()
-  if(denied){
-    await other.evaluate(()=>{window.storageRestored=true})
-    await other.locator('.room-storage-warning button').click()
-    await other.locator('.room-storage-warning').waitFor({state:'detached'})
-    await other.reload({waitUntil:'domcontentloaded'})
-    await other.locator('.mj-river .mj-face').first().waitFor()
-    const keys=await other.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('banbiyori-seat-v1'))).sort())
-    assert.deepEqual(keys,['code','expires','game','table','token'])
-  }
   await bounds(other,'online')
+  const away=has('away')
+  if(away)await leave(p)
   await tap(other,'投了')
   await tap(other,'投了する')
-  for(const q of users)await q.locator('.mj-finish').waitFor()
+  if(away){
+    await other.locator('.mj-finish').waitFor()
+    await p.locator('.resumes button').click()
+    await p.locator('.mj-finish,.lobby .notice').first().waitFor()
+    assert.equal(await p.locator('.mj-finish,.mj-table,.resumes button').count(),0)
+    assert.match(await p.locator('.lobby .notice').innerText(),/終了/)
+    assert.equal(new URL(p.url()).searchParams.has('room'),false)
+    console.log('no Mahjong record after leaving the table')
+  }
+  for(const q of users){
+    if(away&&q===p)continue
+    await q.locator('.mj-finish').waitFor()
+    assert.deepEqual(await q.evaluate(()=>Object.keys(localStorage).filter(k=>/^(seat-|banbiyori-(?:seat|mj)-)/.test(k))),[])
+    await tap(q,'ホームへ')
+    await q.locator('.lobby').waitFor()
+    assert.equal(await q.locator('.resumes button').count(),0)
+  }
+  await other.reload({waitUntil:'domcontentloaded'})
+  await other.locator('.lobby').waitFor()
+  assert.equal(await other.locator('.mj-rack,.resumes button').count(),0)
   assert.deepEqual(errors,[])
   console.log('PASS',wk?'WebKit':'Chrome',count,'guests, link and number, seats, discard, reconnect and result')
 }finally{await browser.close()}

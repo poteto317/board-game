@@ -1,4 +1,5 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
+import {useHintDisplay} from '../Settings'
 import {ArrowLeft,ArrowRight,Check,Lightbulb,RotateCcw} from 'lucide-react'
 import type {Attempt} from '../../lib/training/track'
 import {grade,topicNames,type Problem,type Topic} from '../../lib/mahjong/study'
@@ -15,7 +16,8 @@ const cue:Record<Topic,string>={
 type Props={p:Problem;record:(outcome:Attempt,retry:boolean)=>void;next?:()=>void;back:()=>void}
 export function Quiz({p,record,next,back}:Props){
   const [pick,choose]=useState<{tile:string;index:number}>()
-  const [hint,reveal]=useState(false)
+  const [enabled,hint,reveal]=useHintDisplay(false)
+  const usedHint=useRef(false)
   const [result,set]=useState<Attempt>()
   const [retry,again]=useState(false)
   const v=p.position
@@ -24,26 +26,27 @@ export function Quiz({p,record,next,back}:Props){
   const names=defaultNames(v.seat).map((n,i)=>i===v.seat?n:'相手 '+(i<v.seat?i+1:i))
   function answer(){
     if(!pick||result)return
-    const outcome=grade(p,pick.tile)?hint?'hint':'solo':'miss'
+    const outcome=grade(p,pick.tile)?usedHint.current?'hint':'solo':'miss'
     record(outcome,retry)
     set(outcome)
   }
   function reset(){
     choose(undefined)
     set(undefined)
+    usedHint.current=false
     reveal(false)
     again(true)
   }
   return <div className="mj-quiz">
     <div className="mj-prompt"><b>{p.played?'あなたの対局':'例題'}・{topicNames[p.topic]}</b>
-      <button disabled={!!result} className="link" onClick={()=>reveal(true)}><Lightbulb size={17}/>ヒント</button>
+      {enabled&&<button disabled={!!result} className="link" onClick={()=>{usedHint.current=true;reveal(true)}}><Lightbulb size={17}/>ヒント</button>}
     </div>
     <p>{cue[p.topic]}</p>
     <Felt v={v} names={names}/>
     <Melds melds={v.own.melds}/>
     <Rack v={v} selected={pick?.index} pick={choose} hint={hint||showing?p.best.option:undefined} locked={!!result}/>
     {result?<div className={'mj-feedback '+(solved?'good':'miss')} role="status">
-      <b>{solved?<><Check size={17}/>{retry?'解き直しで正解！':hint?'ヒントで正解！':'正解！'}</>:
+      <b>{solved?<><Check size={17}/>{retry?'解き直しで正解！':result==='hint'?'ヒントで正解！':'正解！'}</>:
         showing?'おすすめの手':name(pick!.tile)+'より良い選択があります。'}</b>
       {showing?<Comparison p={p} choice={pick?.tile}/>:cue[p.topic]}
     </div>:<div className="mj-prompt" aria-live="polite">
