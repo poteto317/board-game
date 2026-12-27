@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,useSyncExternalStore} from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Check,ChevronDown,Info,Play,RotateCcw,Sparkles,Trophy} from 'lucide-react'
 import {titles,type Kind} from '../lib/game'
@@ -6,7 +6,8 @@ import type {Question} from '../lib/drill/questions'
 import type {MatchCount} from '../lib/training/reviewIndex'
 import {topicInfo} from '../lib/training/topics'
 import {goals,progress,visibleSlots,type Day,type Goal} from '../lib/training/daily'
-import {storeMenu,volatileMenu,watchDaily} from '../lib/training/dailyStore'
+import {usePlayer} from './usePlayer'
+import {storeMenu} from '../lib/training/dailyStore'
 import {makeMenu,type Task} from '../lib/training/menu'
 import {trainingBook} from './useDrills'
 import {useJournal,useToday} from './useDaily'
@@ -25,7 +26,7 @@ export function DailyMenu(props:Props){
 function Plan({kind,date,items,matches,t,chooseSeat}:Props&{date:string}){
   const journal=useJournal(kind)
   const [run,begin]=useState<Run>()
-  const warning=useSyncExternalStore(watchDaily,()=>volatileMenu(kind),()=>false)
+  const player=usePlayer()
   const {day,tasks}=useMemo(()=>makeMenu(kind,date,journal,trainingBook(items),matches),[date,kind,journal,items,matches])
   const steps=visibleSlots(day).map(slot=>({slot,task:tasks.find(t=>t.id===slot.id)!}))
   const personal=steps.filter(s=>s.task.personal).length
@@ -44,7 +45,7 @@ function Plan({kind,date,items,matches,t,chooseSeat}:Props&{date:string}){
   }
   return <section className="daily-plan" aria-label={titles[kind]+'の練習メニュー'}>
     <GoalCard day={day} target={target}/>
-    {warning&&<p role="alert" className="drill-alert">進み具合を保存できません。この画面を開いている間だけ記録します。</p>}
+    {!player&&<p className="drill-caption">ゲストの目標と進み具合は、この練習を閉じると消えます。</p>}
     <button className={(status.achieved?'sub':'primary')+' daily-start'} onClick={()=>start(remaining.length?remaining:steps.map(s=>s.task))}>
       {status.achieved?<><RotateCcw size={18}/>今日の問題をおさらい</>:<><Play size={17} fill="currentColor"/>
         {steps.some(s=>s.slot.first)?'続きから練習':'練習を始める'}（{remaining.length}問）</>}
@@ -69,7 +70,7 @@ function Plan({kind,date,items,matches,t,chooseSeat}:Props&{date:string}){
       <p>ゲーム別に、要復習の手、繰り返すミス、最近の悪手率や自力正解率が悪くなったテーマを優先します。改善したテーマは間隔をあけておさらいします。</p>
       <p>正解するまで挑戦してください。ヒントや解き直しで正解しても1問。解答を見ただけの場合とスキップは未達成です。自力正解はその日の最初の挑戦で、ヒントなしで正解した数です。</p>
       <p>メニューにある自分の問題は「次の一手」や重点練習から解いても進みます。基礎問題は弱点分析や改善グラフに混ざりません。</p>
-      <p>この端末の午前0時に新しい日になります。目標は翌日も同じです。新しい棋譜が増えると、未挑戦の問題を選び直します。</p>
+      <p>この端末の午前0時に新しい日になります。ログイン中は目標を翌日に引き継ぎます。新しい棋譜が増えると、未挑戦の問題を選び直します。</p>
     </details>
     {run&&createPortal(<Round questions={run.questions} t={t} focused daily={{day,ids:run.ids}} close={()=>begin(undefined)}/>,document.body)}
   </section>

@@ -1,3 +1,4 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {checkPlaces} from './places-check.mjs'
 import {positionOf} from '../lib/drill/questions.ts'
@@ -14,6 +15,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?25000:10000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -24,7 +26,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.drill-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}
@@ -51,26 +53,12 @@ async function input(a){
   if(await $('.answering .confirm-point button:enabled').count())await click('.answering .confirm-point button:enabled')
   if(await $('.shogi-choice').count())await click('.shogi-choice .'+(a.promotion?'primary':'sub'))
 }
-// A staged result is moved to IndexedDB asynchronously. Compare the
-// complete logical record before and after, regardless of the storage tier.
+// Solving an exercise must not change any of the account's match rows.
 const saved=()=>p.evaluate(async()=>{
-  const data=Object.fromEntries(Object.entries(localStorage).filter(([k])=>!k.startsWith('banbiyori-drill-')))
-  const db=await new Promise((resolve,reject)=>{
-    const request=indexedDB.open('banbiyori-results')
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>resolve(request.result)
-  })
-  try{
-    const rows=await new Promise((resolve,reject)=>{
-      const request=db.transaction('matches','readonly').objectStore('matches').getAll()
-      request.onerror=()=>reject(request.error)
-      request.onsuccess=()=>resolve(request.result)
-    })
-    for(const row of rows)data['banbiyori-result-v1-'+row.id]=JSON.stringify(row)
-    return data
-  }finally{db.close()}
+  const data=Object.fromEntries(Object.entries(testBook).filter(([k])=>!k.startsWith('banbiyori-drill-')))
+  return data
 })
-const state=q=>p.evaluate(key=>localStorage.getItem('banbiyori-drill-v1-'+key),q.key)
+const state=q=>p.evaluate(key=>testBook.getItem('banbiyori-drill-v1-'+key),q.key)
 const shown=async q=>{
   const pos=positionOf(q)
   await $('.drill-meta').waitFor()
@@ -113,7 +101,7 @@ try{
     assert.equal(await $('.drill-branch').count(),0)
     await back()
   }
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('banbiyori-drill-')||k.startsWith('banbiyori-result-')).length),0)
+  assert.equal(await p.evaluate(()=>Object.keys(testBook).filter(k=>k.startsWith('banbiyori-drill-')||k.startsWith('banbiyori-result-')).length),0)
   const shared={...history('chess'),mode:'shared',level:undefined,side:0}
   const clean={...history('gomoku',[112,113]),at:Date.now()+10}
   const older={...history('reversi'),line:undefined}
@@ -238,7 +226,7 @@ try{
     assert.deepEqual(await saved(),snapshot)
     await click('.practice-dialog .start-cpu')
     await $('.match.chess.solo').waitFor()
-    const resumed=await p.evaluate(()=>JSON.parse(localStorage.getItem('banbiyori-practice-v1-chess')))
+    const resumed=await readGame(p,'banbiyori-practice-v1-chess')
     assert.deepEqual(resumed.pos,JSON.parse(JSON.stringify(positionOf(white))))
     assert.equal(resumed.cpu.human,0)
     assert.equal(resumed.history.length,0)

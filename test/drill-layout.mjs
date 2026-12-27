@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {records,history} from './drill-fixtures.mjs'
 import {chromium,webkit,devices} from 'playwright-core'
@@ -10,6 +11,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?25000:10000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -20,7 +22,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.drill-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}

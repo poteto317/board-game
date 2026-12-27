@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {records,history} from './drill-fixtures.mjs'
 import {chromium,webkit,devices} from 'playwright-core'
@@ -10,6 +11,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?25000:10000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -20,7 +22,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.drill-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}
@@ -36,7 +38,7 @@ const start=async()=>{
 }
 
 // Verify that cancelled or failed work cannot add a stale question to a
-// different collection and that a full storage area cannot lose the game.
+// different collection and that a failed save cannot lose the game.
 await p.addInitScript(()=>{
   window.trials={held:0,stopped:0,running:0,peak:0,started:0}
   const native=window.Worker
@@ -61,11 +63,7 @@ await p.addInitScript(()=>{
       super.terminate()
     }
   }
-  const set=Storage.prototype.setItem
-  Storage.prototype.setItem=function(k,v){
-    if(k.startsWith('banbiyori-drill-'))throw new DOMException('No space for mark','QuotaExceededError')
-    return set.call(this,k,v)
-  }
+  window.failTestSave=true
 })
 const choose=k=>click('.drill-library .result-game.'+k)
 const done=async()=>{
@@ -89,13 +87,13 @@ try{
   await click('.drill-skip')
   assert.ok((await wrongTurn()).includes('4手目'))
   await click('.drill-reveal')
-  await $('.drill-alert').waitFor()
+  await $('.player-button i[data-status=retry]').waitFor({state:'attached'})
   await back()
   await click('.drill-redo')
   assert.ok((await wrongTurn()).includes('4手目'))
   await click('.drill-view .answering .cell[data-idx="9"]')
   await $('.drill-verdict.right').waitFor()
-  await $('.drill-alert').waitFor()
+  await $('.player-button i[data-status=retry]').waitFor({state:'attached'})
   await back()
   assert.equal(await $('.drill-redo').count(),0)
   assert.match(await $('.drill-pack strong').innerText(),/1 \/ 3/)
@@ -123,14 +121,14 @@ try{
   assert.match(await $('.training-summary').innerText(),/1 \/ 2回/)
   await click('.train-theme')
   await click('.drill-reveal')
-  await $('.drill-alert').waitFor()
+  await $('.player-button i[data-status=retry]').waitFor({state:'attached'})
   await back()
   await $('.review-focus').waitFor()
   assert.deepEqual(await $('.training-totals strong').allTextContents(),['1局','3手','33%'])
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
+  assert.equal(await p.evaluate(()=>Object.keys(testBook).filter(k=>k.startsWith('banbiyori-drill-')).length),0)
   await back()
   await click('.results-open');await $('.result-scope span').waitFor()
   assert.equal(await $('.result-scope span').innerText(),'20局')
   assert.deepEqual(errors,[]);assert.deepEqual(api,[])
-  console.log('Drill PASS: cancelled scan, damaged record, storage full, in-memory training stats, skipped and retried, single worker, 30 questions, cached index, original 20 games')
+  console.log('Drill PASS: cancelled scan, damaged record, offline account, pending training stats, skipped and retried, single worker, 30 questions, cached index, original 20 games')
 }finally{await local?.disconnect();await browser.close()}

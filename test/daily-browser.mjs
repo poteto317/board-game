@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {records,history,own} from './drill-fixtures.mjs'
 import {games} from '../lib/game.ts'
@@ -12,6 +13,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},isMobile:true,viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo'})
+await memberBook(p)
 p.setDefaultTimeout(base.startsWith("https:")?65000:45000)
 p.setDefaultNavigationTimeout(120000)
 const errors=[],api=[]
@@ -23,7 +25,7 @@ const click=s=>$(s).first().click()
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack&&document.querySelector('.weakness-open'))
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 const seed=async rows=>{
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},rows)
   await reload()
 }
 const back=async()=>{assert.ok(await p.evaluate(()=>window.banbiyoriBack()))}
@@ -50,25 +52,12 @@ async function input(a){
   if(await $('.answering .confirm-point button:enabled').count())await click('.answering .confirm-point button:enabled')
   if(await $('.shogi-choice').count())await click('.shogi-choice .'+(a.promotion?'primary':'sub'))
 }
-const stat=q=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
+const stat=q=>p.evaluate(k=>JSON.parse(testBook.getItem('banbiyori-drill-stats-v1-'+k)),q.key)
 const original=async()=>p.evaluate(async()=>{
-  const data=Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
-  const db=await new Promise((resolve,reject)=>{
-    const request=indexedDB.open('banbiyori-results')
-    request.onerror=()=>reject(request.error)
-    request.onsuccess=()=>resolve(request.result)
-  })
-  try{
-    const rows=await new Promise((resolve,reject)=>{
-      const request=db.transaction('matches','readonly').objectStore('matches').getAll()
-      request.onerror=()=>reject(request.error)
-      request.onsuccess=()=>resolve(request.result)
-    })
-    for(const row of rows)data['banbiyori-result-v1-'+row.id]=JSON.stringify(row)
-    return data
-  }finally{db.close()}
+  const data=Object.fromEntries(Object.entries(testBook).filter(([k])=>k.startsWith('banbiyori-')&&!k.startsWith('banbiyori-drill-')))
+  return data
 })
-const raw=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-drill-daily-v1-'+k)),kind)
+const raw=kind=>p.evaluate(k=>JSON.parse(testBook.getItem('banbiyori-drill-daily-v1-'+k)),kind)
 const plan=async kind=>(await raw(kind)).days[0]
 const meters=()=>$('.daily-goal [role=progressbar]').getAttribute('aria-valuenow')
 const open=async()=>{
@@ -78,7 +67,7 @@ const open=async()=>{
 const pick=async kind=>{
   await click('.weakness-dialog .result-game.'+kind)
   await $('.training.'+kind+' .daily-plan').waitFor()
-  await p.waitForFunction(k=>!!localStorage.getItem('banbiyori-drill-daily-v1-'+k),kind)
+  await p.waitForFunction(k=>!!testBook.getItem('banbiyori-drill-daily-v1-'+k),kind)
 }
 const target=n=>click('.daily-goals [data-goal="'+n+'"]')
 const nextDay=async date=>{
@@ -171,7 +160,7 @@ async function starters(){
   }
   assert.equal(await $('.daily-badge.complete').count(),5)
   assert.deepEqual(await original(),{})
-  assert.equal(await p.evaluate(()=>Object.keys(localStorage).filter(k=>/banbiyori-drill-(stats-)?v1/.test(k)).length),0)
+  assert.equal(await p.evaluate(()=>Object.keys(testBook).filter(k=>/banbiyori-drill-(stats-)?v1/.test(k)).length),0)
   await top()
   await shot('starter-done')
   await back()
@@ -339,16 +328,11 @@ async function crossEntry(){
   await $('.daily-task[data-source=basic]').waitFor()
   await back()
   await p.evaluate(()=>{
-    localStorage.setItem('banbiyori-drill-daily-v1-go','{')
-    const set=Storage.prototype.setItem
-    Storage.prototype.setItem=function(k,v){
-      if(k.startsWith('banbiyori-drill-daily-v1-'))throw new DOMException('Full','QuotaExceededError')
-      set.call(this,k,v)
-    }
+    testBook.setItem('banbiyori-drill-daily-v1-go','{')
   })
+  await reload()
   await open()
   await click('.weakness-dialog .result-game.go')
-  await $('.training.go .daily-plan .drill-alert').waitFor()
   await target(5)
   assert.equal(await $('.daily-task').count(),5)
   await click('.daily-start')
@@ -356,7 +340,7 @@ async function crossEntry(){
   await back()
   assert.equal(await $('.daily-task.attempted').count(),1)
   await back()
-  console.log('Daily from next move and focus, duplicate, unreadable record, shared seat change, unavailable storage PASS')
+  console.log('Daily from next move and focus, duplicate, unreadable record, shared seat change, recovery from an unreadable daily plan PASS')
 }
 try{
   await start()
