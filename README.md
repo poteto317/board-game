@@ -10,11 +10,14 @@
 - 「1台で遊ぶ」は端末を交互に操作します。オフラインでも利用できます。Webアプリはオンラインでの初回読み込みが必要です。
 - チェスの昇格先は4種類です。同一局面3回と50手ルールは自動で引き分けとします。五目並べは禁じ手なし、5個以上をつないだ側が勝ちです。
 
-### 麻雀（1.17）
+### 麻雀（1.18）
 
 4人で打つリーチ麻雀です。最初は短い「一局戦」を選び、「チュートリアル」から「解説付き練習」の順で遊ぶと、牌の読み方や打牌の理由を確かめながら進められます。通信なしでもCPU戦、1台での対戦、学習ができます。
 
 - **遊び方**　自分の番に手牌を押して選び直し、「この牌を切る」で確定します。右端の「ツモ」は新しく引いた牌です。金色の枠と牌の絵でヒントを示します。リーチできる牌には下線が付き、選ぶと宣言ボタンが現れます。他の席を押すと捨て牌、鳴き、ドラを拡大できます。
+- **役一覧**　麻雀の選択画面か対局中の「役一覧」を押します。「基本の形」で牌の読み方を確認し、「入門」で最初の8役に絞れます。全43項目を翻数順に掲載し、役名や読み、通称で検索できます。役の条件と鳴いたときの翻数も確認できます。
+- **牌の見本**　★は注目する組、▼は最後の1枚です。「あと1枚」でその牌を隠し、「完成形」で戻せます。天和は最初の配牌を表示します。ドラ・赤ドラ・裏ドラは「ドラ」で確認できます。局の結果や牌譜の役名から直接解説を開けます。
+- **対局中の確認**　自分に見えている手牌と見本を見比べられます。手渡し中や一手ずつの解説中は比較欄を隠します。端末内のCPUは閲覧中に一時停止します。オンラインの卓はそのまま進みます。
 - **対戦相手**　1人ならCPU3人と打ちます。「やさしい」「ふつう」「強い」と初期の席を選べます。1台で遊ぶ場合と番号・リンクの部屋では2〜4人が参加できます。1台では手牌を伏せて端末を渡します。部屋は人数がそろうと開始します。フレンド招待は2人で、どの場合も空席をCPUが担当します。
 - **学習**　チュートリアルは7章37問です。牌の種類、上がりの形、打牌、役、鳴きとリーチ、フリテンと守り、点数の順に学べます。目次から好きな問題に移れます。解説付き練習では「打つ前へ」「打った後へ」で局面を見比べ、「次へ」で進みます。CPUはその席に見える情報だけで選びます。他家の秘密の手牌は説明にも出しません。
 - **中断と成績**　CPU戦、解説付き練習、牌譜からの練習、1台での対戦は別々に中断できます。1位を勝ち、同点首位を引き分け、ほかを負けとします。投了者は4位で、直前の持ち点で残りの順位を決めます。成績の単位は対局全体です。解説と牌譜からの練習は「練習」に集計します。1台で遊んだ対局は履歴から自分の席を選びます。
@@ -218,7 +221,8 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## 確認方法
 
-- `node --experimental-strip-types --test test/mahjong-rules.mjs test/mahjong-engine.mjs test/mahjong-cpu.mjs test/mahjong-study.mjs test/mahjong-rooms.mjs test/mahjong-lessons.mjs` で麻雀のルール、精算、CPU、学習、対戦部屋、教材を検証します。
+- `node --experimental-strip-types --test test/mahjong-rules.mjs test/mahjong-engine.mjs test/mahjong-cpu.mjs test/mahjong-study.mjs test/mahjong-rooms.mjs test/mahjong-lessons.mjs test/mahjong-yaku.mjs` で麻雀のルール、精算、CPU、学習、対戦部屋、教材を検証します。
+- ローカルの8820番で `node --experimental-strip-types test/mahjong-yaku-browser.mjs` は全役の図と検索、`node --experimental-strip-types test/mahjong-yaku-table.mjs` は対局中の閲覧と手牌の保護を確認します。引数に `webkit` または `offline` を追加すると、WebKit 版やオフライン版を検証できます。
 - ローカルの8820番で `node --experimental-strip-types test/mahjong-browser.mjs` を実行します。同じ形で `mahjong-online.mjs` は4人の参加と再接続、同テストの `quota` は端末の容量不足と復旧、`conflict` は複数端末でCPUの手番を進めたときの再同期、`mahjong-resume-browser.mjs` は4モードの中断・再開、`mahjong-reconnect-browser.mjs` は部屋番号を再利用した後の復帰、`mahjong-study-sync-browser.mjs` は容量不足のタブと別のタブで解いた日課の合流、`mahjong-record-browser.mjs` は履歴134件の読み込み中止と再表示、`mahjong-match-browser.mjs` は一局戦の通し対局と再戦、`mahjong-learning-browser.mjs` は全37問と牌譜・分析・練習を確認します。`webkit` でWebKitに切り替えます。`node --experimental-strip-types test/friend-flow.mjs mahjong` はローカルのテスト利用者2人でフレンド招待と記録の同期を確認します。
 
 - `node --experimental-strip-types --test test/coach-cpu.mjs test/coach-session.mjs test/coach-stones.mjs test/coach-royal.mjs` で解説付き練習の手の選択と先読み、各ルールの解説、復元、勝率の区分を確認します。
