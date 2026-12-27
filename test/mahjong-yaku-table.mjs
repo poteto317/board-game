@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {browser,button,device,bounds,errors,tap,leave,wk,remote,has,url} from './mahjong-browser-tools.mjs'
+import {browser,button,device,memberDevice,bounds,errors,tap,leave,wk,remote,has,url} from './mahjong-browser-tools.mjs'
 import {fixture,restoreFixture} from './mahjong-fixture.mjs'
 import {view} from '../lib/mahjong/view.ts'
 import {newMatch,nextRound,step} from '../lib/mahjong/match.ts'
@@ -43,8 +43,8 @@ async function resultVote(){
   await p.context().close()
 }
 
-// A handoff in another tab invalidates an already open guide even if
-// this tab makes no further moves. Unrelated keys leave this game intact.
+// Guest hands only exist in the current tab. Restoring a page must
+// dismiss the guide, including any hand the guide was displaying.
 async function sharedTabs(){
   const p=await device()
   await tap(p,'麻雀')
@@ -58,10 +58,8 @@ async function sharedTabs(){
   const q=await p.context().newPage()
   if(has('shell'))await q.route(url,r=>r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}))
   await q.goto(url,{waitUntil:'domcontentloaded'})
-  await q.locator('.resumes button').filter({hasText:'麻雀'}).first().click()
-  await tap(q,'手牌を見る')
-  assert.deepEqual(await faces(q.locator('.mj-rack')),await faces(hand))
-  const key=storageKey('shared')
+  await q.locator('.lobby').waitFor()
+  assert.equal(await q.locator('.resumes button,.yk-hand,.mj-rack').count(),0)
   await p.evaluate(()=>{
     window.observed=[]
     window.addEventListener('storage',e=>window.observed.push(e.key))
@@ -69,29 +67,12 @@ async function sharedTabs(){
   await q.evaluate(()=>localStorage.setItem('unrelated','1'))
   await p.waitForFunction(()=>window.observed.includes('unrelated'))
   assert.equal((await faces(hand)).length,14)
-  await q.locator('.mj-rack button').first().click()
-  await tap(q,'この牌を切る')
-  await q.locator('.mj-curtain').waitFor()
-  await p.waitForFunction(key=>window.observed.includes(key),key)
-  await hand.waitFor({state:'detached',timeout:3000})
-  assert.equal(await p.locator('.mj-rack').count(),0)
-  await detail(p).getByText(/別の画面で/).waitFor()
-  await tap(detail(p),'対局へ戻る')
-  await lookup(p)
-  assert.equal(await hand.count(),0)
-  await tap(detail(p),'対局へ戻る')
-  await tap(p,'ホームで確認')
-  await p.locator('.lobby').waitFor()
-  // If storage events were missed while suspended, check again on return.
-  await tap(q,'手牌を見る')
-  await lookup(q)
-  await q.locator('.yk-hand').waitFor()
-  await q.evaluate(key=>{
-    localStorage.removeItem(key)
+  await p.evaluate(()=>{
+    window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))
     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))
-  },key)
-  await q.locator('.yk-hand').waitFor({state:'detached'})
-  assert.equal(await q.locator('.mj-rack').count(),0)
+  })
+  await p.locator('.lobby').waitFor()
+  assert.equal(await p.locator('.resumes button,.yk-hand,.mj-rack,dialog[open]').count(),0)
   await p.context().close()
 }
 
@@ -133,7 +114,7 @@ try{
     await protectDiscard(1280,800,false)
     await protectDiscard(390,844,true)
   }
-  const p=await device(390,844)
+  const p=await memberDevice(390,844)
   await tap(p,'麻雀')
   await bounds(p,'yaku-pick')
   await p.locator('dialog .cpu-entry').click()
@@ -170,13 +151,13 @@ try{
     return new Promise(resolve=>setTimeout(()=>{document.querySelector('.mj-top .yk-open').click();resolve()},0))
   })
   await guide(p).waitFor()
-  const saved=()=>p.evaluate(k=>localStorage.getItem(k),storageKey('cpu'))
+  const saved=()=>p.evaluate(k=>testBook.getItem(k),storageKey('cpu'))
   const before=await saved()
   assert.equal(JSON.parse(before).logs[0].steps.length,1)
   await p.waitForTimeout(800)
   assert.equal(await saved(),before)
   await tap(guide(p),'閉じる')
-  await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).logs[0].steps.length>1,storageKey('cpu'),{timeout:18000})
+  await p.waitForFunction(k=>JSON.parse(testBook.getItem(k)).logs[0].steps.length>1,storageKey('cpu'),{timeout:18000})
 
   await leave(p)
   await tap(p,'麻雀')
@@ -215,7 +196,7 @@ try{
     }
   }
   if(!has('quick')&&!remote){
-    const q=await device(320,710)
+    const q=await memberDevice(320,710)
     await restoreFixture(q,'practice','m2222p456s789m33z45','s1')
     await bounds(q,'yaku-small')
     await q.locator('.mj-actions button').filter({hasText:'暗槓'}).first().click()

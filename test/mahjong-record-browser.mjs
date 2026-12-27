@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import {browser,device,errors,tap,wk} from './mahjong-browser-tools.mjs'
+import {browser,memberDevice,errors,tap,wk} from './mahjong-browser-tools.mjs'
 import {actor,begin,finish,move} from '../lib/mahjong/session.ts'
 import {choices} from '../lib/mahjong/actions.ts'
 import {storageKey} from '../lib/mahjong/validation.ts'
 
 try{
-  const p=await device()
+  const p=await memberDevice()
   let s=begin({mode:'cpu',seat:0,level:'normal',people:1})
   while(!s.match.done){
     const who=actor(s)
@@ -19,21 +19,16 @@ try{
   await p.evaluate(([r,prefix])=>{
     for(let i=1;i<=134;i++){
       const id=i.toString(16).padStart(32,'0')
-      localStorage.setItem(prefix+id,JSON.stringify({...r,id,at:r.at-i}))
+      testBook.setItem(prefix+id,JSON.stringify({...r,id,at:r.at-i}))
     }
-    localStorage.setItem(prefix+r.id,JSON.stringify({...r,points:[100000,0,0,0]}))
-    window.rowReads=0
-    const read=Storage.prototype.getItem
-    Storage.prototype.getItem=function(key){
-      if(key.startsWith(prefix))window.rowReads++
-      return read.call(this,key)
-    }
+    testBook.setItem(prefix+r.id,JSON.stringify({...r,points:[100000,0,0,0]}))
   },[r,prefix])
+  await p.reload({waitUntil:'domcontentloaded'})
   await tap(p,'対戦成績')
   await d.getByText('成績を読み込んでいます…').waitFor()
   await tap(d,'閉じる')
   await d.waitFor({state:'detached'})
-  assert.ok(await p.evaluate(()=>window.rowReads)<135)
+  assert.equal(await p.locator('.result-book').count(),0)
   await tap(p,'対戦成績')
   await tap(d,'麻雀')
   const count=d.locator('.result-scope span')
@@ -46,7 +41,7 @@ try{
   await p.locator('.daily-open').click()
   await tap(d,'麻雀')
   await d.getByText(/自分の打牌を確認中/).waitFor()
-  assert.equal(await p.evaluate(k=>localStorage.getItem(k),storageKey('study')),null)
+  assert.equal(await p.evaluate(k=>testBook.getItem(k),storageKey('study')),null)
   await tap(d,'閉じる')
   assert.deepEqual(errors,[])
   console.log('PASS',wk?'WebKit':'Chrome','cancel history, reopen 134 games, ignore corrupt entry, no partial daily plan')

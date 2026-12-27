@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
-import {browser,wk,tap,device,leave,errors} from './mahjong-browser-tools.mjs'
+import {browser,wk,tap,memberDevice,leave,errors} from './mahjong-browser-tools.mjs'
 import {begin,finish,move,pack} from '../lib/mahjong/session.ts'
 import {storageKey,modes} from '../lib/mahjong/validation.ts'
 
 try{
-  const p=await device(320,725)
+  const p=await memberDevice(320,725)
   const game=mode=>begin({mode,seat:0,people:mode==='shared'?3:1,level:'normal'})
   const archive=finish(move(game('cpu'),0,'resign'))
   const entries=modes.map(m=>[storageKey(m),pack(game(m))])
   entries.push([storageKey('result-'+archive.id),archive])
-  await p.evaluate(rows=>rows.forEach(([k,v])=>localStorage.setItem(k,JSON.stringify(v))),entries)
+  await p.evaluate(rows=>rows.forEach(([k,v])=>testBook.setItem(k,JSON.stringify(v))),entries)
   await p.reload()
-  const snapshot=()=>p.evaluate(()=>Object.fromEntries(Object.keys(localStorage)
-    .filter(k=>k.startsWith('banbiyori-mj-v1-')).map(k=>[k,JSON.parse(localStorage.getItem(k))])))
+  const snapshot=()=>p.evaluate(()=>Object.fromEntries(Object.keys(testBook)
+    .filter(k=>k.startsWith('banbiyori-mj-v1-')).map(k=>[k,JSON.parse(testBook.getItem(k))])))
   const before=await snapshot()
   const dialog=()=>p.locator('dialog[open]').last()
   for(const m of modes){
@@ -43,72 +43,37 @@ try{
     assert.deepEqual(await snapshot(),before)
     console.log(m,'cancel replace + cancel resign and resume PASS')
   }
-  // A second tab can keep playing or start a different session while the
-  // first one is showing the lobby, settings or a confirmation dialog.
-  const store=async s=>p.evaluate(([k,value])=>localStorage.setItem(k,JSON.stringify(value)),[storageKey(s.mode),pack(s)])
+  // A member can restore an updated board. A failed account sync must
+  // leave the last confirmed row alone until the save succeeds.
   const resume=()=>p.getByRole('button',{name:/麻雀・解説付き練習を再開/})
-  const session=game('coach')
-  await store(session)
-  await p.reload()
-  await resume().waitFor()
+  const session=game('coach'),key=storageKey('coach')
   const updated=move(session,0,'discard:'+session.match.round.hands[0].draw+'_')
-  await store(updated)
+  await p.evaluate(([k,value])=>testBook.setItem(k,JSON.stringify(value)),[key,pack(updated)])
+  await p.reload()
   await resume().click()
   await p.locator('.mj-river .mj-face').first().waitFor()
-  assert.deepEqual((await snapshot())[storageKey('coach')].logs[0].steps,updated.match.log.steps)
+  const saved=await snapshot()
+  assert.deepEqual(saved[key].logs[0].steps,updated.match.log.steps)
   await leave(p)
-  const other=game('coach')
-  await store(other)
-  await resume().click()
-  await p.locator('.lobby').waitFor()
-  assert.equal((await snapshot())[storageKey('coach')].id,other.id)
+  await p.evaluate(()=>{window.failTestSave=true})
   await tap(p,'麻雀')
   await dialog().locator('.coach-entry').click()
   await tap(dialog(),'対局を始める')
-  const newest=game('coach')
-  await store(newest)
   await tap(dialog(),'上書きして開始')
-  assert.equal((await snapshot())[storageKey('coach')].id,newest.id)
-  await tap(dialog(),'キャンセル')
-  await p.evaluate(k=>localStorage.removeItem(k),storageKey('coach'))
-  await tap(dialog(),'中断した対局を再開')
-  await p.locator('.lobby').waitFor()
-  assert.equal(await resume().count(),0)
-  await tap(p,'麻雀')
-  await dialog().locator('.coach-entry').click()
-  await store(other) // the slot was empty when settings opened
-  await tap(dialog(),'対局を始める')
-  await tap(dialog(),'キャンセル')
-  await tap(dialog(),'中断した対局を再開')
   await p.locator('.mj-rack button').first().waitFor()
-  await store(newest) // switching to another table during play must not destroy it
-  await p.locator('.mj-rack button').first().click()
-  await tap(p,'この牌を切る')
-  await p.locator('.mj-warning').waitFor()
-  assert.equal((await snapshot())[storageKey('coach')].id,newest.id)
-  await tap(p,'ホームで確認')
-  await p.evaluate(k=>{
-    localStorage.removeItem(k)
-    const write=Storage.prototype.setItem
-    Storage.prototype.setItem=function(key,v){
-      if(key===k&&window.noSpace)throw new DOMException('full','QuotaExceededError')
-      write.call(this,key,v)
-    }
-    window.noSpace=true
-  },storageKey('coach'))
-  await tap(p,'麻雀')
-  await dialog().locator('.coach-entry').click()
-  await tap(dialog(),'対局を始める')
-  await p.locator('.mj-warning').waitFor()
   await leave(p)
-  await p.evaluate(()=>{window.noSpace=false})
-  await store(newest)
-  await resume().click()
-  await p.locator('.lobby').waitFor()
+  await p.locator('.player-button i[data-status=retry]').waitFor({state:'attached'})
+  assert.deepEqual(await snapshot(),saved)
+  await p.evaluate(()=>{window.failTestSave=false;window.dispatchEvent(new Event('online'))})
+  await p.locator('.player-button i[data-status=saved]').waitFor({state:'attached',timeout:20000})
+  const latest=await snapshot()
+  assert.notEqual(latest[key].id,updated.id)
+  assert.deepEqual({...latest,[key]:before[key]},before)
+  await p.reload()
   await resume().click()
   await p.locator('.mj-rack button').first().waitFor()
-  assert.equal(await p.locator('.mj-warning').count(),0)
-  assert.equal((await snapshot())[storageKey('coach')].id,newest.id)
+  assert.equal(await p.locator('.mj-warning,.mj-river .mj-face').count(),0)
+  assert.equal((await snapshot())[key].id,latest[key].id)
   assert.deepEqual(errors,[])
   console.log('PASS',wk?'WebKit':'Chrome','all four saves and original result unchanged')
 }finally{await browser.close()}

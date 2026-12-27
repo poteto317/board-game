@@ -10,6 +10,7 @@ import {newMatch,step} from '../lib/mahjong/match.ts'
 import {branch,readAll} from '../lib/mahjong/record.ts'
 import {begin,move,actor,cpuStep,continueSession,isHuman,undo,pack,restore,skipFrame,frameViews,finish} from '../lib/mahjong/session.ts'
 import {validMahjongRecord} from '../lib/mahjong/validation.ts'
+import {activeBook,openBook} from '../lib/player/book.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {storageKey,save,loadSession,clearSession,archive,recordReader,summarize,readStudy,writeStudy} from '../lib/mahjong/storage.ts'
 import {analyze,sampleProblems,grade,planDay,practiceResult,focus,report,emptyStudy} from '../lib/mahjong/study.ts'
@@ -26,18 +27,23 @@ const start=()=>{
 }
 const game=(mode='cpu')=>begin({mode,seat:0,people:mode==='shared'?2:1,level:'normal'},newMatch('single',start()))
 
-function fakeStorage(){
+// An authenticated book is the only source of persisted matches. Model
+// a failed write as a rejection, never as a second device-side save.
+openBook({name:'あお',tag:'0123456789'},[])
+const book=activeBook()
+function fakeBook(){
   const all=new Map()
-  globalThis.localStorage={
-    get length(){return all.size},key:i=>Array.from(all.keys())[i],
-    getItem:k=>all.get(k)??null,setItem:(k,v)=>all.set(k,v),removeItem:k=>all.delete(k)
+  book.read=k=>all.get(k)??null
+  book.write=(k,v)=>{if(v===null)all.delete(k);else all.set(k,v);return true}
+  book.values=function*(prefix){
+    for(const k of all.keys())if(k.startsWith(prefix))yield book.read(k)
   }
   return all
 }
 const valid=(key,value,revision=0)=>validEntry({key,value:value===null?null:JSON.stringify(value),revision})
 
 test('中断4枠、他のゲームと別に復元。解説をCPUの実際の選択と前後のまま保存する',()=>{
-  fakeStorage()
+  fakeBook()
   for(const m of ['cpu','coach','shared','practice']){
     const s=game(m)
     assert.ok(save(s))
@@ -120,7 +126,7 @@ test('CPUが数手進んでも自分の直前まで待った。対人・分岐�
 })
 
 test('不正JSON、牌構成、入力範囲、別枠、終端の不正な復元を拒否する',()=>{
-  const all=fakeStorage()
+  const all=fakeBook()
   const s=game(),d=pack(s),key=storageKey('cpu')
   assert.equal(valid(storageKey('coach'),d),false)
   assert.equal(valid(key,{...d,seat:4}),false)
@@ -138,13 +144,13 @@ test('不正JSON、牌構成、入力範囲、別枠、終端の不正な復元�
   assert.throws(()=>restore(bad))
   all.delete(key)
   assert.ok(save(s))
-  localStorage.setItem=()=>{throw new Error('quota')}
+  book.write=()=>false
   assert.equal(save(move(s,0,'discard:z6_')),false)
   assert.equal(all.get(key),JSON.stringify(d))
 })
 
 test('完了結果は一意。練習・通常・相手強さ・共有の見方と本人別保存の許可',()=>{
-  fakeStorage()
+  fakeBook()
   const win=finish(move(game(),2,'resign'),4000)
   const loss=finish(move(game(),0,'resign'),5000)
   const coach=finish(move(game('coach'),0,'resign'),6000)
@@ -184,7 +190,7 @@ test('途中流局の連荘を再開でき、開始点や本場が前局と合�
 })
 
 test('完了牌譜の不正な手順、点数、投了、供託や過去局の差し替えを拒否する',()=>{
-  const all=fakeStorage()
+  const all=fakeBook()
   const record=finish(move(game(),0,'resign'),5000)
   const key=storageKey('result-'+record.id)
   assert.ok(validMahjongRecord(record))
@@ -209,54 +215,53 @@ test('完了牌譜の不正な手順、点数、投了、供託や過去局の�
 })
 
 test('終了時の削除が失敗したら再試行で永続領域の中断も消す',()=>{
-  const all=fakeStorage(),session=game('shared')
+  const all=fakeBook(),session=game('shared')
   const key=storageKey('shared')
   assert.ok(save(session))
-  const get=localStorage.getItem
-  localStorage.getItem=()=>{throw new Error('denied')}
+  const get=book.read
+  book.read=()=>{throw new Error('denied')}
   assert.equal(clearSession(session),false)
-  localStorage.getItem=get
-  const remove=localStorage.removeItem
-  localStorage.removeItem=()=>{throw new Error('denied')}
+  book.read=get
+  const remove=book.write
+  book.write=()=>false
   assert.equal(clearSession(session),false)
   assert.equal(clearSession(session),false)
   assert.ok(all.has(key))
-  localStorage.removeItem=remove
+  book.write=remove
   assert.equal(clearSession(session),true)
   assert.equal(all.has(key),false)
   assert.equal(loadSession('shared'),null)
 })
 
 test('結果を保存した後の中断削除に失敗しても同じIDで再開しない',()=>{
-  fakeStorage()
+  fakeBook()
   const s=game('shared')
   assert.ok(save(s))
   const result=finish(move(s,0,'resign'),1000)
   assert.ok(archive(result))
-  const remove=localStorage.removeItem
-  localStorage.removeItem=()=>{throw new Error('denied')}
+  const remove=book.write
+  book.write=()=>false
   assert.equal(clearSession(s),false)
   assert.equal(loadSession('shared'),null)
-  localStorage.removeItem=remove
+  book.write=remove
   assert.ok(clearSession(s))
   assert.equal(records()[0].quit,0)
   const pending=game('shared')
   assert.ok(save(pending))
-  const write=localStorage.setItem
-  localStorage.setItem=()=>{throw new Error('full')}
+  const write=book.write
+  book.write=()=>false
   const other=finish(move(pending,1,'resign'),1001)
   assert.equal(archive(other),false)
-  assert.equal(loadSession('shared'),null)
-  localStorage.setItem=write
+  assert.equal(loadSession('shared').id,pending.id)
+  book.write=write
   assert.ok(archive(other))
   assert.ok(clearSession(pending))
 })
 
-test('一時保存を終えたタブは、別タブで始めた同じモードの対局を消さない',()=>{
-  const all=fakeStorage(),first=game('coach'),second=game('coach')
+test('古い対局の終了で別の中断を消さず、保存できなかった局面を復元しない',()=>{
+  const all=fakeBook(),first=game('coach'),second=game('coach')
   const key=storageKey('coach')
-  localStorage.setItem=()=>{throw new Error('quota')}
-  assert.equal(save(first),false)
+  assert.ok(save(first))
   assert.equal(loadSession('coach').id,first.id)
   all.set(key,JSON.stringify(pack(second)))
   assert.equal(loadSession('coach').id,second.id)
@@ -265,18 +270,21 @@ test('一時保存を終えたタブは、別タブで始めた同じモード�
   assert.equal(loadSession('coach').id,second.id)
 })
 
-test('容量不足の結果も失わず、壊れた同じIDを保存し直しても他の対局は残す',()=>{
-  const all=fakeStorage()
+test('書き込み拒否後は再試行でき、提出済みの壊れた行は上書きしない',()=>{
+  const all=fakeBook()
   const first=finish(move(game(),2,'resign'),4100)
   const second=finish(move(game(),0,'resign'),4200)
   assert.ok(archive(first))
   const key=storageKey('result-'+second.id)
   all.set(key,'{')
-  const write=localStorage.setItem
-  localStorage.setItem=()=>{throw new Error('quota')}
   assert.equal(archive(second),false)
-  assert.deepEqual(records().map(r=>r.id),[second.id,first.id])
-  localStorage.setItem=write
+  assert.equal(all.get(key),'{')
+  all.delete(key)
+  const write=book.write
+  book.write=()=>false
+  assert.equal(archive(second),false)
+  assert.deepEqual(records().map(r=>r.id),[first.id])
+  book.write=write
   assert.ok(archive(second))
   assert.ok(archive({...second,at:9999}))
   assert.equal(JSON.parse(all.get(key)).at,4200)
@@ -298,16 +306,16 @@ test('リーチを受けて守る例題はヒント・CPU・自分の解説・�
 })
 
 test('履歴の検証を分割し、集計前の中止と再開、壊れた行の除外ができる',()=>{
-  const data=fakeStorage()
+  const data=fakeBook()
   const r=finish(move(game(),0,'resign'),1000)
   for(let i=1;i<=134;i++){
     const id=i.toString(16).padStart(32,'0')
     data.set(storageKey('result-'+id),JSON.stringify({...r,id,at:i}))
   }
   data.set(storageKey('result-'+r.id),'{')
-  const load=localStorage.getItem
+  const load=book.read
   let reads=0
-  localStorage.getItem=k=>{reads++;return load(k)}
+  book.read=k=>{reads++;return load(k)}
   const job=recordReader()
   assert.equal(reads,0)
   assert.equal(job.next().done,false)
@@ -338,7 +346,7 @@ test('対局から自分の悪手だけを拾い、改善手と同等の候補�
 })
 
 test('練習の弱点・日ごとの推移・翌日の優先順位。目標変更とやり直しを二重集計しない',()=>{
-  fakeStorage()
+  fakeBook()
   const problems=sampleProblems()
   assert.ok(problems.length>=5)
   assert.deepEqual(new Set(problems.map(p=>p.topic)),new Set(['speed','width','guard']))
@@ -363,7 +371,7 @@ test('練習の弱点・日ごとの推移・翌日の優先順位。目標変�
 })
 
 test('練習データの1件の破損で、ほかの回答や日課・目標を失わない',()=>{
-  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
+  const all=fakeBook(),key=storageKey('study'),items=sampleProblems()
   const day=planDay(emptyStudy(),items,'2026-12-22',5)
   const first=items.find(p=>p.id===day.slots[0].id)
   const good=practiceResult(emptyStudy(),first,'solo',250,day)
@@ -376,20 +384,23 @@ test('練習データの1件の破損で、ほかの回答や日課・目標を�
   assert.deepEqual(JSON.parse(all.get(key)),good)
 })
 
-test('容量復旧後に2つのタブの初回回答を統合し、今日の目標3問を達成する',()=>{
-  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
-  const date='2026-12-26',day=planDay(emptyStudy(),items,date,3)
+test('会員の保存を拒否された回答は残らず、再試行で日課に1回だけ反映される',()=>{
+  const all=fakeBook(),key=storageKey('study'),items=sampleProblems()
+  const day=planDay(emptyStudy(),items,'2026-12-26',3)
   const pick=i=>items.find(p=>p.id===day.slots[i].id)
-  const save=localStorage.setItem
-  localStorage.setItem=()=>{throw new Error('quota')}
   const first=practiceResult(emptyStudy(),pick(0),'solo',100,day)
+  const save=book.write
+  book.write=()=>false
   assert.equal(writeStudy(first),false)
-  const second=practiceResult(emptyStudy(),pick(1),'hint',200,day)
-  all.set(key,JSON.stringify(second))
+  assert.equal(all.has(key),false)
+  assert.deepEqual(readStudy(),emptyStudy())
+  book.write=save
+  assert.ok(writeStudy(first))
+  assert.ok(writeStudy(first))
   const current=readStudy()
-  localStorage.setItem=save
-  const next=practiceResult(current,pick(2),'solo',300,current.days[0])
-  assert.ok(writeStudy(next))
+  assert.deepEqual(current,first)
+  const next=practiceResult(current,pick(1),'hint',200,current.days[0])
+  assert.ok(writeStudy(practiceResult(next,pick(2),'solo',300,next.days[0])))
   const latest=readStudy()
   assert.equal(progress(latest.days[0]).done,3)
   assert.equal(progress(latest.days[0]).achieved,true)
@@ -397,32 +408,32 @@ test('容量復旧後に2つのタブの初回回答を統合し、今日の目�
   assert.deepEqual(latest.days[0].slots.slice(0,3).map(s=>s.first),['solo','hint','solo'])
 })
 
-test('容量不足のタブに戻っても別タブの回答、解き直し、日課、目標を保存できる',()=>{
-  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
+test('保存拒否後は会員の最新の解き直しと目標を読み、失敗した回答を混ぜない',()=>{
+  const all=fakeBook(),key=storageKey('study'),items=sampleProblems()
   const day=planDay(emptyStudy(),items,'2026-12-25',3)
   const pick=i=>items.find(p=>p.id===day.slots[i].id)
   const base=practiceResult(emptyStudy(),pick(0),'miss',100,day)
   assert.ok(writeStudy(base))
-  const save=localStorage.setItem
-  localStorage.setItem=()=>{throw new Error('quota')}
-  const first=practiceResult(base,pick(1),'solo',200,base.days[0])
-  assert.equal(writeStudy(first),false)
+  const save=book.write
+  book.write=()=>false
+  const rejected=practiceResult(base,pick(1),'solo',200,base.days[0])
+  assert.equal(writeStudy(rejected),false)
+  assert.deepEqual(readStudy(),base)
   const fixed=practiceResult(base,pick(0),'hint',210,base.days[0],true)
   const other=practiceResult(fixed,pick(2),'hint',300,{...fixed.days[0],goal:5})
   all.set(key,JSON.stringify(other))
-  const merged=readStudy()
-  assert.deepEqual(merged.attempts.map(a=>a.at),[100,200,300])
-  assert.equal(merged.attempts[0].fixed,true)
-  assert.equal(merged.goal,5)
-  assert.equal(merged.days[0].goal,5)
-  assert.equal(progress(merged.days[0]).done,3)
-  assert.equal(merged.days[0].slots[0].first,'miss')
-  localStorage.setItem=save
-  const next=practiceResult(merged,pick(3),'solo',400,merged.days[0])
-  assert.ok(writeStudy(next))
+  book.write=save
+  const current=readStudy()
+  assert.deepEqual(current,other)
+  assert.equal(current.attempts[0].fixed,true)
+  assert.equal(current.goal,5)
+  assert.equal(current.days[0].goal,5)
+  assert.equal(progress(current.days[0]).done,2)
+  assert.equal(current.days[0].slots[0].first,'miss')
+  assert.ok(writeStudy(practiceResult(current,pick(1),'solo',400,current.days[0])))
   const stored=JSON.parse(all.get(key))
-  assert.equal(progress(stored.days[0]).done,4)
-  assert.deepEqual(stored.attempts.map(a=>a.at),[100,200,300,400])
+  assert.equal(progress(stored.days[0]).done,3)
+  assert.deepEqual(stored.attempts.map(a=>a.at),[100,300,400])
   assert.deepEqual(readStudy(),stored)
   assert.ok(valid(key,stored))
 })

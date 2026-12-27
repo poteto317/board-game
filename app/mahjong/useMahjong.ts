@@ -6,7 +6,8 @@ import type {MahjongSnapshot} from '../../lib/mahjong/room'
 import {branch} from '../../lib/mahjong/record'
 import {actor,begin,continueSession,frameViews,cpuStep,finish,isHuman,move,skipFrame,undo,
   type Session,type Settings} from '../../lib/mahjong/session'
-import {archive,clearSession,loadSession,save,savedVersion,storageKey,temporarySession} from '../../lib/mahjong/storage'
+import {activeBook} from '../../lib/player/book'
+import {archive,clearSession,loadSession,save,savedVersion,storageKey} from '../../lib/mahjong/storage'
 import {modes} from '../../lib/mahjong/validation'
 
 export type LiveMahjong=MahjongSnapshot&{token:string}
@@ -15,6 +16,7 @@ export type RoomOptions={format:Format;level:Level;people:number}
 export const modeName={cpu:'CPU対戦',coach:'解説付き練習',shared:'1台での対戦',practice:'牌譜からの練習',online:'オンライン'}
 const saves=()=>modes.flatMap(m=>loadSession(m)??[]).sort((a,b)=>b.updated-a.updated)
 function persist(s:Session){
+  if(!activeBook())return true
   if(!s.match.done||s.frames.length)return save(s)
   // Do not remove a resumable table if archiving it failed.
   return archive(finish(s))&&clearSession(s)
@@ -74,7 +76,7 @@ export function useMahjong(blocked:boolean){
     const latest=loadSession(s.mode)
     if(!latest||latest.id!==s.id){refresh();return false}
     reveal(null)
-    display(latest,!temporarySession(s.mode))
+    display(latest,true)
     return true
   }
   function start(settings:Settings,format:Format,from?:Match){
@@ -84,7 +86,7 @@ export function useMahjong(blocked:boolean){
   }
   const accept=useCallback((next:LiveMahjong)=>{
     setLive(next)
-    if(next.record)warn(!archive(next.record))
+    if(next.record&&activeBook())warn(!archive(next.record))
   },[])
   const who=session?actor(session):undefined
   const shared=session?.mode==='shared'
@@ -110,7 +112,7 @@ export function useMahjong(blocked:boolean){
   }
   function retry(){
     if(session)update(session)
-    if(live?.record)warn(!archive(live.record))
+    if(live?.record&&activeBook())warn(!archive(live.record))
   }
   function next(kind:'undo'|'frame'|'next'|'again'){
     if(!session||session!==current.current)return
