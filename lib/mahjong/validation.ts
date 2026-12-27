@@ -55,16 +55,31 @@ export function* checkRecord(value:unknown):Generator<void,boolean>{
   }catch{return false}
 }
 const outcomes=['miss','reveal','hint','solo']
+function validAnswer(a:Study['attempts'][number]){
+  return !!a&&typeof a.id==='string'&&question.test(a.id)&&topics.includes(a.topic)&&time(a.at)&&
+    outcomes.includes(a.outcome)&&(a.fixed===true||a.fixed===undefined)
+}
+function validDay(day:Study['days'][number]){
+  return !!day&&typeof day.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(day.date)&&dayKey(dayDate(day.date))===day.date&&
+    goals.includes(day.goal)&&day.source==='mahjong'&&Array.isArray(day.slots)&&day.slots.length<=5&&
+    day.slots.every(s=>!!s&&typeof s.id==='string'&&question.test(s.id)&&(s.first===undefined||outcomes.includes(s.first))&&
+      (s.solved===undefined||s.solved===true))&&new Set(day.slots.map(s=>s.id)).size===day.slots.length
+}
 export function validStudy(value:unknown):value is Study{
   const d=value as Study
-  return !!d&&goals.includes(d.goal)&&Array.isArray(d.attempts)&&d.attempts.length<=1000&&d.attempts.every(a=>
-    !!a&&typeof a.id==='string'&&question.test(a.id)&&topics.includes(a.topic)&&time(a.at)&&
-    outcomes.includes(a.outcome)&&(a.fixed===true||a.fixed===undefined))&&
-    Array.isArray(d.days)&&d.days.length<=28&&d.days.every(day=>
-      !!day&&typeof day.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(day.date)&&dayKey(dayDate(day.date))===day.date&&
-      goals.includes(day.goal)&&day.source==='mahjong'&&Array.isArray(day.slots)&&day.slots.length<=5&&
-      day.slots.every(s=>!!s&&typeof s.id==='string'&&question.test(s.id)&&(s.first===undefined||outcomes.includes(s.first))&&
-        (s.solved===undefined||s.solved===true))&&new Set(day.slots.map(s=>s.id)).size===day.slots.length)
+  return !!d&&goals.includes(d.goal)&&Array.isArray(d.attempts)&&d.attempts.length<=1000&&d.attempts.every(validAnswer)&&
+    Array.isArray(d.days)&&d.days.length<=28&&d.days.every(validDay)
+}
+
+// Salvage independent rows only on read. Account updates and new saves
+// must still pass the complete validation above.
+export function recoverStudy(value:unknown):Study{
+  const d=value as Study
+  return {
+    goal:goals.includes(d?.goal)?d.goal:3,
+    attempts:Array.isArray(d?.attempts)?d.attempts.filter(validAnswer).slice(-1000):[],
+    days:Array.isArray(d?.days)?d.days.filter(validDay).slice(0,28):[]
+  }
 }
 
 export function mahjongEntry({key,value,revision}:Entry){

@@ -361,3 +361,17 @@ test('練習の弱点・日ごとの推移・翌日の優先順位。目標変�
   assert.ok(valid(storageKey('study'),data))
   assert.ok(!valid(storageKey('study'),{...data,attempts:[null]}))
 })
+
+test('練習データの1件の破損で、ほかの回答や日課・目標を失わない',()=>{
+  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
+  const day=planDay(emptyStudy(),items,'2026-12-22',5)
+  const first=items.find(p=>p.id===day.slots[0].id)
+  const good=practiceResult(emptyStudy(),first,'solo',250,day)
+  const broken={...good,attempts:[null,...good.attempts,{id:'not-a-question'}],
+    days:[{...day,date:'2026-13-31'},...good.days,null]}
+  all.set(key,JSON.stringify(broken))
+  assert.equal(valid(key,broken),false)
+  assert.deepEqual(readStudy(),good)
+  assert.ok(writeStudy(readStudy()))
+  assert.deepEqual(JSON.parse(all.get(key)),good)
+})
