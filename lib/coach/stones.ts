@@ -51,7 +51,7 @@ export function five(p:Position,after:Position,to:number){
   if(run.count>1&&run.ends.length)return {title:run.ends.length===2?'両端に伸ばせる形':'自分の石をつなぐ',
     detail:shape+run.ends.map(name).join('と')+'が空いていて、さらに列を伸ばせます。'}
   if(enemy.count>1)return {title:'相手の列を止める',detail:'相手にここを取られると'+enemy.label+'に'+enemy.count+'個つながるところでした。先に石を置いて防ぎました。'}
-  if(to===112)return {title:'中央に一石',detail:'盤の真ん中です。縦・横・斜めの4方向で両側に石を伸ばせます。'}
+  if(to===112&&mine.every(r=>r.ends.length===2))return {title:'中央に一石',detail:'盤の真ん中です。縦・横・斜めの4方向で両側に石を伸ばせます。'}
   if(shape)return {title:'別の方向にも注目',detail:shape+'この列の両端には打てません。交差する別の列が次の狙いです。'}
   const open=mine.find(r=>r.ends.length)
   return {title:'新しい列の起点',detail:open?'まだ周りに同じ色の石がありません。'+open.label+'の'+name(open.ends[0])+'に打つと2個つながります。':

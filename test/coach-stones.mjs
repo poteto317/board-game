@@ -138,3 +138,12 @@ test('囲碁の強いCPUでも調べた返しが見つからないときは、�
   assert.match(why,/候補.*見つから/)
   assert.doesNotMatch(why,/比較|比べました/)
 })
+
+test('中央に打っても両端をふさがれた列は伸ばせない',()=>{
+  let p=initial('gomoku')
+  assert.match(describe(p,{to:112}),/4方向/)
+  for(const to of [111,110,113,114])p=play(p,{to})
+  const words=describe(p,{to:112})
+  assert.match(words,/横に3個.*両端には打てません/)
+  assert.doesNotMatch(words,/4方向/)
+})
