@@ -11,7 +11,7 @@ import {ResultLink} from './Results'
 import {useHint} from './useHint'
 import {HintButton,HintPanel} from './Hint'
 import {Board,Diagram} from './ReviewBoard'
-import {CoachCard,goAdvice,useCoach} from './Coach'
+import {CoachCard,goAdvice,useCoach,useCoachAdvance} from './Coach'
 import {hintPlaces} from '../lib/places'
 import {usePlayer} from './usePlayer'
 import {tagText} from '../lib/player/identity'
@@ -63,6 +63,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const cpu=local?.cpu,side=live?.side??cpu?.human
   const waiting=side!==undefined&&side!==turn&&!pos.go?.review
   const card=useCoach(local,pos)
+  const {advance,guard}=useCoachAdvance(t.advanceCoach)
   const shown=card?.board??pos
   const disabled=busy||!!waiting||!!outcome||!!card
   const canHint=!!cpu&&!live&&!outcome&&!card&&!pos.go?.review
@@ -78,7 +79,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const voted=live?.rematch.includes(live.side)
   const sides:Side[]=side!==undefined?[side,other(side)]:[0,1]
   const isDone=!!outcome
-  return <main data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')+(local?.coach?' coached':'')+(card?' explaining':'')}>
+  return <main onClickCapture={local?.coach?guard:undefined} data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')+(local?.coach?' coached':'')+(card?' explaining':'')}>
     <section className="match-heading">
       <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.coach?'解説付き練習・':local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
       <div className="board-tools">
@@ -115,7 +116,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
           {hint.current?<HintPanel hint={hint} pos={pos} reverse={reverse} guide={guide}/>:
             <p>{t.cpuFailed?'再試行または一手戻すことができます。':!outcome&&goAdvice(local)||instruction(pos,side,!!cpu)}</p>}
         </div>}
-        {card&&<CoachCard card={card} advance={t.advanceCoach}/>}
+        {card&&<CoachCard card={card} advance={advance}/>}
         {shown.go?.review&&<GoTotals pos={shown}/>}
       </aside>
       {card?<Board pos={shown} reverse={reverse} guide={card.guide} marks={card.step.move.to<0?undefined:card.example?{

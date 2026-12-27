@@ -1,4 +1,4 @@
-import {useLayoutEffect,useMemo,useRef,useState} from 'react'
+import {useLayoutEffect,useMemo,useRef,useState,type MouseEvent} from 'react'
 import {BookOpenCheck,Layers,ScanEye,UserRound} from 'lucide-react'
 import {explain} from '../lib/coach/explain'
 import {markFeedback} from '../lib/coach/go'
@@ -39,8 +39,28 @@ export function goAdvice(game:Local|null){
   return markFeedback(game.pos,game.line?.steps.at(-1))??'死に石は石を、中立点は空きを押して指定します。もう一度押すと印を外せます。'
 }
 
+// A second tap can land on a board point or a scoring button that was
+// behind "Next". Keep the last tap on the match, outside the moving card.
+export function useCoachAdvance(proceed:()=>void){
+  const last=useRef<{x:number;y:number;time:number}|null>(null)
+  function advance(e:MouseEvent<HTMLButtonElement>){
+    last.current=e.detail?{x:e.clientX,y:e.clientY,time:e.timeStamp}:null
+    proceed()
+  }
+  function guard(e:MouseEvent<HTMLElement>){
+    const tap=last.current
+    if(!tap)return
+    if(e.detail&&e.timeStamp-tap.time<400&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<28){
+      tap.time=e.timeStamp
+      e.preventDefault()
+      e.stopPropagation()
+    }else last.current=null
+  }
+  return {advance,guard}
+}
+
 type Card=NonNullable<ReturnType<typeof useCoach>>
-export function CoachCard({card,advance}:{card:Card;advance:()=>void}){
+export function CoachCard({card,advance}:{card:Card;advance:(e:MouseEvent<HTMLButtonElement>)=>void}){
   const {note,step,guide,words,before,example,ply,cpu,level,next}=card
   const {move}=step
   const header=useRef<HTMLHeadingElement>(null)
