@@ -24,6 +24,7 @@ declare module '@kobalab/majiang-core' {
   type Util={
     xiangting(hand:Shoupai):number
     tingpai(hand:Shoupai):string[]|null
+    hule_mianzi(hand:Shoupai,ron:string|null):string[][]
     hule_param(args:Record<string,unknown>):unknown
     hule(hand:Shoupai,ron:string|null,param:unknown):{
       hupai?:{name:string;fanshu:number|string}[]
