@@ -196,6 +196,12 @@ export function useTable() {
     lock.current=true;setError('');setBusy(true)
     try{await task()}catch(e){
       if(epoch.current!==id)return
+      // A mahjong move may have reached the room even if its reply was
+      // lost. A read started before this failure cannot confirm the rack.
+      if(target===previous.current&&target.table){
+        epoch.current++
+        setOffline(true)
+      }
       if(e instanceof RoomError&&['missing','denied','inviteGone'].includes(e.code)){
         clearRoom(target)
         setResume(loadRoom().resume)
@@ -327,6 +333,7 @@ export function useTable() {
     const poll=async()=>{
       if(disposed||fetching||document.hidden)return
       fetching=true;clearTimeout(timer)
+      const id=epoch.current
       try{
         const prev=previous.current
         // Another participant may have advanced the CPUs, or our response
@@ -335,18 +342,20 @@ export function useTable() {
         readNext=tick
         const next=await request(tick?'tick':'read',key,{code:room,table,version:prev?.version})
         readNext=false
-        if(disposed)return
+        if(disposed||epoch.current!==id)return
         if(previous.current?.version!==next.version){accept(next);setError('')}
         else setOffline(false)
         failures=0
       }catch(e){
-        if(disposed)return
+        if(disposed||epoch.current!==id)return
         if(e instanceof RoomError&&['denied','missing'].includes(e.code)){
           const ended=previous.current?.invitation&&!previous.current.paired
           clearRoom({code:room,token:key,table})
           home();setError(ended?'招待は終了しました。相手が見送ったか、招待の期限が切れています。':e.message);return
         }
-        if(!(e instanceof RoomError&&e.code==='conflict')){setOffline(true);failures++}
+        const conflict=e instanceof RoomError&&e.code==='conflict'
+        if(table||!conflict)setOffline(true)
+        if(!conflict)failures++
       }finally{
         fetching=false
         const snapshot=previous.current

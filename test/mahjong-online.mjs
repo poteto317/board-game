@@ -1,11 +1,62 @@
 import assert from 'node:assert/strict'
 import {browser,button,tap,bounds,device,leave,errors,url,remote,wk,has} from './mahjong-browser-tools.mjs'
 
+// Keep a read from before the discard in flight. The room accepts the
+// move, but its response gets lost and the older read returns afterwards.
+async function loseDiscardResponse(q){
+  const pending=Promise.withResolvers(),release=Promise.withResolvers()
+  const endpoint='**/api/room'
+  let accepted=false
+  const intercept=async route=>{
+    const {op}=route.request().postDataJSON()
+    if(op==='read'){
+      const response=await route.fetch()
+      pending.resolve(response.ok())
+      await release.promise
+      return route.fulfill({response})
+    }
+    if(op==='move'){
+      accepted=(await route.fetch()).ok()
+      return route.abort('failed')
+    }
+    return route.continue()
+  }
+  const refresh=()=>q.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await q.route(endpoint,intercept)
+  await refresh()
+  const timeout=setTimeout(()=>pending.resolve(false),8000)
+  try{assert.equal(await pending.promise,true,'a read is in flight')}finally{clearTimeout(timeout)}
+  return async()=>{
+    try{
+      await q.getByText(/通信できません。接続/).first().waitFor()
+      assert.equal(accepted,true)
+      const exposed=await q.locator('.hg-open,.hg-mark,.hg-mark-note,.hg-panel').count()
+      const delayed=q.waitForResponse(r=>r.url().endsWith('/api/room')&&r.request().postDataJSON().op==='read')
+      release.resolve()
+      await (await delayed).finished()
+      await q.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      assert.equal(exposed,0,'hide advice after a lost response')
+      assert.equal(await button(q,'手牌ガイド').count(),0,'an older read cannot restore advice')
+    }finally{
+      release.resolve()
+      await q.unroute(endpoint,intercept)
+    }
+    await refresh()
+    await q.locator('.mj-river .mj-face').first().waitFor()
+    await tap(q,'手牌ガイド')
+    await q.locator('.hg-strip').waitFor()
+    assert.equal(await q.locator('.hg-strip .mj-face').count(),13)
+    assert.equal(await q.locator('.hg-cut').count(),0)
+    await tap(q,'対局に戻る')
+  }
+}
+
 try{
   const denied=!remote&&has('quota')
   const conflict=!remote&&has('conflict')
   const count=remote||denied||conflict?2:4
   let staleTicks=0
+  const recover=Promise.withResolvers()
   const p=await device()
   const users=[p]
   await tap(p,'麻雀')
@@ -25,6 +76,7 @@ try{
       if(conflict)await q.route('**/api/room',async route=>{
         const {op}=route.request().postDataJSON()
         if(op==='tick')staleTicks++
+        if(op==='read'&&staleTicks)await recover.promise
         if(op!=='join')return route.continue()
         const response=await route.fetch()
         const data=await response.json()
@@ -44,6 +96,14 @@ try{
       await tap(q,'参加する')
     }
     await q.locator(i===count-1?'.mj-rack':'.room-code').waitFor()
+    if(conflict&&i===1){
+      // Inspect both sides of the conflict, regardless of poll timing.
+      try{
+        await q.locator('.mj-table').getByText(/接続を確認しています/).first().waitFor()
+        assert.equal(await button(q,'手牌ガイド').count(),0)
+      }finally{recover.resolve()}
+      await button(q,'手牌ガイド').waitFor()
+    }
   }
   for(const [i,q] of users.entries()){
     await q.locator('.mj-rack').waitFor()
@@ -108,7 +168,14 @@ try{
     }
   }
   await p.locator('.mj-rack button').first().click()
+  if(observer){
+    await tap(p,'手牌ガイド')
+    if(await p.locator('.hg-mark-btn').count())await tap(p,'卓で印をつける')
+    else await tap(p,'対局に戻る')
+  }
+  const resume=observer?await loseDiscardResponse(p):undefined
   await tap(p,'この牌を切る')
+  if(resume)await resume()
   if(inspect&&!remote){
     await p.locator('.mj-river .mj-face').first().waitFor()
     await other.unroute('**/api/room')
