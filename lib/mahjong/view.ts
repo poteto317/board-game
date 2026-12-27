@@ -1,5 +1,5 @@
 import {choices,furiten,waits,completes} from './actions.ts'
-import {indicators,remaining,seats,type Round,type Seat} from './model.ts'
+import {indicators,remaining,seats,type Hand,type Round,type Seat} from './model.ts'
 import {score} from './score.ts'
 
 // This is the only position a client or a CPU seat receives during a game.
@@ -29,3 +29,23 @@ export function view(r:Round,seat:Seat){
   }
 }
 export type View=ReturnType<typeof view>
+
+export type VisibleHand=Pick<Hand,'tiles'|'draw'|'melds'>
+type GuideSource={
+  session:{match:{round:Round}}|null
+  live:{seat:Seat;view?:View}|null
+  seat:Seat;curtain:boolean;stale:boolean;frame:object|null
+}
+
+// Only the same seat and revision as the visible table may be compared.
+// Derive it on every render: a live game can advance with the guide open.
+export function visibleGuideHand({session,live,seat,curtain,frame,stale}:GuideSource):VisibleHand|undefined{
+  if(curtain||frame||stale||session&&live)return
+  if(live&&(live.seat!==seat||live.view?.seat!==seat))return
+  const round=session?.match.round
+  if(round?.result||live?.view?.result)return
+  const own=round?.hands[seat]??live?.view?.own
+  if(!own)return
+  const {tiles,draw,melds}=own
+  return {tiles,draw,melds}
+}

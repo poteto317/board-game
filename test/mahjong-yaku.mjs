@@ -4,6 +4,7 @@ import {waits} from '../lib/mahjong/actions.ts'
 import {deal,firstStart} from '../lib/mahjong/model.ts'
 import {score} from '../lib/mahjong/score.ts'
 import {kinds,normal,tiles,validTile,wall} from '../lib/mahjong/tiles.ts'
+import {view,visibleGuideHand} from '../lib/mahjong/view.ts'
 import {catalog,filterYaku,findYaku,findResultArticle} from '../lib/mahjong/yaku.ts'
 
 const byRank=[
@@ -135,4 +136,22 @@ test('結果から三元牌や風牌、加点に対応した解説だけを選�
     assert.equal(findResultArticle(name),findYaku(article))
   }
   for(const name of ['新ドラ','未登録','ドラ役'])assert.equal(findResultArticle(name),undefined)
+})
+
+test('比較欄は公開中の自分の牌だけ。受け渡し、解説、古い対局、結果、席の不一致は隠す',()=>{
+  const r=deal(firstStart(inventory))
+  const data=({tiles,draw,melds})=>({tiles,draw,melds})
+  const local={session:{match:{round:r}},live:null,seat:1,curtain:false,frame:null,stale:false}
+  assert.deepEqual(visibleGuideHand(local),data(r.hands[1]))
+  const live={...local,session:null,live:{seat:1,view:view(r,1)}}
+  assert.deepEqual(visibleGuideHand(live),data(r.hands[1]))
+  const updated=deal(firstStart(inventory.slice().reverse()))
+  assert.deepEqual(visibleGuideHand({...live,live:{seat:1,view:view(updated,1)}}),data(updated.hands[1]))
+  for(const change of [{curtain:true},{frame:{}},{stale:true},{session:null},{live:live.live}])
+    assert.equal(visibleGuideHand({...local,...change}),undefined)
+  for(const change of [{seat:0},{live:{seat:1}},{live:{seat:1,view:view(r,2)}},{live:{seat:2,view:view(r,1)}}])
+    assert.equal(visibleGuideHand({...live,...change}),undefined)
+  r.result={reason:'流局',delta:[0,0,0,0]}
+  assert.equal(visibleGuideHand(local),undefined)
+  assert.equal(visibleGuideHand({...live,live:{seat:1,view:view(r,1)}}),undefined)
 })
