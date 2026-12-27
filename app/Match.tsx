@@ -133,7 +133,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
         {t.cpuFailed&&<button className="primary" onClick={t.retryCpu}>もう一度試す</button>}
         {!outcome&&!card&&pos.go&&<GoButtons t={t} pos={pos}/>}
         {!outcome&&!card&&pos.shogi&&<ShogiDeclare t={t} pos={pos}/>}
-        {outcome&&<ResultLink t={t}/>}
+        {outcome&&<ResultLink key={local?.id??live?.finished?.id} t={t}/>}
         {outcome&&live&&!voted&&live.rematch.length>0&&<p>相手が再戦を希望しています。</p>}
         {outcome&&<button className="primary" disabled={busy||voted} onClick={()=>live?t.submit('rematch'):t.replay()}>
           <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.coach?'もう一度練習する':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}

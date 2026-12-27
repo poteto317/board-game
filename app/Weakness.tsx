@@ -35,7 +35,7 @@ export function Weakness({t,kind,close,daily=false}:Props&{close:()=>void;daily?
   const menu=scope==='daily'
   return createPortal(<Modal className="replay-dialog drill-dialog shelf weakness-dialog"
     title={menu?'今日の練習':'弱点分析'} icon={menu?<CalendarCheck size={24}/>:<Target size={24}/>} close={close}>
-    {t.results.ready?<Library t={t} kind={kind} scope={scope} view={view}/>:<p role="status">対戦履歴を読み込んでいます…</p>}
+    <Library t={t} kind={kind} scope={scope} view={view}/>
   </Modal>,document.body)
 }
 
@@ -139,7 +139,7 @@ function Scan({records,seats,t,kind,chooseSeat,scope,view}:Mode&{records:Result[
         <h3>{gamesRead?'見直す手はありません':chooseSeat?'自分の手番を選んでください':'まだ分析できる棋譜がありません'}</h3>
         <p>{gamesRead?titles[kind]+'の'+gamesRead+'局で、自分の手に悪手・疑問手は見つかりませんでした。':
           chooseSeat?'下の「1台での対戦を含める」から、対局ごとに自分の手番を指定できます。':
-          '対局を終えると、見直したい局面を自動で分類します。棋譜が残っている対局が対象です。'}</p>
+          'ログインして対局すると、記録した棋譜から見直したい局面を自動で分類します。'}</p>
         <button className="sub training-sample" onClick={()=>begin([example(kind)])}>
           <Puzzle size={18}/>{titles[kind]}の例題で試す</button>
         <small>例題は分析と正解数に含まれません</small>

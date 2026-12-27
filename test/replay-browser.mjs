@@ -1,3 +1,4 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
 
@@ -5,6 +6,7 @@ const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit'),offline=process.argv.includes('offline')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:375,height:812},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -15,7 +17,7 @@ const click=s=>$(s).first().click()
 const cell=i=>click('.cell.enabled[data-idx="'+i+'"]')
 const close=()=>click('.result-book .icon')
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack)
-const read=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-cpu-v1-'+k)),kind)
+const read=kind=>readGame(p,'banbiyori-cpu-v1-'+kind)
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 async function home(unfinished=false){
   await click('.match-actions .row .sub:last-child')
@@ -28,8 +30,8 @@ async function resign(){
   await $('.result-link').waitFor()
 }
 
-const practice=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-practice-v1-'+k)),kind)
-const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('banbiyori-local-v1')))
+const practice=kind=>readGame(p,'banbiyori-practice-v1-'+kind)
+const state=()=>readGame(p,'banbiyori-local-v1')
 const at=async n=>{await p.waitForFunction(n=>document.querySelector('.replay-count b')?.innerText===String(n),n)}
 const transport=label=>click('.play-buttons button[aria-label="'+label+'"]')
 const exitReplay=()=>click('.replay-dialog>.modal-panel>.modal-head .icon')

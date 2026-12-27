@@ -1,3 +1,4 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
 import {start,localTurn,surrender,practice} from '../lib/local.ts'
@@ -8,6 +9,7 @@ const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:375,height:812},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -44,7 +46,7 @@ async function shot(name,width=390,height=844){
 try{
   await p.goto(base,{waitUntil:'domcontentloaded'})
   await p.waitForFunction(()=>!!window.banbiyoriBack)
-  await p.evaluate(rows=>{for(const r of rows)localStorage.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},entries)
+  await p.evaluate(rows=>{for(const r of rows)testBook.setItem('banbiyori-result-v1-'+r.id,JSON.stringify(r))},entries)
   await p.reload({waitUntil:'domcontentloaded'})
   await click('.results-open');await $('.play-record').first().waitFor()
   assert.equal(await $('.play-record').count(),5)
