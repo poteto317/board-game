@@ -36,7 +36,8 @@ export const roundName=(number:number)=>winds[Math.floor(number/4)]+(number%4+1)
 export const wind=(seat:Seat,dealer:Seat)=>winds[relative(seat,dealer)]
 export const indicators=(r:Round,ura=false)=>Array.from({length:r.kans+1},(_,i)=>r.wall[(ura?131:130)-i*2])
 export const firstStart=(pile=wall()):Start=>({wall:pile,number:0,dealer:0,honba:0,sticks:0,points:seats.map(()=>25000)})
-export const firstTurn=(r:Round,seat:Seat)=>r.hands[seat].river.length===0&&r.hands.every(h=>h.melds.length===0)
+export const firstTurn=(r:{hands:Pick<Hand,'river'|'melds'>[]},seat:Seat)=>
+  r.hands[seat].river.length===0&&r.hands.every(h=>h.melds.length===0)
 
 export function deal(start:Start):Round{
   const hands=seats.map((seat):Hand=>{

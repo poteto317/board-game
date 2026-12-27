@@ -1,4 +1,4 @@
-import {choices,completes,splitFourKans,waits,type Option} from './actions.ts'
+import {afterDiscard,choices,completes,waits,type Option} from './actions.ts'
 import {firstTurn,remaining,seatAt,seats,type Pending,type Round,type Seat} from './model.ts'
 import {score} from './score.ts'
 import {sorted,tiles,type Tile} from './tiles.ts'
@@ -45,12 +45,6 @@ function exhaust(r:Round){
   const delta=count===0||count===4?zeros():seats.map(s=>tenpai.includes(s)?3000/count:-3000/(4-count))
   r.points=r.points.map((p,i)=>p+delta[i])
   r.result={reason:'荒牌流局',delta,tenpai}
-}
-function afterDiscard(r:Round){
-  const first=r.hands[0].river[0]?.tile
-  if(first&&/^z[1-4]$/.test(first)&&r.hands.every(h=>!h.melds.length&&h.river.length===1&&h.river[0].tile===first))return '四風連打'
-  if(r.hands.every(h=>h.riichi))return '四家立直'
-  if(splitFourKans(r))return '四槓散了'
 }
 
 function takeMeld(r:Round,s:Seat,p:Pending,key:string){
