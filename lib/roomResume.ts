@@ -2,59 +2,85 @@ import type {GameKind} from './game.ts'
 import type {Snapshot} from './rooms.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
 import {activeBook} from './player/book.ts'
-import {currentTemporary,read,readPersisted,removeMatching,write} from './training/cache.ts'
 
 export type Resume={code:string;expires:number;game:{kind:GameKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
 type Live=(Snapshot|MahjongSnapshot)&{token:string}
 const key='banbiyori-seat-v1'
 
-// Member seats are authenticated by the server. A Mahjong resume never
-// needs hidden tiles, the complete record, or another player's identity.
+// Only the last unfinished room and one unconfirmed join can be resumed in
+// this document. Neither a snapshot nor a guest ticket goes to the disk.
+let guest:Resume|null=null
+let joining:{code:string;token:string;expires:number}|null=null
+export function clearGuestSeats(){
+  guest=null
+  joining=null
+}
+
 export function roomData(room:Live,signed:boolean):Resume{
-  if(!signed&&!('table' in room))return room // legacy guest results use the full public board
   const {code,expires,game,invitation}=room
   return {code,expires,game:{kind:game.kind},
     ...('table' in room?{table:room.table}:{}),
     ...(signed?invitation?{inviteId:invitation.id}:{}:{token:room.token})}
 }
-function decode<T>(name:string):T|null{
-  const raw=currentTemporary(name)?read(name):readPersisted(name)
-  if(raw)try{return JSON.parse(raw) as T}catch{}
-  return null
+
+function lastRoom():Resume|null{
+  const player=activeBook()
+  if(!player)return guest
+  try{
+    const saved=JSON.parse(player.read(key)??'null')
+    return saved?.game?.kind&&/^\d{6}$/.test(saved.code)?saved:null
+  }catch{return null}
 }
-export function loadRoom():{resume:Resume|null;finished?:Snapshot}{
-  const resume=decode<Resume|Snapshot>(key)
-  if(!resume?.game?.kind||!/^\d{6}$/.test(resume.code))return {resume:null}
-  if('side' in resume&&resume.game.outcome)return {resume,finished:resume}
+export function loadRoom(){
+  const resume=lastRoom()
+  if(resume&&!(resume.expires>Date.now())){
+    clearRoom(resume)
+    return {resume:null}
+  }
   return {resume}
 }
-// The same six digits can point to a new table by the time a failure
-// arrives. Match the request, not the page URL, against each stored copy.
+
+// React only needs the label and deadline. Re-read the current ticket on use.
+export type RoomSummary=Omit<Resume,'token'>
+export function roomSummary(room=loadRoom().resume):RoomSummary|null{
+  if(!room)return null
+  const {code,game,expires,inviteId,table}=room
+  return {code,game,expires,...(inviteId?{inviteId}:{}),...(table?{table}:{})}
+}
+
+// A new room can reuse the same six digits before an old request fails.
 export function clearRoom(target:RoomTarget){
-  return removeMatching(key,raw=>{
-    const saved=JSON.parse(raw) as Resume
-    if(target.inviteId)return saved.inviteId===target.inviteId
-    return !!target.code&&saved.code===target.code&&saved.table===target.table&&
-      (!saved.token||saved.token===target.token)
-  })
+  const player=activeBook(),saved=lastRoom()
+  if(!player&&joining&&joining.code===target.code&&joining.token===target.token)joining=null
+  if(!saved)return true
+  if(target.inviteId){
+    if(saved.inviteId!==target.inviteId)return true
+  }else if(!target.code||saved.code!==target.code||saved.table!==target.table||
+    (saved.token&&saved.token!==target.token))return true
+  if(player)return player.write(key,null)
+  guest=null
+  return true
 }
-export function cancelSeat(room:Live){
-  clearRoom(room)
-  if(!activeBook())removeMatching('seat-'+room.code,raw=>JSON.parse(raw)===room.token)
-}
+export function cancelSeat(room:Live){clearRoom(room)}
 export function ticketFor(code:string){
   if(activeBook())return null
-  const last=loadRoom().resume
+  const {resume:last}=loadRoom()
   if(last?.code===code&&last.token)return last.token
-  return decode<string>('seat-'+code)
+  if(joining&&joining.expires<=Date.now())joining=null
+  return joining?.code===code?joining.token:null
 }
-export function rememberTicket(code:string,token:string|null){
-  return !!activeBook()||write('seat-'+code,token?JSON.stringify(token):'')
+export function rememberTicket(code:string,token:string){
+  if(!activeBook())joining={code,token,expires:Date.now()+86400000}
+  return true
 }
 export function rememberRoom(room:Live){
   // Pending invitations can be reopened in Friends. Keep the previous game.
   if(room.invitation&&!room.paired)return true
-  const saved=write(key,JSON.stringify(roomData(room,!!activeBook())))
-  return rememberTicket(room.code,room.token)&&saved
+  const player=activeBook()
+  if(player)return player.write(key,JSON.stringify(roomData(room,true)))
+  if(room.game.outcome)return clearRoom(room)
+  joining=null
+  guest=roomData(room,false)
+  return true
 }

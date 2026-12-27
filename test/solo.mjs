@@ -1,9 +1,11 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
 const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit'),offline=process.argv.includes('offline'),fallback=process.argv.includes('fallback')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:390,height:844},deviceScaleFactor:1,locale:'ja-JP',hasTouch:true})
+await memberBook(p)
 p.setDefaultTimeout(12500)
 const errors=[],requests=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -24,7 +26,7 @@ const $=s=>p.locator(s)
 const click=async s=>$(s).first().click()
 const label=s=>p.getByText(s,{exact:true}).first().waitFor()
 const ply=n=>label(n+'手')
-const read=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-cpu-v1-'+k)),kind)
+const read=kind=>readGame(p,'banbiyori-cpu-v1-'+kind)
 const home=async()=>{
   await click('.match-actions .row .sub:last-child')
   if(await $('dialog[open] .primary').count())await click('dialog .primary')
@@ -144,9 +146,9 @@ async function extra(){
   await home()
   await click('.game-card.shogi');await click('.mode:not(.online)')
   await first('shogi',0);await ply(1);await home()
-  const pair=await p.evaluate(()=>localStorage.getItem('banbiyori-local-v1'))
+  const pair=await p.evaluate(()=>testBook.getItem('banbiyori-local-v1'))
   await config('shogi','normal',0);await first('shogi',0);await ply(2);await home()
-  assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-local-v1')),pair)
+  assert.equal(await p.evaluate(()=>testBook.getItem('banbiyori-local-v1')),pair)
   console.log('interrupt, cancel, suspend/resume, scoring, rematch, replacement, settings and separate progress PASS')
 }
 try{

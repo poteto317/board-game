@@ -6,7 +6,8 @@ import {profileHeader} from '../lib/player/identity.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {playerApi} from '../lib/player/api.ts'
 import {friendsApi} from '../lib/friends/api.ts'
-import {clearRoom,loadRoom,roomData} from '../lib/roomResume.ts'
+import {openBook,activeBook} from '../lib/player/book.ts'
+import {clearRoom,loadRoom,roomData,rememberRoom} from '../lib/roomResume.ts'
 import {roomApi} from '../lib/rooms.ts'
 import {validMahjongRecord} from '../lib/mahjong/validation.ts'
 import {actors} from '../lib/mahjong/actions.ts'
@@ -184,10 +185,8 @@ test('人間2人＋CPUで東風の一局を打ち、進行中の牌譜は配ら�
 })
 
 test('期限切れの卓と招待の削除は、同じ番号の別卓や別の招待を巻き込まない',()=>{
-  const key='banbiyori-seat-v1',all=new Map()
-  globalThis.localStorage={getItem:k=>all.get(k)??null,setItem:(k,v)=>all.set(k,v),removeItem:k=>all.delete(k)}
   const now={code:'123456',game:{kind:'mahjong'},table:'a'.repeat(32),token:'ticket',expires:Date.now()+86400000}
-  all.set(key,JSON.stringify(now))
+  rememberRoom(now)
   clearRoom({...now,table:'b'.repeat(32)})
   assert.deepEqual(loadRoom().resume,now)
   clearRoom({code:now.code,token:now.token})
@@ -197,7 +196,8 @@ test('期限切れの卓と招待の削除は、同じ番号の別卓や別の�
   clearRoom(now)
   assert.equal(loadRoom().resume,null)
   const member={code:now.code,table:now.table,game:now.game,expires:now.expires,inviteId:'new'}
-  all.set(key,JSON.stringify(member))
+  openBook({name:'あお',tag:'0123456789'},[{key:'banbiyori-seat-v1',value:JSON.stringify(member),revision:1}])
+  activeBook().flush=async()=>{}
   clearRoom({inviteId:'old'})
   assert.deepEqual(loadRoom().resume,member)
   clearRoom({inviteId:'new'})

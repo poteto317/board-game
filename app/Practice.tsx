@@ -1,14 +1,17 @@
+import {usePlayer} from './usePlayer'
 import {useState} from 'react'
 import {GitBranch,Play} from 'lucide-react'
 import {titles,sideName,type Position,type Side} from '../lib/game'
 import {type Opponent,type Level} from '../lib/cpu/level'
 import {Modal} from './Modal'
 import {LevelPicker,SidePicker} from './Solo'
-import {savedPractice,type useTable} from './useTable'
+import type {useTable} from './useTable'
+import {savedPractice} from '../lib/player/localGames'
 
 type Props={t:ReturnType<typeof useTable>;pos:Position;level?:Level;human?:Side;close:()=>void}
 
 export function Practice({t,pos,level,human,close}:Props){
+  const player=usePlayer()
   const {kind,ply,turn}=pos
   const [cpu,set]=useState<Opponent>({human:human??turn,level:level??'normal'})
   const [replace,setReplace]=useState<number>()
@@ -39,7 +42,7 @@ export function Practice({t,pos,level,human,close}:Props){
         <SidePicker kind={kind} human={cpu.human} choose={human=>set({...cpu,human})}/>
         <p className="cpu-hint" aria-live="polite">次の手は{cpu.human===turn?'あなた':'CPU'}です。</p>
       </section>
-      <p>元の棋譜は残ります。練習の成績と中断データは通常のCPU対戦と分けて保存します。</p>
+      <p>{player?'元の棋譜は残ります。練習の成績と中断データは通常のCPU対戦と分けて保存します。':'ゲストの練習は保存されません。練習を始めると元の対局には戻れません。'}</p>
       <button className="primary start-cpu" onClick={start}><Play size={18} fill="currentColor"/>練習を始める</button>
     </div>
   </Modal>

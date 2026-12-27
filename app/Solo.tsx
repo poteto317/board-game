@@ -1,9 +1,11 @@
+import {usePlayer} from './usePlayer'
 import {useState} from 'react'
 import {Check,History,MessagesSquare,Play} from 'lucide-react'
 import {allGames,sideName,titles,type Kind,type Side} from '../lib/game'
 import {levelNames,levels,type Level} from '../lib/cpu/level'
 import {goSizes,type GoSize} from '../lib/go'
-import {lastOpponent,type useTable} from './useTable'
+import type {useTable} from './useTable'
+import {lastOpponent} from '../lib/player/localGames'
 import {Art} from './Pieces'
 import {Modal} from './Modal'
 import {byLevel,rateText} from '../lib/results'
@@ -72,6 +74,7 @@ const hints={
   shogi:'駒の損得や王手、持ち駒を打つ手も読みます。'
 }
 export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
+  const player=usePlayer()
   const kind=t.selected
   const mode=coach?'解説付き練習':'CPU対戦'
   const [{level,human},setOptions]=useState<ReturnType<typeof lastOpponent>>(()=>coach?{level:'easy',human:0}:lastOpponent(kind))
@@ -87,7 +90,7 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
   </Modal>
   return <Modal title={titles[kind]+'・'+mode} close={()=>t.show(null)}>
     <div className={'solo-setup '+kind+(coach?' coach-setup':'')}>
-      {coach&&<div className="coach-intro"><MessagesSquare size={22}/><p>一手ごとに盤を止め、何が変わったか、CPUがなぜその手を選んだかを解説します。<small>結果は「練習」の成績に入ります。</small></p></div>}
+      {coach&&<div className="coach-intro"><MessagesSquare size={22}/><p>一手ごとに盤を止め、何が変わったか、CPUがなぜその手を選んだかを解説します。<small>{player?'結果は「練習」の成績に入ります。':'ゲストの練習は保存されません。'}</small></p></div>}
       {saved&&<button className="resume-cpu" onClick={()=>t.saveLocal(saved)}>
         <History size={20}/>続きから遊ぶ <small>{saved.pos.go?saved.pos.go.n+'路・':''}{levelNames[saved.cpu!.level]}・{saved.pos.ply}手</small>
       </button>}

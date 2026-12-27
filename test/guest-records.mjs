@@ -1,0 +1,148 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {games} from '../lib/game.ts'
+import {start,surrender} from '../lib/local.ts'
+import {localResult} from '../lib/results.ts'
+import {loadResults,saveResult,pendingPrefix} from '../lib/resultStore.ts'
+import {begin,finish,move,pack} from '../lib/mahjong/session.ts'
+import {readAll} from '../lib/mahjong/record.ts'
+import {loadSession,save,archive,recordReader,storageKey} from '../lib/mahjong/storage.ts'
+import {lastOpponent,rememberOpponent,savedPractice,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames.ts'
+import {openBook,activeBook} from '../lib/player/book.ts'
+import {loadRoom,roomSummary,roomData,rememberRoom,rememberTicket,cancelSeat,clearRoom,ticketFor} from '../lib/roomResume.ts'
+
+const result=kind=>localResult(surrender(start(kind,kind==='go'?9:undefined,{human:0,level:'normal'})))
+const session=begin({mode:'cpu',seat:0,people:1,level:'normal'})
+const finished=finish(move(session,0,'resign'))
+const live={code:'123456',game:{kind:'chess',board:['private']},paired:true,token:'A',line:{steps:[]},expires:Date.now()+86400000}
+
+function oldStorage(t){
+  const prior=result('chess')
+  const data=new Map([
+    [pendingPrefix+prior.id,JSON.stringify(prior)],
+    [storageKey('cpu'),JSON.stringify(pack(session))],
+    [storageKey('result-'+finished.id),JSON.stringify(finished)],
+    ['banbiyori-seat-v1',JSON.stringify(live)],['seat-'+live.code,JSON.stringify(live.token)]
+  ])
+  const accesses=[]
+  const store={
+    get length(){return data.size},key:n=>[...data.keys()][n],getItem:k=>data.get(k)??null,
+    setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)
+  }
+  for(const name of ['localStorage','sessionStorage','indexedDB']){
+    const before=Object.getOwnPropertyDescriptor(globalThis,name)
+    Object.defineProperty(globalThis,name,{configurable:true,get(){
+      accesses.push(name)
+      return name==='indexedDB'?undefined:store
+    }})
+    t.after(()=>{if(before)Object.defineProperty(globalThis,name,before);else delete globalThis[name]})
+  }
+  return accesses
+}
+
+test('ゲストは終局、旧版の棋譜・中断・席の読込を永続領域に通さない',async t=>{
+  const accesses=oldStorage(t)
+  for(const game of games){
+    await saveResult(result(game))
+    saveSuspended(start(game))
+    saveSuspended(start(game,undefined,{level:'easy',human:1}))
+    assert.equal(savedPractice(game),null)
+  }
+  assert.equal(savedShared(),null)
+  assert.deepEqual(savedSoloGames(),[])
+  save(session)
+  archive(finished)
+  assert.deepEqual((await loadResults()).rows,[])
+  assert.deepEqual(readAll(recordReader()),[])
+  assert.equal(loadSession('cpu'),null)
+  assert.equal(loadRoom().resume,null)
+  assert.equal(ticketFor(live.code),null)
+  assert.deepEqual(accesses,[])
+})
+
+test('ゲストのCPU設定は強さと手番だけを保存し、対局の情報を含めない',t=>{
+  oldStorage(t)
+  const cpu={level:'hard',human:1}
+  rememberOpponent('shogi',{...cpu,history:['private'],id:'dont-store'})
+  assert.deepEqual(lastOpponent('shogi'),cpu)
+  assert.deepEqual(JSON.parse(localStorage.getItem('banbiyori-settings-v1-shogi')),cpu)
+})
+
+test('6ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
+  const accesses=oldStorage(t)
+  for(const kind of [...games,'mahjong']){
+    const extra=kind==='mahjong'?{table:'b'.repeat(32)}:{}
+    const room={...live,...extra,game:{...live.game,kind},opponent:{name:'相手'}}
+    const seat={...extra,game:{kind},code:room.code,token:room.token,expires:room.expires}
+    assert.deepEqual(roomData(room,false),seat)
+    assert.ok(rememberTicket(room.code,room.token))
+    assert.equal(ticketFor(room.code),room.token)
+    assert.ok(rememberRoom(room))
+    assert.deepEqual(loadRoom().resume,seat)
+    assert.ok(rememberRoom({...room,game:{kind,outcome:true}}))
+    assert.equal(loadRoom().resume,null)
+    assert.equal(ticketFor(room.code),null)
+    assert.equal(room.token,'A')
+    assert.ok(rememberRoom({...room,round:2}))
+    assert.deepEqual(loadRoom().resume,seat)
+    cancelSeat(room)
+    assert.equal(ticketFor(room.code),null)
+  }
+  assert.deepEqual(accesses,[])
+})
+
+test('復帰ボタンに鍵を渡さず、ホーム滞在中に期限を迎えた鍵も破棄する',t=>{
+  const now=Date.now()
+  t.mock.method(Date,'now',()=>now)
+  rememberRoom({...live,expires:now+1000})
+  assert.deepEqual(roomSummary(),{code:live.code,game:{kind:'chess'},expires:now+1000})
+  Date.now.mock.mockImplementation(()=>now+1000)
+  assert.equal(roomSummary(),null)
+  assert.equal(ticketFor(live.code),null)
+})
+
+test('古い応答で現在の復帰情報を消さない。失効した席と失敗した参加は引き継がない',()=>{
+  rememberRoom(live)
+  clearRoom({...live,token:'B'})
+  assert.equal(ticketFor(live.code),'A')
+  rememberTicket('654321','B')
+  clearRoom({code:'654321',token:'B'})
+  assert.equal(ticketFor('654321'),null)
+  assert.equal(ticketFor(live.code),'A')
+  rememberRoom({...live,expires:1})
+  assert.equal(ticketFor(live.code),null)
+  assert.equal(loadRoom().resume,null)
+})
+
+test('会員は本人のBookで棋譜・麻雀・フレンド招待を保持し、ゲストの鍵を使わない',async t=>{
+  const accesses=oldStorage(t)
+  rememberRoom(live)
+  openBook({name:'あお',tag:'0123456789'},[])
+  const book=activeBook()
+  t.mock.method(book,'flush',async()=>{})
+  assert.equal(loadRoom().resume,null)
+  assert.equal(ticketFor(live.code),null)
+  const cpu={level:'hard',human:1}
+  rememberOpponent('shogi',cpu)
+  assert.deepEqual(lastOpponent('shogi'),cpu)
+  const shared=start('gomoku'),solo=start('shogi',undefined,cpu)
+  saveSuspended(shared)
+  saveSuspended(solo)
+  assert.equal(savedShared().id,shared.id)
+  assert.equal(savedSoloGames()[0].id,solo.id)
+  saveSuspended(surrender(solo))
+  assert.deepEqual(savedSoloGames(),[])
+  const r=result('go')
+  assert.ok(await saveResult(r))
+  assert.equal((await loadResults()).rows[0].id,r.id)
+  assert.ok(save(session))
+  assert.equal(loadSession('cpu').id,session.id)
+  assert.ok(archive(finished))
+  assert.equal(readAll(recordReader())[0].id,finished.id)
+  assert.equal(loadSession('cpu'),null)
+  const inviteId='a'.repeat(32)
+  assert.ok(rememberRoom({...live,invitation:{id:inviteId}}))
+  assert.deepEqual(loadRoom().resume,{code:live.code,expires:live.expires,game:{kind:'chess'},inviteId})
+  assert.deepEqual(accesses,[])
+  book.close()
+})
