@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import {Check,History,MessagesSquare,Play} from 'lucide-react'
-import {games,sideName,titles,type Kind,type Side} from '../lib/game'
+import {allGames,sideName,titles,type Kind,type Side} from '../lib/game'
 import {levelNames,levels,type Level} from '../lib/cpu/level'
 import {goSizes,type GoSize} from '../lib/go'
 import {lastOpponent,type useTable} from './useTable'
@@ -38,7 +38,7 @@ export function Sizes({t,size=t.goSize,choose=t.setGoSize}:Props&{size?:GoSize;c
 export function SoloList({t}:Props){
   return <Modal title="CPUと対戦" close={()=>t.show(null)}>
     <div className="solo-list">
-      {games.map(kind=>{
+      {allGames.map(kind=>{
         const saved=t.solos.find(s=>!s.practice&&s.pos.kind===kind)
         return <button key={kind} className={'solo-game '+kind} onClick={()=>t.open(kind,true)}>
           <Art kind={kind}/><b>{titles[kind]}</b>
