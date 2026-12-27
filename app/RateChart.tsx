@@ -24,14 +24,14 @@ function label(p:Point,unit:Unit,game:boolean,short=false){
   return p.first+'〜'+p.last+noun+'目　'+date(p.from)+(date(p.from)===date(p.to)?'':'〜'+date(p.to))
 }
 
-type Props={points:Point[];metric:Metric;unit:Unit;include:boolean;toggle:()=>void}
+type Props={points:Point[];metric:Metric;unit:Unit;include:boolean;toggle?:()=>void}
 export function RateChart({points,metric,unit,include,toggle}:Props){
   const game=metric==='games'
   const name=game?(include?'悪手・疑問手率':'悪手率'):(include?'正解率':'自力正解率')
   return <section className={'rate-card '+metric} aria-label={game?'対局の推移':'練習の推移'}>
     <div className="rate-heading">
       <h3>{game?<Target size={18}/>:<PenLine size={18}/>}{game?'対局':'練習'}の{name}</h3>
-      {!!points.length&&<button className="rate-switch" aria-pressed={include} onClick={toggle}>
+      {toggle&&!!points.length&&<button className="rate-switch" aria-pressed={include} onClick={toggle}>
         <span>{include&&<Check size={12} strokeWidth={3}/>}</span>{game?'疑問手も含む':'ヒント正解も含む'}
       </button>}
     </div>

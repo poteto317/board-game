@@ -19,7 +19,7 @@ dialog.drill-dialog.shelf{width:min(630px,100vw - 36px);height:auto}
 .drill-dialog .modal-head{isolation:isolate}
 .drill-number{margin-left:auto;margin-right:10px;color:#c5c6dc;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums}
 .drill-library>p:first-child{font-size:.96rem;color:#e4e2ef;line-height:1.65}
-.drill-library .result-games{grid-template-columns:repeat(5,minmax(0,1fr));margin:16px 0 20px}
+.drill-library .result-games{grid-template-columns:repeat(6,minmax(0,1fr));margin:16px 0 20px}
 .drill-pack{
   padding:19px 20px;border:1px solid #ffffff1a;border-radius:18px;
   background:linear-gradient(135deg,#323249,#26283d)
@@ -92,6 +92,9 @@ dialog.drill-dialog.shelf{width:min(630px,100vw - 36px);height:auto}
   .lobby-heading h1{font-size:clamp(1rem,4.75vw,1.34rem);letter-spacing:0;white-space:nowrap}
   .lobby-heading .drill-open,.lobby-heading .drill-open+.solo-shortcut{font-size:.86rem;gap:5px;padding-inline:9px}
   .lobby-heading .drill-open+.solo-shortcut .bot.normal{width:22px}
+}
+@media(max-width:410px){
+  .drill-library .result-games{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:399px){
   .lobby .lobby-heading,.lobby-heading:has(.drill-open){gap:6px}
