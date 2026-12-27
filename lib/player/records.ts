@@ -1,3 +1,4 @@
+import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
 import {validId} from '../friends/types.ts'
 import {games,type Kind} from '../game.ts'
 import {validResult} from '../results.ts'
@@ -21,9 +22,10 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(mahjongPrefix))return mahjongEntry(item)
   if(value===null)return key==='banbiyori-seat-v1'||chosenSeat.test(key)||suspendedKey(key)
   if(typeof value!=='string'||value.length>262144)return false
-  if(key==='banbiyori-drill-daily-v1-last')return games.includes(value as Kind)
+  if(key==='banbiyori-drill-daily-v1-last')return value==='mahjong'||games.includes(value as Kind)
   if(chosenSeat.test(key))return value==='0'||value==='1'
   if(question.test(key))return key.startsWith('banbiyori-drill-stats-')?!!parseTrack(value):value==='solved'||value==='review'
   if(daily.test(key))return value.length<=50000&&parseJournal(value).days.length>0
@@ -34,6 +36,10 @@ export function validEntry(item:Entry){
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
+    if(key==='banbiyori-seat-v1'&&data?.game?.kind==='mahjong')return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
+      typeof data.table==='string'&&/^[a-f0-9]{32}$/.test(data.table)&&Number.isSafeInteger(data.expires)&&
+      Object.keys(data.game).length===1&&Object.keys(data).every(k=>['game','table','code','expires','inviteId'].includes(k))&&
+      (data.inviteId===undefined||validId(data.inviteId))
     if(key==='banbiyori-seat-v1')return !!data&&typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
       Number.isSafeInteger(data.expires)&&games.includes(data.game?.kind)&&Object.keys(data.game).length===1&&
       (Object.keys(data).length===3||Object.keys(data).length===4&&validId(data.inviteId))

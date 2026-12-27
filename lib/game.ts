@@ -4,9 +4,12 @@ import { goAction,goStart,goLegal,type GoState,type GoSize } from './go.ts'
 import { shogiAction,shogiStart,shogiLegal,type ShogiState } from './shogi.ts'
 export { Illegal,other,stone,type Side } from './common.ts'
 
-export const titles = { reversi: 'オセロ', chess: 'チェス', gomoku: '五目並べ', go:'囲碁', shogi:'将棋' } as const
-export type Kind = keyof typeof titles
-export const games = Object.keys(titles) as Kind[]
+const classicTitles = { reversi: 'オセロ', chess: 'チェス', gomoku: '五目並べ', go:'囲碁', shogi:'将棋' } as const
+export type Kind = keyof typeof classicTitles
+export const games = Object.keys(classicTitles) as Kind[]
+export const titles = {...classicTitles,mahjong:'麻雀'} as const
+export type GameKind = keyof typeof titles
+export const allGames = Object.keys(titles) as GameKind[]
 export type Cell = string
 export type Action = {
   to: number
