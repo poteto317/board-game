@@ -4,7 +4,7 @@ import {allGames,titles,type GameKind} from '../lib/game'
 import {MahjongLesson} from './mahjong/Lessons'
 import {allCourses as courses} from '../lib/tutorial/courses'
 import {firstOpen,toSummary} from '../lib/tutorial/progress'
-import {completeLesson,progressConflict,readDone,temporaryDone} from '../lib/tutorial/storage'
+import {completeLesson,progressConflict,readDone} from '../lib/tutorial/storage'
 import {Art} from './Pieces'
 import {Modal} from './Modal'
 import {usePlayer} from './usePlayer'
@@ -80,6 +80,7 @@ function Summary({kind,count,start,go,play}:{kind:GameKind;count:number;start:nu
 
 function SyncNotice({kind,temporary}:{kind?:GameKind;temporary:boolean}){
   const sync=usePlayer()?.sync
+  if(!sync&&!kind)return <p className="tutorial-sync">ゲストの進み具合はチュートリアルを閉じると消えます。</p>
   const message=kind&&progressConflict(kind)?'別の画面の記録と重なり、このゲームの進み具合を保存できませんでした。':
     temporary?'進み具合を保存できません。この画面では続けられます。':
     sync==='conflict'?'別の画面で更新された記録があります。古い内容は上書きしていません。':
@@ -135,7 +136,7 @@ export function Tutorial({initialKind,close,open}:Props){
   return <Modal className={'tutorial'+(atStep&&kind!=='mahjong'?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
     <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
       aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
-      <SyncNotice kind={kind} temporary={kind?failed.includes(kind)||temporaryDone(kind):false}/>
+      <SyncNotice kind={kind} temporary={!!kind&&failed.includes(kind)}/>
       {!kind?<Courses all={all} choose={select}/>:
         page==='index'?<Index kind={kind} done={done} go={go}/>:
         page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:

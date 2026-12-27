@@ -5,7 +5,8 @@ import {lessons} from '../lib/mahjong/lessons.ts'
 import {storageKey} from '../lib/mahjong/storage.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {validTile,normal} from '../lib/mahjong/tiles.ts'
-import {readDone,completeLesson,temporaryDone} from '../lib/tutorial/storage.ts'
+import {openBook,activeBook} from '../lib/player/book.ts'
+import {readDone,completeLesson} from '../lib/tutorial/storage.ts'
 import {firstOpen,validProgress} from '../lib/tutorial/progress.ts'
 
 test('麻雀を牌の種類、進行、役、守り、得点まで段階的に学ぶ。正答は一つで全問に理由がある',()=>{
@@ -26,35 +27,29 @@ test('麻雀を牌の種類、進行、役、守り、得点まで段階的に�
     }
   }
 })
-test('終えた問題だけ保存し、順不同でも最初の未完了へ戻れる。旧進捗と本人キーは別',()=>{
-  const all=new Map(),key=storageKey('lessons')
-  globalThis.localStorage={getItem:k=>all.get(k)??null,setItem:(k,v)=>all.set(k,v)}
-  all.set(key,'["future"]')
+test('麻雀の教材もゲストは表示中だけ進め、本人の教材は未知IDも保持する',t=>{
+  const key=storageKey('lessons')
+  const before=JSON.stringify([lessons[2].id,'future'])
+  globalThis.localStorage={getItem:()=>before}
+  t.after(()=>{delete globalThis.localStorage})
   assert.deepEqual(readDone('mahjong'),[])
   const second=completeLesson('mahjong',[],lessons[1].id)
   assert.equal(second.saved,true)
   assert.equal(firstOpen(lessons,second.after),0)
   const first=completeLesson('mahjong',second.after,lessons[0].id)
-  assert.equal(firstOpen(lessons,readDone('mahjong')),2)
-  assert.ok(all.get(key).includes('future'))
+  assert.equal(firstOpen(lessons,first.after),2)
   assert.equal(completeLesson('mahjong',first.after,lessons[0].id).after.length,2)
-  assert.ok(validEntry({key,value:all.get(key),revision:0}))
-  assert.ok(!validEntry({key,value:'[null]',revision:1}))
-  all.set(key,'[null]')
   assert.deepEqual(readDone('mahjong'),[])
-  localStorage.setItem=()=>{throw Error('quota')}
-  const result=completeLesson('mahjong',[],lessons[0].id)
-  assert.equal(result.saved,false)
-  assert.equal(temporaryDone('mahjong'),true)
-  assert.equal(result.after.length,1)
+  assert.ok(validEntry({key,value:before,revision:0}))
+  assert.ok(!validEntry({key,value:'[null]',revision:1}))
   assert.equal(firstOpen(lessons,lessons.map(l=>l.id)),-1)
-  // A second tab succeeds while the first tab still has its first answer in memory.
-  all.set(key,JSON.stringify([lessons[1].id]))
-  localStorage.setItem=(k,v)=>all.set(k,v)
-  const recovered=completeLesson('mahjong',result.after,lessons[2].id)
-  assert.equal(recovered.saved,true)
-  assert.equal(temporaryDone('mahjong'),false)
-  assert.deepEqual(new Set(JSON.parse(all.get(key))),new Set(lessons.slice(0,3).map(l=>l.id)))
+  openBook({tag:'0123456789',name:'学習者'},[{key,value:before,revision:1}])
+  const book=activeBook()
+  t.mock.method(book,'flush',async()=>{})
+  assert.deepEqual(readDone('mahjong'),[lessons[2].id])
+  assert.ok(completeLesson('mahjong',[],lessons[0].id).saved)
+  assert.deepEqual(JSON.parse(book.read(key)),[lessons[2].id,'future',lessons[0].id])
+  book.close()
 })
 
 test('完成形の教材と打牌の練習は、対局と同じ判定で説明どおりの牌だけを待つ',()=>{
