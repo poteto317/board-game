@@ -13,7 +13,7 @@ import {activeBook} from '../lib/player/book'
 import {profileHeader} from '../lib/player/identity'
 import {packGame,suspendedKey,unpackGame} from '../lib/player/suspended'
 import {useResults} from './useResults'
-import {clearRoom,loadRoom,rememberRoom,rememberTicket,ticketFor,type Resume} from '../lib/roomResume'
+import {cancelSeat,clearRoom,loadRoom,rememberRoom,rememberTicket,ticketFor,type Resume,type RoomTarget} from '../lib/roomResume'
 import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
@@ -190,33 +190,31 @@ export function useTable() {
     setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
     if(next.game.outcome)record(onlineResult(next))
   },[record,acceptMahjong])
-  const run=useCallback(async(task:()=>Promise<void>)=>{
+  const run=useCallback(async(task:()=>Promise<void>,target:RoomTarget)=>{
     if(lock.current)return
     const id=epoch.current
     lock.current=true;setError('');setBusy(true)
     try{await task()}catch(e){
       if(epoch.current!==id)return
       if(e instanceof RoomError&&['missing','denied','inviteGone'].includes(e.code)){
-        const stored=loadRoom().resume,params=new URL(location.href).searchParams
-        if(stored&&(stored.code===params.get('room')||stored.inviteId===params.get('match'))){
-          clearRoom();setResume(null)
-        }
-        if(params.has('match'))setRoomURL()
+        clearRoom(target)
+        setResume(loadRoom().resume)
+        if(new URL(location.href).searchParams.has('match'))setRoomURL()
       }
       setError(e instanceof Error?e.message:'もう一度お試しください。')
     }finally{lock.current=false;setBusy(false)}
   },[])
-  const connect=useCallback((op:'create'|'join'|'read'|'invite'|FriendRoomAction,key:string,fields:Record<string,unknown>)=>run(async()=>{
+  const connect=useCallback((op:'create'|'join'|'read'|'invite'|FriendRoomAction,key:string,fields:Record<string,unknown>&RoomTarget)=>run(async()=>{
     const current=epoch.current
     const next=await request(op,key,fields)
     if(epoch.current!==current)return
     if(op==='declineInvite'||op==='cancelInvite'){
-      const last=loadRoom().resume
-      if(last?.inviteId===fields.inviteId){clearRoom();setResume(null)}
+      clearRoom(fields)
+      setResume(loadRoom().resume)
       return
     }
     previous.current=null;accept(next);setPanel(null);setRoomURL(next.code,next.invitation?.id)
-  }),[accept,run])
+  },{...fields,token:key}),[accept,run])
   function invite(friendId:string,kind:GameKind,options?:RoomOptions){
     return connect('invite','',{friendId,kind,...options,size:kind==='go'?goSize:undefined})
   }
@@ -253,10 +251,9 @@ export function useTable() {
       if(epoch.current!==id)return
       setPanel(null)
       if(op==='cancel'){
-        if(loadRoom().resume?.table===now.table)clearRoom()
-        rememberTicket(now.code,null);home()
+        cancelSeat(now);home()
       }else accept(next)
-    })
+    },now)
   }
   function submit(op:'move'|'cancel'|'rematch'|'resign',action?:Action) {
     if(!live)return
@@ -266,11 +263,9 @@ export function useTable() {
       if(epoch.current!==id)return
       setPanel(null)
       if(op==='cancel'){
-        if(loadRoom().resume?.code===live.code)clearRoom()
-        rememberTicket(live.code,null);home()
-      }
-      else accept(next)
-    })
+        cancelSeat(live);home()
+      }else accept(next)
+    },live)
   }
   function move(a:Action){
     if(!pos||busy||pos.outcome||local?.coach?.note)return
@@ -298,7 +293,7 @@ export function useTable() {
       const {resume:last,finished}=loadRoom(),saved=read<Local>(localKey)
       if(finished)record(onlineResult(finished))
       if(last&&last.expires>Date.now())setResume(last)
-      else if(last)clearRoom()
+      else if(last)clearRoom(last)
       if(saved?.pos&&!saved.pos.outcome)setSavedLocal(saved)
       const url=new URL(location.href)
       const id=url.searchParams.get('room'),inviteId=url.searchParams.get('match')
@@ -348,7 +343,7 @@ export function useTable() {
         if(disposed)return
         if(e instanceof RoomError&&['denied','missing'].includes(e.code)){
           const ended=previous.current?.invitation&&!previous.current.paired
-          if(loadRoom().resume?.code===room)clearRoom()
+          clearRoom({code:room,token:key,table})
           home();setError(ended?'招待は終了しました。相手が見送ったか、招待の期限が切れています。':e.message);return
         }
         if(!(e instanceof RoomError&&e.code==='conflict')){setOffline(true);failures++}
