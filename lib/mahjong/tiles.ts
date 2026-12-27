@@ -32,7 +32,8 @@ export function meldName(meld:string){
 }
 
 export const kinds=tiles('m123456789p123456789s123456789z1234567')
-const pack=kinds.flatMap(t=>[t,t,t,t[1]==='5'&&t[0]!=='z'?t[0]+'0':t])
+export const copies=(t:Tile)=>[t,t,t,t[1]==='5'&&t[0]!=='z'?t[0]+'0':t]
+const pack=kinds.flatMap(copies)
 const signature=pack.slice().sort().join('')
 export const validWall=(p:unknown):p is Tile[]=>Array.isArray(p)&&p.length===136&&
   p.every(validTile)&&p.slice().sort().join('')===signature
