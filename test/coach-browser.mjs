@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {chromium,webkit} from 'playwright-core'
-import {practice,startCoach} from '../lib/local.ts'
+import {continueCoach,localTurn,practice,startCoach} from '../lib/local.ts'
 import {packGame} from '../lib/player/suspended.ts'
 import {games,initial,titles} from '../lib/game.ts'
 import {pointXY} from '../lib/places.ts'
@@ -10,7 +10,7 @@ import {offlineOrigin} from './offline-origin.mjs'
 
 const has=flag=>process.argv.includes(flag)
 const wk=has('webkit'),offline=has('offline'),fallback=has('fallback')
-const origin=wk&&offline?await offlineOrigin():undefined
+const origin=has('taps')||wk&&offline?await offlineOrigin():undefined
 const url=origin?.url||process.argv.find(arg=>/^https?:/.test(arg))||'http://127.0.0.1:8820/'
 const remote=new URL(url).hostname!=='127.0.0.1'
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
@@ -346,6 +346,47 @@ async function delays(){
   console.log('delay, repeat, obsolete worker, undo, leave, resign and rematch PASS')
 }
 
+async function repeatedTaps(){
+  const pass={control:'pass',to:-1}
+  const go=localTurn(continueCoach(localTurn(startCoach('go',9,{level:'easy',human:0}),pass)),pass,true,'answerPass')
+  const five=localTurn(startCoach('gomoku',undefined,{level:'normal',human:1}),{to:112},true,'center')
+  const states=[]
+  for(const [game,width,height] of [[go,360,720],[five,320,480]]){
+    await device()
+    await p.setViewportSize({width,height})
+    const key=coachKey(game.pos.kind)
+    await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,packGame(game)])
+    await p.reload({waitUntil:'domcontentloaded'})
+    await click('.coach-continue')
+    const next=$('.coach-next')
+    await next.waitFor()
+    await next.scrollIntoViewIfNeeded()
+    await p.waitForTimeout(120)
+    // A second physical tap hits the control that replaced the button.
+    // Dispatching two events on one DOM element misses this case.
+    const rect=await next.boundingBox()
+    const x=rect.x+rect.width/2,y=rect.y+rect.height/2
+    await p.touchscreen.tap(x,y)
+    await p.waitForTimeout(100)
+    await p.touchscreen.tap(x,y)
+    await p.waitForTimeout(120)
+    const saved=await read(key)
+    states.push([await $('.consent,.hint-button').count(),await $('.coach-card,.change-level').count(),saved?.line.steps.length])
+    if(game===go){
+      await p.waitForTimeout(450)
+      await $('.consent').tap()
+      await $('.change-level').waitFor()
+    }else{
+      await $('.cell.enabled').first().focus()
+      await p.keyboard.press('Enter')
+      await $('.coach-card[data-actor=human][data-ply="2"]').waitFor()
+    }
+    await p.context().close()
+  }
+  assert.deepEqual(states,[[1,0,2],[1,0,1]])
+  console.log('repeated tap after the coach cannot end Go or play Gomoku PASS')
+}
+
 async function endings(){
   await device()
   async function load(kind,steps,human=0){
@@ -424,16 +465,18 @@ async function account(){
 }
 
 try{
-  if(has('endings'))await endings()
+  if(has('taps'))await repeatedTaps()
+  else if(has('endings'))await endings()
   else if(has('accounts'))await account()
   else if(!has('extra')){
     await device()
     await matrix()
     await p.context().close()
   }
-  if(!remote&&!offline&&!fallback&&!has('short')&&!has('matrix')&&!has('accounts')&&!has('endings')){
+  if(!remote&&!offline&&!fallback&&!has('short')&&!has('matrix')&&!has('accounts')&&!has('taps')&&!has('endings')){
     await suspended()
     await delays()
+    await repeatedTaps()
     await endings()
     await account()
   }
