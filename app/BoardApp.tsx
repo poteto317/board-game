@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
+import {GuestCleanup} from './GuestCleanup'
 import {leaveNotice,useGuestPractice} from './Guest'
 import { useTable } from './useTable'
 import {CurrentHistory} from './mahjong/History'
@@ -178,7 +179,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
 }
 
 export default function BoardApp(){
-  return <PlayerGate><Game/></PlayerGate>
+  return <><GuestCleanup/><PlayerGate><Game/></PlayerGate></>
 }
 
 function Game(){
