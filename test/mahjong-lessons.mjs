@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {waits} from '../lib/mahjong/actions.ts'
 import {lessons} from '../lib/mahjong/lessons.ts'
 import {storageKey} from '../lib/mahjong/storage.ts'
 import {validEntry} from '../lib/player/records.ts'
@@ -54,4 +55,22 @@ test('終えた問題だけ保存し、順不同でも最初の未完了へ戻�
   assert.equal(recovered.saved,true)
   assert.equal(temporaryDone('mahjong'),false)
   assert.deepEqual(new Set(JSON.parse(all.get(key))),new Set(lessons.slice(0,3).map(l=>l.id)))
+})
+
+test('完成形の教材と打牌の練習は、対局と同じ判定で説明どおりの牌だけを待つ',()=>{
+  const examples={
+    complete:['z5'],'seven-pairs':['z7'],orphans:['z7'],ready:['s4','s7'],
+    tsumo:['z7'],closed:['p7'],ron:['p5','p8'],discard:['p2','p5'],declare:['s3','s6']
+  }
+  for(const [id,expected] of Object.entries(examples)){
+    const l=lessons.find(l=>l.id===id)
+    const tiles=l.groups.flat()
+    if(tiles.length===14){
+      const cut=tiles.indexOf(l.answers[l.correct].faces[0])
+      assert.ok(cut>=0,id)
+      tiles.splice(cut,1)
+    }
+    assert.equal(tiles.length,13,id)
+    assert.deepEqual(waits({tiles,melds:[]}),expected,id)
+  }
 })
