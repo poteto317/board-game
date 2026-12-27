@@ -1,6 +1,12 @@
-// Count the uninterrupted run through one stone, retaining any open ends.
 const axes=[[1,0,'横'],[0,1,'縦'],[1,1,'右下がりの斜め'],[1,-1,'右上がりの斜め']] as const
 
+// Use the line highlighted by the rules when a single move wins on two axes.
+export function fiveDirection(line:number[]){
+  const step=Math.abs(line[1]-line[0])
+  return axes.find(([dx,dy])=>Math.abs(dx+15*dy)===step)![2]
+}
+
+// Count the uninterrupted run through one stone, retaining any open ends.
 export function fiveLines(cells:string[],to:number,team:string){
   return axes.map(([dx,dy,label])=>{
     let count=1

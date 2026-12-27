@@ -147,3 +147,15 @@ test('中央に打っても両端をふさがれた列は伸ばせない',()=>{
   assert.match(words,/横に3個.*両端には打てません/)
   assert.doesNotMatch(words,/4方向/)
 })
+
+test('五目が同時に複数できたら盤上で光る列を解説する',()=>{
+  let p=initial('gomoku')
+  for(const to of [109,79,110,81,111,83,113,85,82,99,97,101,127,125,142,143,157,159])p=play(p,{to})
+  assert.deepEqual(play(p,{to:112}).line,[109,110,111,112,113])
+  assert.match(describe(p,{to:112}),/横に5個/)
+  for(const [step,label] of [[15,'縦'],[16,'右下がりの斜め'],[-14,'右上がりの斜め']]){
+    const q=initial('gomoku')
+    for(const distance of [-2,-1,1,2,3])q.cells[112+distance*step]='b'
+    assert.match(describe(q,{to:112}),new RegExp(label+'に6個'))
+  }
+})

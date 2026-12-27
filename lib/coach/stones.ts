@@ -1,6 +1,6 @@
 import {legal,other,score,stone,type Position} from '../game.ts'
 import {coordinate} from '../places.ts'
-import {fiveLines} from '../gomoku.ts'
+import {fiveDirection,fiveLines} from '../gomoku.ts'
 import {rate,win} from '../cpu/gomoku.ts'
 
 const corner=(i:number)=>[0,7,56,63].includes(i)
@@ -28,12 +28,12 @@ export function disks(p:Position,after:Position,to:number){
 
 export function five(p:Position,after:Position,to:number){
   const name=(i:number)=>coordinate(p,i)
-  const mine=fiveLines(after.cells,to,stone(p.turn))
-  const run=mine[0]
   if(after.outcome){
     if(!after.line)return {title:'盤が埋まって引き分け',detail:'最後の空きが埋まりました。どちらも五目を作れなかったので引き分けです。'}
-    return {title:'五目が完成',detail:run.label+'に'+run.count+'個つながりました。途中に空きがなく、5つ以上並んだので勝ちです。'}
+    return {title:'五目が完成',detail:fiveDirection(after.line)+'に'+after.line.length+'個つながりました。途中に空きがなく、5つ以上並んだので勝ちです。'}
   }
+  const mine=fiveLines(after.cells,to,stone(p.turn))
+  const run=mine[0]
   // A gap inside a line can be as urgent as a free end.
   const board=Int8Array.from(after.cells,c=>!c?0:c===stone(p.turn)?1:-1)
   const wins:number[]=[],risk:number[]=[]
