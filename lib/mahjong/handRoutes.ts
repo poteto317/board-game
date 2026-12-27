@@ -4,7 +4,7 @@ import type {Candidate} from './advice.ts'
 import {fitHand,handShapes,handStock,type Fit,type Stock} from './handShapes.ts'
 import {firstTurn,relative,type Hand} from './model.ts'
 import {rule,shape} from './score.ts'
-import {honors,name as tileName,normal,tiles,type Tile} from './tiles.ts'
+import {edge,honors,name as tileName,normal,tiles,type Tile} from './tiles.ts'
 import type {View} from './view.ts'
 import {findYaku,type Yaku} from './yaku.ts'
 
@@ -67,15 +67,20 @@ function priority(y:Yaku){
 
 // A hand may be read as seven pairs OR as four sets, or the finishing
 // tile may fit multiple groups. Use the reading that shows the chosen role.
-function reading(forms:string[][],role:string){
-  const matches=forms.find(form=>{
+function reading(forms:string[][],role:string,ron:boolean){
+  return forms.find(form=>{
     const groups=form.map(tiles),runs=groups.filter(g=>g.length===3&&g[0]!==g[2]).map(g=>g[0])
+    const triples=groups.filter(g=>g.length>=3&&g[0]===g[2]).map(g=>g[0])
     const end=form.find(s=>s.includes('!'))??''
     switch(role){
       case '七対子':return form.length===7
       case '九蓮宝燈':case '純正九蓮宝燈':return form.length===1
-      case '対々和':case '四暗刻':case '四暗刻単騎':return form.length===5&&!runs.length
-      case '三暗刻':return form.length===5&&runs.length<=1
+      case '対々和':return triples.length===4
+      case '四暗刻':case '四暗刻単騎':return triples.length===4&&(tiles(end).length===2)===(role==='四暗刻単騎')
+      case '三暗刻':return groups.filter((g,i)=>g.length>=3&&g[0]===g[2]&&
+        !/[+=-]/.test(form[i])&&!(ron&&form[i].includes('!'))).length===3
+      case '三色同刻':return triples.some(t=>['m','p','s'].every(s=>triples.includes(s+t[1])))
+      case '混全帯幺九':case '純全帯幺九':return form.length===5&&runs.length>0&&groups.every(g=>g.some(edge))
       case '平和':return runs.length===4&&(/^[mps][1-6]_!\d\d$|^[mps][2-7]\d\d_!$/.test(end))
       case '一盃口':case '二盃口':return runs.length-new Set(runs).size>=(role==='一盃口'?1:2)
       case '三色同順':return runs.some(t=>['m','p','s'].every(s=>runs.includes(s+t[1])))
@@ -83,12 +88,9 @@ function reading(forms:string[][],role:string){
       default:return true
     }
   })
-  return matches??forms[0]
 }
 
-function illustration(forms:string[][],role:string,stock:Stock,cut:Cut|undefined,tile:Tile){
-  const form=reading(forms,role)
-  if(!form)return
+function illustration(form:string[],stock:Stock,cut:Cut|undefined,tile:Tile){
   const fit=fitHand(stock,form.map(tiles),cut?.index)
   if(!fit||!fit.missing.includes(tile))return
   const marked=form.findIndex(s=>s.includes('!'))
@@ -120,10 +122,14 @@ function examples(v:View,stock:Stock,{h,tile,cut,declare,blocked,canDraw}:Target
     // Declaring is an extra choice, never a condition silently imposed on
     // every other route with the same discard.
     if(declare&&!['立直','ダブル立直'].includes(article.name))continue
-    forms??=M.Util.hule_mianzi(shape({...h,draw:tile}),null).map(g=>g.slice(0,g.length-h.melds.length))
-    const fit=illustration(forms,article.name,stock,cut,tile)
-    if(!fit)continue
     const ron=fromPlayer.some(r=>roleKey(r)===key),tsumo=draws.some(r=>roleKey(r)===key)
+    // Calls and concealed kans decide which reading is valid. Only remove
+    // them when matching the remaining groups to positions in the rack.
+    forms??=M.Util.hule_mianzi(shape({...h,draw:tile}),null)
+    const form=reading(forms,article.name,ron)
+    if(!form)continue
+    const fit=illustration(form.slice(0,form.length-h.melds.length),stock,cut,tile)
+    if(!fit)continue
     result.push({...fit,...role,cut,final:tile,ron,tsumo,blocked,declare,other:[]})
   }
   return result
