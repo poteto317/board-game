@@ -42,7 +42,16 @@ export function completes(h:Hand,tile:Tile){
 }
 
 const call=(type:ActionType,meld:string,tile:Tile):Option=>({key:type+':'+meld,type,meld,tile})
-export function splitFourKans(r:Round){
+type OpenTable={kans:number;hands:Pick<Hand,'river'|'melds'|'riichi'>[]}
+
+export function afterDiscard(r:OpenTable){
+  const first=r.hands[0].river[0]?.tile
+  if(first&&/^z[1-4]$/.test(first)&&r.hands.every(h=>!h.melds.length&&h.river.length===1&&h.river[0].tile===first))return '四風連打'
+  if(r.hands.every(h=>h.riichi))return '四家立直'
+  if(splitFourKans(r))return '四槓散了'
+}
+
+export function splitFourKans(r:OpenTable){
   return r.kans===4&&!r.hands.some(h=>h.melds.filter(m=>tiles(m).length===4).length===4)
 }
 function replies(r:Round,seat:Seat):Option[]{
