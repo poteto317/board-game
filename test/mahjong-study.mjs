@@ -375,3 +375,54 @@ test('練習データの1件の破損で、ほかの回答や日課・目標を�
   assert.ok(writeStudy(readStudy()))
   assert.deepEqual(JSON.parse(all.get(key)),good)
 })
+
+test('容量復旧後に2つのタブの初回回答を統合し、今日の目標3問を達成する',()=>{
+  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
+  const date='2026-12-26',day=planDay(emptyStudy(),items,date,3)
+  const pick=i=>items.find(p=>p.id===day.slots[i].id)
+  const save=localStorage.setItem
+  localStorage.setItem=()=>{throw new Error('quota')}
+  const first=practiceResult(emptyStudy(),pick(0),'solo',100,day)
+  assert.equal(writeStudy(first),false)
+  const second=practiceResult(emptyStudy(),pick(1),'hint',200,day)
+  all.set(key,JSON.stringify(second))
+  const current=readStudy()
+  localStorage.setItem=save
+  const next=practiceResult(current,pick(2),'solo',300,current.days[0])
+  assert.ok(writeStudy(next))
+  const latest=readStudy()
+  assert.equal(progress(latest.days[0]).done,3)
+  assert.equal(progress(latest.days[0]).achieved,true)
+  assert.deepEqual(latest.attempts.map(a=>a.id),day.slots.slice(0,3).map(s=>s.id))
+  assert.deepEqual(latest.days[0].slots.slice(0,3).map(s=>s.first),['solo','hint','solo'])
+})
+
+test('容量不足のタブに戻っても別タブの回答、解き直し、日課、目標を保存できる',()=>{
+  const all=fakeStorage(),key=storageKey('study'),items=sampleProblems()
+  const day=planDay(emptyStudy(),items,'2026-12-25',3)
+  const pick=i=>items.find(p=>p.id===day.slots[i].id)
+  const base=practiceResult(emptyStudy(),pick(0),'miss',100,day)
+  assert.ok(writeStudy(base))
+  const save=localStorage.setItem
+  localStorage.setItem=()=>{throw new Error('quota')}
+  const first=practiceResult(base,pick(1),'solo',200,base.days[0])
+  assert.equal(writeStudy(first),false)
+  const fixed=practiceResult(base,pick(0),'hint',210,base.days[0],true)
+  const other=practiceResult(fixed,pick(2),'hint',300,{...fixed.days[0],goal:5})
+  all.set(key,JSON.stringify(other))
+  const merged=readStudy()
+  assert.deepEqual(merged.attempts.map(a=>a.at),[100,200,300])
+  assert.equal(merged.attempts[0].fixed,true)
+  assert.equal(merged.goal,5)
+  assert.equal(merged.days[0].goal,5)
+  assert.equal(progress(merged.days[0]).done,3)
+  assert.equal(merged.days[0].slots[0].first,'miss')
+  localStorage.setItem=save
+  const next=practiceResult(merged,pick(3),'solo',400,merged.days[0])
+  assert.ok(writeStudy(next))
+  const stored=JSON.parse(all.get(key))
+  assert.equal(progress(stored.days[0]).done,4)
+  assert.deepEqual(stored.attempts.map(a=>a.at),[100,200,300,400])
+  assert.deepEqual(readStudy(),stored)
+  assert.ok(valid(key,stored))
+})

@@ -6,7 +6,7 @@ import {currentTemporary,read,readPersisted,removeMatching,temporary,write} from
 import {place} from './match.ts'
 import {seats,type Seat} from './model.ts'
 import {pack,restore,type LocalMode,type MahjongRecord,type Session} from './session.ts'
-import {emptyStudy,type Study} from './study.ts'
+import {emptyStudy,mergeStudy,type Study} from './study.ts'
 import {readAll} from './record.ts'
 import {checkRecord,recoverStudy,validMahjongRecord,validPacked,validStudy,storageKey} from './validation.ts'
 
@@ -125,8 +125,17 @@ export function summarize(records:MahjongRecord[],group:Group,level?:Level,share
   }
   return {wins,losses,draws,played:wins+losses+draws,rate:wins+losses?wins/(wins+losses):null}
 }
-export const studyData=()=>read(storageKey('study'))
-export function readStudy(raw:string|null=studyData()){
+const studyKey=storageKey('study')
+function updatedStudy(){
+  if(activeBook()||!temporary(studyKey)||currentTemporary(studyKey))return null
+  const newer=readPersisted(studyKey)
+  return newer?readStudy(newer):null
+}
+export function studyData(){
+  const raw=read(studyKey),newer=updatedStudy()
+  return newer&&raw?JSON.stringify(mergeStudy(newer,readStudy(raw))):raw
+}
+export function readStudy(raw:string|null=studyData()):Study{
   try{
     return recoverStudy(JSON.parse(raw??'null'))
   }catch{}
@@ -134,7 +143,8 @@ export function readStudy(raw:string|null=studyData()){
 }
 export function writeStudy(data:Study){
   if(!validStudy(data))return false
-  const saved=write(storageKey('study'),JSON.stringify(data))
+  const newer=updatedStudy()
+  const saved=write(studyKey,JSON.stringify(newer?mergeStudy(data,newer):data))
   changedDaily()
   return saved
 }

@@ -151,3 +151,33 @@ export function practiceResult(data:Study,p:Problem,outcome:Attempt,at:number,da
   const journal=day?keepDay(data,answer(day,p.id,outcome)):data
   return {goal:journal.goal,days:journal.days,attempts:attempts.slice(-1000)}
 }
+
+// A tab can keep practicing while storage is full. Another tab may have
+// saved new answers in the meantime. A retry fixes the original attempt.
+export function mergeStudy(preferred:Study,other:Study):Study{
+  const rows=new Map<string,Study['attempts'][number]>()
+  for(const a of [...preferred.attempts,...other.attempts]){
+    const key=a.id+'-'+a.at+'-'+a.outcome
+    if(!rows.has(key)||a.fixed)rows.set(key,a)
+  }
+  const attempts=Array.from(rows.values()).sort((a,b)=>a.at-b.at).slice(-1000)
+  const days=new Map(preferred.days.map(day=>[day.date,day]))
+  for(const day of other.days){
+    const prior=days.get(day.date)
+    if(!prior){days.set(day.date,day);continue}
+    const byId=new Map(prior.slots.map(s=>[s.id,s]))
+    for(const slot of day.slots){
+      const s=byId.get(slot.id)
+      if(!s?.first){byId.set(slot.id,slot);continue}
+      if(!slot.first)continue
+      const first=s.first===slot.first?s.first:attempts.find(a=>
+        a.id===slot.id&&dayKey(new Date(a.at))===day.date&&(a.outcome===s.first||a.outcome===slot.first)
+      )?.outcome??s.first
+      byId.set(slot.id,{id:slot.id,first,...(s.solved||slot.solved?{solved:true}:{})})
+    }
+    const slots=Array.from(byId.values())
+    if(slots.length>5)slots.sort((a,b)=>Number(!!b.solved)-Number(!!a.solved)||Number(!!b.first)-Number(!!a.first))
+    days.set(day.date,{...prior,slots:slots.slice(0,5)})
+  }
+  return {goal:preferred.goal,attempts,days:Array.from(days.values()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,28)}
+}
