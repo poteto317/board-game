@@ -12,6 +12,7 @@ import {Notice} from '../Match'
 import type {useTable} from '../useTable'
 import {modeName} from './useMahjong'
 import {Faces} from './Tile'
+import {YakuGuide} from './YakuGuide'
 import {tiles} from '../../lib/mahjong/tiles'
 
 export type MahjongProps={t:ReturnType<typeof useTable>}
@@ -48,7 +49,10 @@ export function Rules(){
 function Pick({t}:MahjongProps){
   return <Modal title="麻雀" close={()=>t.show(null)}>
     <div className="modes mahjong">
-      <Art kind="mahjong"/>
+      <div className="yk-cover">
+        <Art kind="mahjong"/>
+        <button onClick={()=>t.show('mj-yaku')}><BookOpen size={17}/>役一覧</button>
+      </div>
       <button className="cpu-entry" onClick={()=>t.show('mj-cpu')}><Bot/><span><b>CPUと対戦</b><small>CPU3人と打つ・強さは3段階</small></span></button>
       <button className="coach-entry" onClick={()=>t.show('mj-coach')}><MessagesSquare/><span><b>解説付き練習</b><small>自分とCPUの一手をゆっくり確認</small></span></button>
       <button className="mode-friend" onClick={()=>t.show('mj-friend')}><UsersRound/><span><b>フレンドを招待</b><small>友だちと2人で参加・残りはCPU</small></span></button>
@@ -115,6 +119,7 @@ export function StartTable({t,mode,from,initial=0,back}:{t:MahjongProps['t'];mod
 export function MahjongPanels({t}:MahjongProps){
   const p=t.panel
   if(p==='mj')return <Pick t={t}/>
+  if(p==='mj-yaku')return t.mj.active?null:<YakuGuide close={()=>t.show('mj')}/>
   if(p==='mj-rules'||p==='help')return <Modal title="麻雀の遊び方" close={()=>t.show(t.mj.active?null:'mj')}><Rules/></Modal>
   if(p==='mj-leave'||p==='mj-resign'){
     const leave=p==='mj-leave'
