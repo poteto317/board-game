@@ -51,3 +51,14 @@ test('An unavailable edition does not replace the working offline game',async()=
   assert.equal(update.files.size,0)
   assert.equal(update.activated(),false)
 })
+
+test('オフライン版に麻雀の教材とライセンスが含まれる',async()=>{
+  const notices=await readFile(new URL('../public/licenses.txt',import.meta.url),'utf8')
+  const license=await readFile(new URL('../node_modules/@kobalab/majiang-core/LICENSE',import.meta.url),'utf8')
+  assert.ok(page.includes('data-course')&&page.includes('seven-pairs')&&page.includes('mj-rack'))
+  assert.ok(script.includes('/licenses.txt'))
+  assert.ok(notices.includes('@kobalab/majiang-core'))
+  // Git may check out tracked notices with CRLF on Windows.
+  const lines=text=>text.replaceAll('\r\n','\n')
+  assert.ok(lines(notices).includes(lines(license).trim()))
+})
