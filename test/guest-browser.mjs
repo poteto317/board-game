@@ -100,6 +100,31 @@ async function restore(p){
   await clean(p)
   assert.equal(await p.locator('dialog[open],.match,.mj-table').count(),0)
 }
+// A damaged move list may still arrive with a valid final score.
+async function unreadableReplay(){
+  const p=await device()
+  const room={code:'406827',side:0,paired:true,version:2,expires:Date.now()+60000,
+    game:initial('gomoku'),round:1,rematch:[]}
+  let ended=false
+  await p.route('**/api/room',async route=>{
+    if(route.request().postDataJSON().op==='resign')ended=true
+    await route.fulfill({json:ended?{...room,version:3,finished:{id:'a'.repeat(32),at:Date.now()},
+      game:{...room.game,outcome:{winner:1,reason:'投了'}},line:{version:1,steps:[{by:2}]}}:room})
+  })
+  await p.locator('.join-form input').fill(room.code)
+  await tap(p,'参加する')
+  await tap(p,'投了')
+  await tap(p,'投了する')
+  await tap(p,'棋譜再生')
+  const warning=await p.locator('.replay-dialog [role=alert]').innerText()
+  assert.match(warning,/読み込めません/)
+  assert.doesNotMatch(warning,/成績.*(?:残り|保存され)ます/)
+  await close(p)
+  await home(p)
+  await clean(p)
+  await p.context().close()
+}
+
 async function expiredRoom(click){
   const p=await device()
   const now=Date.now(),requests=[]
@@ -175,6 +200,7 @@ async function lateRoom(op){
 }
 try{
   if(!remote&&!has('offline')&&!url.startsWith('file:')){
+    await unreadableReplay()
     await expiredRoom(true)
     await expiredRoom(false)
     for(const op of ['join','move'])await lateRoom(op)
