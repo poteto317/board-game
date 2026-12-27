@@ -30,7 +30,7 @@ function Library({t}:{t:Props['t']}){
   const [kind,choose]=useState<Kind>(()=>records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
   return <div className={'drill-library '+kind}>
     <div className="drill-intro"><p>自分の「悪手」「疑問手」の直前から、次の一手を考えよう。</p><WeaknessLink t={t} kind={kind} onClose={()=>refresh(n=>n+1)}/></div>
-    <StudyGames kind={kind} choose={choose}/>
+    <StudyGames mahjong={()=>t.show('mj-drill')} kind={kind} choose={choose}/>
     <Pack key={kind} kind={kind} records={records} t={t}/>
   </div>
 }

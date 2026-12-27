@@ -51,7 +51,7 @@ function Library({t,kind:initial,scope,view}:Props&Mode){
   }
   const current=useMemo(()=>records.filter(r=>r.kind===kind),[records,kind])
   return <div className={'drill-library training '+kind}>
-    <StudyGames kind={kind} choose={game} date={daily?date:undefined}/>
+    <StudyGames mahjong={()=>t.show(daily?'mj-daily':'mj-study')} kind={kind} choose={game} date={daily?date:undefined}/>
     <div className="trend-tabs" role="group" aria-label="分析の表示">
       <button aria-pressed={!scope} onClick={()=>view(undefined)}><Target size={18}/>弱点と練習</button>
       <button className="trend-open" aria-pressed={graph} onClick={()=>view(graph?scope:'all')}><ChartSpline size={18}/>改善グラフ</button>

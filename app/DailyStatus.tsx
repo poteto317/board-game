@@ -1,3 +1,6 @@
+import {useMemo,useSyncExternalStore} from 'react'
+import {lastWasMahjong,watchDaily} from '../lib/training/dailyStore'
+import {readStudy,studyData} from '../lib/mahjong/storage'
 import {CalendarDays,Check,CheckCircle2,Sun} from 'lucide-react'
 import {games,titles,type Kind} from '../lib/game'
 import {eligible} from '../lib/drill/questions'
@@ -13,21 +16,37 @@ export function dateLabel(date:string){
 }
 function useCount(kind:Kind,date:string){
   const journal=useJournal(kind)
+  return count(journal,date)
+}
+function count(journal:Journal,date:string){
   const day=journal.days.find(d=>d.date===date)
   return day?progress(day):{done:0,goal:journal.goal,achieved:false}
 }
+function useMahjongCount(date:string){
+  const raw=useSyncExternalStore(watchDaily,studyData,()=>null)
+  return useMemo(()=>count(readStudy(raw),date),[date,raw])
+}
+export function MahjongBadge({date}:{date:string}){
+  return <Badge status={useMahjongCount(date)}/>
+}
 export function DailyShortcut({t}:{t:ReturnType<typeof useTable>}){
   const date=useToday()
-  const kind=useLastGame()??t.results.rows.find(r=>r.mode!=='shared'&&eligible(r))?.kind??t.results.rows.find(eligible)?.kind??games[0]
-  const {goal,done,achieved}=useCount(kind,date)
+  const mahjong=useSyncExternalStore(watchDaily,lastWasMahjong,()=>false)
+  const classic=useLastGame()??t.results.rows.find(r=>r.mode!=='shared'&&eligible(r))?.kind??t.results.rows.find(eligible)?.kind??games[0]
+  const mj=useMahjongCount(date),other=useCount(classic,date)
+  const kind=mahjong?'mahjong':classic
+  const {goal,done,achieved}=mahjong?mj:other
   return <button className={'daily-open'+(achieved?' finished':'')} disabled={t.busy}
-    onClick={()=>t.show('daily')} aria-label={'今日の練習　'+titles[kind]+'　'+done+'問正解　目標'+goal+'問'+(achieved?'達成':'')}>
+    onClick={()=>t.show(mahjong?'mj-daily':'daily')} aria-label={'今日の練習　'+titles[kind]+'　'+done+'問正解　目標'+goal+'問'+(achieved?'達成':'')}>
     {achieved?<CheckCircle2 size={20}/>:<Sun size={21}/>}今日の練習
     <span className="daily-short-detail"><span>{titles[kind]}</span><b>{achieved?'達成':done+' / '+goal+'問'}</b></span>
   </button>
 }
 export function DailyBadge({kind,date}:{kind:Kind;date:string}){
-  const {goal,done,achieved}=useCount(kind,date)
+  return <Badge status={useCount(kind,date)}/>
+}
+function Badge({status}:{status:ReturnType<typeof count>}){
+  const {goal,done,achieved}=status
   return <small className={'daily-badge'+(achieved?' complete':'')}>
     {achieved?<><Check size={14}/>達成</>:done+' / '+goal}
   </small>
