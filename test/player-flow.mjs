@@ -70,10 +70,10 @@ async function home(p,leave=false){
   await member(p)
   await saved(p)
 }
-const resign=async p=>{
+const resign=async(p,guest=false)=>{
   await click(p,'.match-actions .row .sub:nth-last-child(2)')
   await click(p,'dialog .danger')
-  await on(p,'.result-link')
+  await on(p,guest?'.instant-replay':'.result-link')
 }
 const cell=(p,i)=>click(p,'.cell.enabled[data-idx="'+i+'"]')
 async function input(p,a){
@@ -193,7 +193,9 @@ async function match(){
   await on(host,'.match-opponent')
   assert.match(await anon.locator('.match-opponent').innerText(),new RegExp(tagText(h.tag)))
   assert.equal(await host.locator('.match-opponent b').innerText(),'ゲスト')
-  await resign(anon)
+  await resign(anon,true)
+  assert.equal(await anon.locator('.result-link').count(),0)
+  await checkStorage(anon)
   await on(host,'.result-link')
   await home(host)
   await anon.close()
@@ -310,7 +312,7 @@ async function shell(){
   await click(p,'.weakness-dialog .modal-head .icon')
   const guestGoal=()=>p.evaluate(key=>localStorage.getItem(key),goalKey('reversi'))
   const local=await guestGoal()
-  assert.equal(JSON.parse(local).goal,5)
+  assert.equal(local,null)
   await p.context().setExtraHTTPHeaders(one)
   await register(p,'夏みかん')
   assert.ok(await p.locator('#root[data-bundle]').count())
@@ -338,9 +340,9 @@ async function shell(){
   assert.equal(await p.locator('.player-button.personal').count(),0)
   await click(p,'.player-guest')
   await on(p,'.player-button:not(.personal)')
-  await p.locator('.daily-short-detail').filter({hasText:'5問'}).waitFor()
+  await p.locator('.daily-short-detail').filter({hasText:'3問'}).waitFor()
   assert.equal(await guestGoal(),local)
-  console.log('Cached shell uses live identity, separates guest goal, excludes private requests and handles expiry PASS')
+  console.log('Cached shell uses live identity, forgets guest goal, excludes private requests and handles expiry PASS')
 }
 
 async function locks(){

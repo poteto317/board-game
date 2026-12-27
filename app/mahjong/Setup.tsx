@@ -1,3 +1,5 @@
+import {leaveNotice} from '../Guest'
+import {usePlayer} from '../usePlayer'
 import {useState} from 'react'
 import {ArrowLeft,BookOpen,Globe,GraduationCap,History,MessagesSquare,Play,Smartphone,UsersRound} from 'lucide-react'
 import {formats,roundName,seats,wind,type Format,type Seat} from '../../lib/mahjong/model'
@@ -67,6 +69,7 @@ function Pick({t}:MahjongProps){
 }
 
 export function StartTable({t,mode,from,initial=0,back}:{t:MahjongProps['t'];mode:Launch;from?:Match;initial?:Seat;back:()=>void}){
+  const player=usePlayer()
   const [level,choose]=useState<Level>(mode==='coach'?'easy':'normal')
   const [people,count]=useState(2)
   const [seat,sit]=useState<Seat>(initial)
@@ -96,7 +99,7 @@ export function StartTable({t,mode,from,initial=0,back}:{t:MahjongProps['t'];mod
     <div className="mj-form">
       {saved&&<button className="sub" onClick={()=>{if(from)t.home();t.resumeMahjong(saved)}}><History size={18}/>中断した対局を再開</button>}
       {mode==='coach'&&<p>あなたとCPU3人の手を一手ずつ解説します。通常の対戦成績には入りません。</p>}
-      {from?<p>選んだ局面から、この1局だけ打ち直します。元の牌譜はそのまま残ります。</p>:<FormatPicker format={format} choose={setFormat}/>}
+      {from?<p>選んだ局面から、この1局だけ打ち直します。{player?'元の牌譜はそのまま残ります。':'練習を始めると元の牌譜には戻れません。'}</p>:<FormatPicker format={format} choose={setFormat}/>}
       {single?<div>
         <b>あなたの席</b>
         <div className="mj-segment" role="group" aria-label="あなたの席">{seats.map(s=><button key={s} aria-pressed={seat===s} onClick={()=>sit(s)}>
@@ -117,6 +120,7 @@ export function StartTable({t,mode,from,initial=0,back}:{t:MahjongProps['t'];mod
 }
 
 export function MahjongPanels({t}:MahjongProps){
+  const player=usePlayer()
   const p=t.panel
   if(p==='mj')return <Pick t={t}/>
   if(p==='mj-hand')return null
@@ -125,7 +129,7 @@ export function MahjongPanels({t}:MahjongProps){
   if(p==='mj-leave'||p==='mj-resign'){
     const leave=p==='mj-leave'
     return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={()=>t.show(null)}>
-      <p>{leave?t.mj.live?t.roomFailed?'このタブのホームから戻れます。終了や再読み込みで席を失うことがあります。':'同じ部屋にホームから戻れます。':t.mj.saveFailed?'保存できていません。このまま戻ると進行が失われることがあります。':'中断したところから再開できます。':
+      <p>{leave?leaveNotice(!!player,!!t.mj.live,t.mj.live?t.roomFailed:t.mj.saveFailed):
         'あなたの席が4位になり、全員の対局が終了します。'}</p>
       <Notice text={t.error}/>
       <div className="row"><button className="sub" disabled={t.busy} onClick={()=>t.show(null)}>キャンセル</button>

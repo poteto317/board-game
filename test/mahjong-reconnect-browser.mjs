@@ -10,7 +10,7 @@ try{
   const saved=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)
   const store=r=>p.evaluate(([k,v])=>localStorage.setItem(k,JSON.stringify(v)),[key,r])
   let fresh
-  // Only the stale tab sees the original table. The server keeps the new one.
+  // A legacy tab cannot give the new guest its table or seat.
   await p.route('**/api/room',async route=>{
     const cmd=route.request().postDataJSON()
     if(cmd.op==='create'){
@@ -20,7 +20,7 @@ try{
       return route.fulfill({response,json:{...data,table:expired}})
     }
     if(cmd.table===expired){
-      // A second tab saved a new table just before this response arrived.
+      // An outdated client writes another seat just before the reply.
       await store(fresh)
       return route.fulfill({status:404,json:{error:'missing',message:'古い卓の期限切れ'}})
     }
@@ -31,17 +31,21 @@ try{
   await tap(p,'部屋をつくる')
   await p.locator('.room-code').waitFor()
   await p.getByText('古い卓の期限切れ',{exact:true}).first().waitFor()
-  assert.equal((await saved())?.table,fresh.table,'polling the expired table')
-  await resume(p).click()
-  await p.locator('.room-code').waitFor()
-  await store({...fresh,table:expired})
+  await p.locator('.lobby').waitFor()
+  assert.equal(await resume(p).count(),0)
   await p.goto(url,{waitUntil:'domcontentloaded'})
-  await resume(p).click()
-  await p.getByText('古い卓の期限切れ',{exact:true}).first().waitFor()
-  assert.equal((await saved())?.table,fresh.table,'resuming the expired table')
-  await resume(p).click()
+  await p.locator('.lobby').waitFor()
+  assert.equal(await saved(),null)
+  assert.equal(await resume(p).count(),0)
+  await p.unroute('**/api/room')
+  await tap(p,'麻雀')
+  await p.locator('dialog .mode.online').click()
+  await tap(p,'部屋をつくる')
   await p.locator('.room-code').waitFor()
-  assert.equal((await saved())?.table,fresh.table)
+  assert.equal(await saved(),null)
+  await p.reload({waitUntil:'domcontentloaded'})
+  await p.locator('dialog .join-form').waitFor()
+  assert.equal(await p.locator('.room-code,.resumes button').count(),0)
   assert.deepEqual(errors,[])
-  console.log('PASS',wk?'WebKit':'Chrome','expired table cannot clear a new table with the same code')
+  console.log('PASS',wk?'WebKit':'Chrome','old or reloaded guest credentials do not open a room')
 }finally{await browser.close()}

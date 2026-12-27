@@ -60,7 +60,9 @@ async function shogi(){
     if(promote)await p.getByRole('button',{name:'成る',exact:true}).click()
     await sync(k+1)
     if(k===2){
-      await b.reload({waitUntil:'domcontentloaded'})
+      await b.locator('.brand').click()
+      await b.locator('dialog .primary').click()
+      await b.locator('.resumes button').click()
       await wait(b,'3手')
       assert.equal(await b.locator('[data-idx="16"] .koma.red').count(),1)
       await shot(b,'guest-shogi')
@@ -71,7 +73,7 @@ async function shogi(){
   await shot(a,'mate')
   await again()
   assert.equal(await a.locator('.cell').first().getAttribute('data-idx'),'80')
-  console.log('shogi: promotion, capture, hand drop, checkmate, reload, rotated rematch PASS')
+  console.log('shogi: promotion, capture, hand drop, checkmate, resume, rotated rematch PASS')
 }
 async function go(){
   await pair('go')

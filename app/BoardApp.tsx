@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import {CircleHelp, Volume2, VolumeX, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
+import {leaveNotice,useGuestPractice} from './Guest'
 import { useTable } from './useTable'
 import {CurrentHistory} from './mahjong/History'
 import {MahjongStudy} from './mahjong/Study'
@@ -170,7 +171,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   </Modal>
   const leave=p==='leave'
   return <Modal title={leave?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
-    <p>{leave?t.live?t.roomFailed?'このタブのホームから戻れます。終了や再読み込みで席を失うことがあります。':'部屋は閉じずに残ります。ホームから対戦に戻れます。':player?'対戦を中断して、アカウントに保存します。':'対戦を中断して、この端末に保存します。':t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
+    <p>{leave?leaveNotice(!!player,!!t.live,t.roomFailed):t.live?'相手の勝ちで、この対戦を終了します。':t.local?.cpu?'CPUの勝ちで、この対戦を終了します。':'手番のプレイヤーの負けになります。'}</p>
     <Notice text={t.error}/>
     <div className="row"><button className="sub" onClick={dismiss}>キャンセル</button><button className={leave?'primary':'danger'} disabled={t.busy} onClick={leave?t.home:t.resign}>{leave?<><House size={18}/>戻る</>:<><Flag size={18}/>投了する</>}</button></div>
   </Modal>
@@ -182,9 +183,11 @@ export default function BoardApp(){
 
 function Game(){
   const t=useTable()
+  useGuestPractice(t)
   const friends=useFriends(t)
   const sound=useSound(t)
   const device=useDevice()
+  const player=usePlayer()
   const [confirmFriends,prompt]=useState(false)
   const [inbox,refreshInbox]=useState(0)
   function openInbox(){
@@ -243,7 +246,7 @@ function Game(){
     {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
     <Panels key={inbox} t={t} friends={friends} install={device.install}/>
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
-      <p>{t.active?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}

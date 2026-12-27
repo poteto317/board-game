@@ -1,5 +1,6 @@
 import {useState,type MouseEvent,type ReactNode} from 'react'
 import {Bell,Check,CloudCheck,CloudOff,Fingerprint,IdCard,LoaderCircle,LogIn,LogOut,Pencil,RefreshCw,ShieldCheck,Smartphone,UserRound,UsersRound} from 'lucide-react'
+import {GuestSession} from './Guest'
 import {Modal} from './Modal'
 import {canHaveSubscription,logoutPush} from '../lib/push/client'
 import {nameFor,nameHelp,tagText,type Player} from '../lib/player/identity'
@@ -131,13 +132,13 @@ export function PlayerDialog({close}:{close:()=>void}){
       <div className="player-card">
         <Portrait profile={p}/>
         <div><h3>{p?.name??'ゲストでプレイ中'}</h3>
-          <span>{p?tagText(p.tag):'記録はこの端末に保存'}</span></div>
+          <span>{p?tagText(p.tag):'対局・練習の記録は残りません'}</span></div>
         {p&&!editing&&<button className="icon" aria-label="名前を変更" onClick={()=>{toggle(true);saved(false)}}><Pencil size={18}/></button>}
       </div>
       {p?<>{editing&&<NameForm profile={p} submit={rename} cancel={()=>toggle(false)}/>}
         {updated&&<small role="status" className="player-updated">名前を変更しました。次に入る部屋から反映されます。</small>}
         <SyncInfo/>
-        <p>5ゲームの成績・棋譜・練習記録と中断した対局は、同じアカウントで別の端末からも開けます。</p>
+        <p>6ゲームの成績・棋譜・練習記録と中断した対局は、同じアカウントで別の端末からも開けます。</p>
         <Privacy/>
         <button className="link player-refresh" disabled={player.sync==='saving'||player.sync==='retry'} onClick={()=>location.reload()}>
           <RefreshCw size={17}/>最新の記録を読み込む
@@ -145,11 +146,11 @@ export function PlayerDialog({close}:{close:()=>void}){
         <Exit/>
       </>:<>
         <div className="player-benefit"><CloudCheck size={21}/><div><strong>自分の記録で、どの端末でも</strong>
-          <p>5ゲームの成績・棋譜・練習の進み具合と、中断した対局をアカウントに保存します。</p></div></div>
+          <p>6ゲームの成績・棋譜・練習の進み具合と、中断した対局をアカウントに保存します。</p></div></div>
         <div className="player-benefit"><UsersRound size={21}/><div><strong>対戦相手に名前を表示</strong>
           <p>ゲーム用の名前と識別番号で、同じ名前の人も見分けられます。</p></div></div>
-        <div className="player-benefit"><Smartphone size={21}/><div><strong>ゲストの記録はそのまま</strong>
-          <p>同じ端末を使う人と共有する記録です。ログインしてもアカウントには移りません。</p></div></div>
+        <div className="player-benefit"><Smartphone size={21}/><div><strong>ゲストは記録を残さずプレイ</strong>
+          <p>ゲストの対局や練習は保存されず、後からログインしても引き継げません。</p></div></div>
         <SignIn/>
         <button className="link guest-stay" onClick={close}>ゲストのまま遊ぶ</button>
       </>}
@@ -181,14 +182,14 @@ function Guard({children}:{children:ReactNode}){
 
 export function PlayerGate({children}:{children:ReactNode}){
   const {state,start}=usePlayerGate()
-  if(state.page==='guest')return children
+  if(state.page==='guest')return <GuestSession>{children}</GuestSession>
   if(state.page==='active')return <Guard>{children}</Guard>
   if(state.page==='boot')return <Page><p className="player-loading" role="status"><LoaderCircle className="spin" size={22}/>盤を準備中…</p></Page>
   if(state.page==='setup')return <Page>
     <h1>名前を決めよう</h1>
     <Privacy/>
     <NameForm submit={name=>start(state.tag,name)}/>
-    <p>これからの記録はアカウントに保存します。ゲストの記録はこの端末に残ります。</p>
+    <p>これからの記録はアカウントに保存します。ゲストで遊んだ内容は引き継ぎません。</p>
     <Exit/>
   </Page>
   const offline=state.page==='unavailable'

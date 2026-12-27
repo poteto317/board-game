@@ -1,3 +1,4 @@
+import {usePlayer} from '../usePlayer'
 import {useState} from 'react'
 import {BookOpen,House,History,RotateCcw,Trophy} from 'lucide-react'
 import {rankSeats} from '../../lib/mahjong/match'
@@ -42,20 +43,21 @@ export function Tally({v,names}:{v:View;names:string[]}){
 }
 
 export function Finish({v,t,names}:{v:View;names:string[]}&MahjongProps){
+  const player=usePlayer()
   const {session,live}=t.mj
   const done=session?.match.done||!!live?.record
   const voted=live?.votes.includes(live.seat)
   const locked=t.busy||voted||!live&&done&&t.mj.saveFailed
   return <section className="mj-finish">
     <Tally v={v} names={names}/>
-    {done&&<p>{session?.mode==='coach'||session?.mode==='practice'?'練習として記録します。':'1位が勝ち、同点首位は引き分けです。'}</p>}
+    {done&&<p>{!player?'ゲストの成績と牌譜は保存されません。':session?.mode==='coach'||session?.mode==='practice'?'練習として記録します。':'1位が勝ち、同点首位は引き分けです。'}</p>}
     <div className="mj-actions">
       <button className="primary" disabled={locked} onClick={()=>live?t.submitMahjong(done?'rematch':'next'):t.mj.next(done?'again':'next')}>
         <RotateCcw size={18}/>{voted?'全員の同意待ち '+live!.votes.length+'/'+live!.people:done?'もう一度遊ぶ':'次の局へ'}
       </button>
       {done&&<button className="sub" disabled={t.busy} onClick={()=>t.show('mj-results')}><History size={18}/>牌譜と分析</button>}
-      {done&&<button className="sub" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={17}/>対戦成績</button>}
-      <button className="link" disabled={t.busy} onClick={t.home}><House size={18}/>ホームへ</button>
+      {done&&player&&<button className="sub" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={17}/>対戦成績</button>}
+      <button className="link" disabled={t.busy} onClick={()=>done?t.home():t.show('mj-leave')}><House size={18}/>ホームへ</button>
     </div>
   </section>
 }
