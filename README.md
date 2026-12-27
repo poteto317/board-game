@@ -219,7 +219,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 ## 確認方法
 
 - `node --experimental-strip-types --test test/mahjong-rules.mjs test/mahjong-engine.mjs test/mahjong-cpu.mjs test/mahjong-study.mjs test/mahjong-rooms.mjs test/mahjong-lessons.mjs` で麻雀のルール、精算、CPU、学習、対戦部屋、教材を検証します。
-- ローカルの8820番で `node --experimental-strip-types test/mahjong-browser.mjs` を実行します。同じ形で `mahjong-online.mjs` は4人の参加と再接続、同テストの `quota` は端末の容量不足と復旧、`conflict` は複数端末でCPUの手番を進めたときの再同期、`mahjong-resume-browser.mjs` は4モードの中断・再開、`mahjong-record-browser.mjs` は履歴134件の読み込み中止と再表示、`mahjong-match-browser.mjs` は一局戦の通し対局と再戦、`mahjong-learning-browser.mjs` は全37問と牌譜・分析・練習を確認します。`webkit` でWebKitに切り替えます。`node --experimental-strip-types test/friend-flow.mjs mahjong` はローカルのテスト利用者2人でフレンド招待と記録の同期を確認します。
+- ローカルの8820番で `node --experimental-strip-types test/mahjong-browser.mjs` を実行します。同じ形で `mahjong-online.mjs` は4人の参加と再接続、同テストの `quota` は端末の容量不足と復旧、`conflict` は複数端末でCPUの手番を進めたときの再同期、`mahjong-resume-browser.mjs` は4モードの中断・再開、`mahjong-reconnect-browser.mjs` は部屋番号を再利用した後の復帰、`mahjong-study-sync-browser.mjs` は容量不足のタブと別のタブで解いた日課の合流、`mahjong-record-browser.mjs` は履歴134件の読み込み中止と再表示、`mahjong-match-browser.mjs` は一局戦の通し対局と再戦、`mahjong-learning-browser.mjs` は全37問と牌譜・分析・練習を確認します。`webkit` でWebKitに切り替えます。`node --experimental-strip-types test/friend-flow.mjs mahjong` はローカルのテスト利用者2人でフレンド招待と記録の同期を確認します。
 
 - `node --experimental-strip-types --test test/coach-cpu.mjs test/coach-session.mjs test/coach-stones.mjs test/coach-royal.mjs` で解説付き練習の手の選択と先読み、各ルールの解説、復元、勝率の区分を確認します。
 - `node --experimental-strip-types test/coach-browser.mjs` はローカル配信（127.0.0.1の8820番）で両手番、前後の比較、読んだ返しの例、CPUの遅延・中断・再開、終局と成績、アカウントを確認します。引数 `webkit` でブラウザーを切り替え、`offline` でオフライン版、`fallback` でWorkerを使えない場合を確認できます。
