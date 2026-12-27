@@ -14,16 +14,21 @@ export function lastDailyGame(){
   const value=read(lastPlayed)
   return games.find(k=>k===value)
 }
+export const lastWasMahjong=()=>read(lastPlayed)==='mahjong'
+export const markMahjongDaily=()=>save(lastPlayed,'mahjong')
+export function changedDaily(){
+  if(typeof window!=='undefined')window.dispatchEvent(new Event(eventName))
+}
 function save(key:string,value:string){
   const changed=read(key)!==value
   if(!changed&&!temporary(key))return true
   const saved=write(key,value)
-  if((changed||saved)&&typeof window!=='undefined')window.dispatchEvent(new Event(eventName))
+  if(changed||saved)changedDaily()
   return saved
 }
 export function watchDaily(refresh:()=>void){
   const changed=(event:StorageEvent)=>{
-    if(!activeBook()&&(!event.key||event.key.startsWith(prefix)))refresh()
+    if(!activeBook()&&(!event.key||event.key.startsWith(prefix)||event.key==='banbiyori-mj-v1-study'))refresh()
   }
   window.addEventListener('storage',changed)
   window.addEventListener(eventName,refresh)
