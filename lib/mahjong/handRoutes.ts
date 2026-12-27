@@ -138,13 +138,17 @@ function examples(v:View,stock:Stock,{h,tile,cut,declare,blocked,canDraw}:Target
 function readyRoutes(v:View,stock:Stock,rows:Candidate[],canDraw:boolean){
   const result:Route[]=[]
   const options=rows.length?rows.filter(c=>!c.distance):[undefined]
+  // The table records a missed win only when the last reply arrives.
+  // While waiting, the offered tile and this seat's waits are public to us.
+  const passed=v.responding&&v.turn!==v.seat&&!v.options.length&&
+    !!v.last?.tile&&v.waiting.includes(normal(v.last.tile))
   for(const c of options){
     const cut=c&&position(v,c.option)
     // A discard after calling clears temporary furiten. The river and
     // any permanent block after reaching still count towards every wait.
     const h={...v.own,blocked:cut&&!v.own.riichi?false:v.own.blocked,tiles:stock.rack.filter((_,i)=>i!==cut?.index),draw:undefined,
       river:cut?[...v.own.river,{tile:cut.option.tile!}]:v.own.river}
-    const waiting=waits(h),blocked=furiten(h,waiting)
+    const waiting=waits(h),blocked=passed||furiten(h,waiting)
     for(const kind of waiting){
       const tile=stock.unseen.get(kind)?.[0]
       if(!tile)continue

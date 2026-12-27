@@ -151,6 +151,38 @@ test('終盤の形の補足でも通常五を使い切ったら赤五だけ。�
   assert.match(g.fallback.reason,/次のツモ/)
 })
 
+test('ロンを見送った直後からほかの人のポン確定まで、どの待ちにもロンを案内しない',()=>{
+  for(const riichi of [0,1]){
+    const r=table('m12345p45677s789')
+    delete r.hands[0].draw
+    r.turn=3
+    r.hands[0].riichi=riichi
+    r.hands[1].tiles=tiles('m669p258s147z3456')
+    r.hands[2].tiles=tiles('m149p369s246z2457')
+    r.hands[3].tiles=tiles('m137p148s259z1356')
+    r.hands[3].draw='m6'
+    const unrelated=structuredClone(r)
+    unrelated.hands[3].draw='p9'
+    unrelated.hands[1].tiles=tiles('m66p25899s147z345')
+    const waiting=apply(unrelated,3,'discard:p9_')
+    assert.equal(view(waiting,0).responding,true)
+    assert.ok(route(waiting,'平和').ron)
+    const offered=apply(r,3,'discard:m6_')
+    assert.equal(guide(offered).win.option.type,'ron')
+    const passed=apply(offered,0,'pass')
+    assert.equal(view(passed,0).responding,true)
+    assert.equal(passed.hands[0].blocked,false)
+    const after=apply(passed,1,'pon:m666=')
+    assert.equal(after.hands[0].blocked,true)
+    for(const step of [passed,after]){
+      assert.deepEqual(view(step,0).waiting,['m3','m6'])
+      assert.ok(route(step,'平和').tsumo)
+      if(riichi)assert.equal(route(step,'立直').ron,false)
+      assert.ok(guide(step).routes.every(a=>a.blocked&&!a.ron))
+    }
+  }
+})
+
 test('見送り後のチーでは打牌で一時フリテンが消える。自分の河に待ちがある場合は残る',()=>{
   const r=table('m12345p456z55666')
   delete r.hands[0].draw
