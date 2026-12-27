@@ -1,11 +1,13 @@
+import {memberBook,readGame,seedGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
-import {initial,play} from '../lib/game.ts'
+import {start,localTurn} from '../lib/local.ts'
 
 const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit'),offline=process.argv.includes('offline')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:375,height:812},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -16,7 +18,7 @@ const click=s=>$(s).first().click()
 const cell=i=>click('.cell.enabled[data-idx="'+i+'"]')
 const close=()=>click('.result-book .icon')
 const loaded=()=>p.waitForFunction(()=>!!window.banbiyoriBack)
-const read=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-cpu-v1-'+k)),kind)
+const read=kind=>readGame(p,'banbiyori-cpu-v1-'+kind)
 const reload=async()=>{await p.reload({waitUntil:'domcontentloaded'});await loaded()}
 async function home(unfinished=false){
   await click('.match-actions .row .sub:last-child')
@@ -38,14 +40,14 @@ async function row(id,w,l,d,rate){
   const selector='tr[data-row="'+id+'"]'
   assert.deepEqual(await $(selector+' td').allTextContents(),[w,l,d,rate].map(String))
 }
-function played(kind,moves){
-  return moves.reduce((pos,m)=>play(pos,typeof m==='number'?{to:m}:{from:m[0],to:m[1],promotion:m[2]}),initial(kind))
+function played(kind,moves,size){
+  return moves.reduce((pos,m)=>localTurn(pos,typeof m==='number'?{to:m}:{from:m[0],to:m[1],promotion:m[2]}),start(kind,size))
 }
-// Only the position before the last move is seeded in the isolated browser.
-// The normal resume flow upgrades old saves and the real UI finishes the game.
-async function resume(pos,human,level,act){
+// Resume a legal account line and finish it through the real board.
+async function resume(game,human,level,act){
+  const {pos}=game
   assert.equal(pos.outcome,undefined)
-  await p.evaluate(t=>localStorage.setItem('banbiyori-cpu-v1-'+t.pos.kind,JSON.stringify(t)),{pos,cpu:{level,human},history:[]})
+  await seedGame(p,'banbiyori-cpu-v1-'+pos.kind,{...game,cpu:{level,human}})
   await reload()
   await click('.solo-continue')
   await $('.match.solo.'+pos.kind).waitFor()
@@ -86,16 +88,14 @@ try{
   await row('normal',1,0,0,'100%');await row('easy',0,2,0,'0%');await row('hard',0,0,0,'—')
   await leave()
   console.log('interrupted game, resume, replay, separate levels and completed line PASS')
-  const reversi=initial('reversi')
-  reversi.cells.fill('');reversi.cells[8]=reversi.cells[9]='w'
-  reversi.cells[16]=reversi.cells[17]=reversi.cells[18]='b'
-  await resume(reversi,0,'easy',()=>cell(0))
+  const reversi=played('reversi',[26,34,44,37,30,21,33,39,14,12,23,42,49])
+  await resume(reversi,0,'easy',()=>cell(3))
   await totals(1,1,0,0,'100%');await leave()
   await resume(played('shogi',[[56,47],[24,33],[64,16,'+'],[4,13],[16,6],[3,11],[6,5],[13,12]]),0,'hard',async()=>{
     await click('.tray.mine [data-drop=g]');await cell(13)
   })
   await row('hard',1,0,0,'100%');await leave()
-  await resume(play(initial('go',13),{to:0}),1,'normal',async()=>{
+  await resume(played('go',[0],13),1,'normal',async()=>{
     await click('.pass')
     await $('.consent').waitFor()
     assert.equal(await $('.result-link').count(),0)
@@ -113,7 +113,7 @@ try{
   await resume(repetition,1,'normal',async()=>{await cell(21);await cell(6)})
   await row('normal',0,0,1,'—')
   await totals(2,1,0,1,'100%');await leave()
-  await resume(mate,0,'hard',async()=>{})
+  await resume(played('chess',[[53,45],[12,28],[54,38]]),0,'hard',async()=>{})
   await totals(3,1,1,1,'50%');await row('hard',1,1,0,'50%')
   assert.match(await $('.past-info').first().innerText(),/チェックメイト/)
   await leave()

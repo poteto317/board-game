@@ -1,3 +1,7 @@
+.guest-results .modal-head h2{display:flex;align-items:center;gap:10px}
+.guest-results .modal-head h2 svg{color:#ffce79}
+.guest-results p strong{color:var(--ink)}
+.guest-results .primary{width:100%}
 .top .results-open{
   flex:none;gap:0;color:#f9f5ff;font-size:.94rem;font-weight:700;
   background:#29283c;border:1px solid #4a455e;border-radius:22px;min-height:44px;padding:6px 17px;

@@ -1,9 +1,11 @@
+import {memberBook} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
 const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:390,height:844},hasTouch:true,locale:'ja-JP',deviceScaleFactor:1})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],over=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -41,7 +43,7 @@ try{
       const key=(++id).toString(16).padStart(32,'0')
       const r={id:key,at:baseTime-id*1900000,kind,mode,winner,side,level,ply,reason}
       if(kind==='go')r.size=13
-      localStorage.setItem('banbiyori-result-v1-'+key,JSON.stringify(r))
+      testBook.setItem('banbiyori-result-v1-'+key,JSON.stringify(r))
     }
     const levels=['hard','easy','normal']
     const games=['shogi','reversi','go','gomoku','chess']

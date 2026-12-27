@@ -1,3 +1,4 @@
+import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {checkPlaces} from './places-check.mjs'
 import {chromium,webkit,devices} from 'playwright-core'
@@ -10,6 +11,7 @@ const base=local?.url??siteUrl
 if(local)console.log('Using dist/client on a temporary loopback origin for the offline WebKit test')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const p=await browser.newPage({...wk?devices['iPhone 13']:{},viewport:{width:375,height:812},deviceScaleFactor:1,hasTouch:true,locale:'ja-JP'})
+await memberBook(p)
 p.setDefaultTimeout(15000)
 const errors=[],api=[]
 p.on('pageerror',e=>errors.push(e.message))
@@ -30,8 +32,8 @@ async function resign(){
   await $('.result-link').waitFor()
 }
 
-const practice=kind=>p.evaluate(k=>JSON.parse(localStorage.getItem('banbiyori-practice-v1-'+k)),kind)
-const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('banbiyori-local-v1')))
+const practice=kind=>readGame(p,'banbiyori-practice-v1-'+kind)
+const state=()=>readGame(p,'banbiyori-local-v1')
 const at=async n=>{await p.waitForFunction(n=>document.querySelector('.replay-count b')?.innerText===String(n),n)}
 const transport=label=>click('.play-buttons button[aria-label="'+label+'"]')
 const exitReplay=()=>click('.replay-dialog>.modal-panel>.modal-head .icon')

@@ -34,7 +34,7 @@ export function AnalysisLink({r,open,drill}:{r:Result;open:()=>void;drill:()=>vo
 export function Analysis(props:ViewProps){
   const {entries,done,failed,retry}=useAnalysis(props.r)
   if(failed)return <div className="review-loading" role="alert">
-    <p>棋譜を分析できませんでした。対戦記録はそのまま残ります。</p>
+    <p>棋譜を分析できませんでした。もう一度お試しください。</p>
     <button className="sub" onClick={retry}>もう一度分析する</button>
   </div>
   if(!entries)return <div className="review-loading" role="status">

@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {activeBook} from '../lib/player/book'
 import type {Result} from '../lib/results'
 import type {Entry} from '../lib/review/types'
 
@@ -13,6 +14,10 @@ type Job={
 // for recent records stay in memory. Positions always come from the record.
 const tasks=new Map<string,Job>()
 const recent=new Map<string,Entry[]>()
+const currentGame=new WeakMap<Result,Entry[]>()
+function cachedEntries(r:Result){
+  return activeBook()?recent.get(r.id):currentGame.get(r)
+}
 const idle={done:0}
 
 function run(r:Result,job:Job){
@@ -28,7 +33,8 @@ function run(r:Result,job:Job){
     job.state=state
     if(state.entries||state.failed){
       clean()
-      if(state.entries){
+      if(state.entries&&!activeBook())currentGame.set(r,state.entries)
+      else if(state.entries){
         recent.set(r.id,state.entries)
         if(recent.size>12)recent.delete(recent.keys().next().value!)
       }
@@ -79,7 +85,7 @@ function run(r:Result,job:Job){
 
 // Share a running analysis between the end screen, viewer and drill list.
 export function watchAnalysis(r:Result,notify:(value:Progress)=>void){
-  const cached=recent.get(r.id)
+  const cached=cachedEntries(r)
   if(cached){
     notify({entries:cached,done:cached.length})
     return ()=>{}
@@ -114,12 +120,12 @@ function restartAnalysis(r?:Result){
 export function useAnalysis(r?:Result){
   const [snapshot,set]=useState<{id:string;value:Progress}>()
   useEffect(()=>{
-    if(!r||recent.has(r.id))return
+    if(!r||cachedEntries(r))return
     const notify=(value:Progress)=>set({id:r.id,value})
     return watchAnalysis(r,notify)
   },[r])
   const retry=()=>restartAnalysis(r)
-  const cached=r&&recent.get(r.id)
+  const cached=r&&cachedEntries(r)
   const state:Progress=cached?{entries:cached,done:cached.length}:r&&snapshot?.id===r.id?snapshot.value:idle
   return {...state,retry}
 }

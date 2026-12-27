@@ -2,7 +2,7 @@ import {useMemo,useState,type ReactNode} from 'react'
 import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy,Puzzle,Target} from 'lucide-react'
 import {titles,allGames,sideName,type GameKind} from '../lib/game'
 import {levels,levelNames,type Level} from '../lib/cpu/level'
-import {byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
+import {localResult,onlineResult,byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {tagText} from '../lib/player/identity'
 import {usePlayer} from './usePlayer'
 import {Modal} from './Modal'
@@ -160,6 +160,11 @@ export function ResultBook({t}:{t:Table}){
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
   const summary=merge(summarize(rows),mahjongSummary(extra,mode))
   const showPractice=mode==='practice'||mahjong.some(r=>inGroup(r,'practice'))||results.rows.some(r=>r.mode==='practice')
+  if(!player)return <Modal className="guest-results" title="対戦成績" icon={<Trophy size={23}/>} close={()=>t.show(null)}>
+    <p><strong>ゲストの対戦記録は保存されません。</strong><br/>終局画面で、その対局の棋譜やCPU分析を確認できます。</p>
+    <p>{location.protocol==='file:'?'履歴を残すには、Web版で対局前にログインしてください。':'履歴を残すには、対局前にログインしてください。'}</p>
+    {!t.active&&location.protocol!=='file:'&&<button className="primary" onClick={()=>t.show('account')}>ログイン</button>}
+  </Modal>
   return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='mahjong'?
     <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
@@ -178,14 +183,14 @@ export function ResultBook({t}:{t:Table}){
       </div>
       {results.volatile&&<p role="alert" className="result-warning">記録を保存できません。画面を閉じると未保存の記録が消えます。</p>}
       {failed&&<p role="alert" className="result-warning">自分の席を保存できませんでした。</p>}
-      {(!needsHistory||history!==null)&&(results.ready||rows.length||extra.length)?<>
+      {!needsHistory||history!==null?<>
         <Totals kind={kind} s={summary} shared={mode==='shared'&&kind!=='mahjong'&&!extra.length}/>
         <Breakdown rows={rows} extra={extra} mode={mode} kind={kind}/>
         <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'&&kind!=='mahjong'?'2人対戦は先手から見た結果です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}
           {(kind==='mahjong'||extra.length>0)&&<>麻雀は1位が勝ち、同点首位は引き分けです。{mode==='shared'?'合計と分析には、履歴で選んだ自分の席を使います。':''}</>}</p>
         <Log extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
-      <p className="result-storage">{player?player.profile.name+' のアカウントの対局を表示しています。':'ゲストとしてこのアプリまたはブラウザに保存した対局を表示しています。'}</p>
+      <p className="result-storage">{player.profile.name} のアカウントの対局を表示しています。</p>
     </div>
   </Modal>
 }
@@ -193,18 +198,22 @@ export function ResultBook({t}:{t:Table}){
 export function ResultLink({t}:{t:Table}){
   const {pos,live,local,results}=t
   const [open,setOpen]=useState<'analysis'|'replay'|'drill'>()
+  const player=usePlayer()
+  // The parent keys this screen by result ID. A rematch vote changes the
+  // snapshot without changing the finished game or its in-memory analysis.
+  const [current]=useState(()=>player?null:local?localResult(local):live?onlineResult(live):null)
   if(!pos?.outcome)return null
   const mode=local?.practice?'practice':local?.cpu?'cpu':live?'online':'shared'
   const rows=results.rows.filter(r=>r.kind===pos.kind&&r.mode===mode&&(!local?.cpu||r.level===local.cpu.level))
   const s=summarize(rows)
-  const record=rows.find(r=>r.id===(local?.id??live?.finished?.id))
+  const record=current??rows.find(r=>r.id===(local?.id??live?.finished?.id))
   return <>
     {record&&hasLine(record)&&hasMoves(record)&&<AnalysisLink r={record} open={()=>setOpen('analysis')} drill={()=>setOpen('drill')}/>}
     <div className="finish-links">
-      <button className="result-link" onClick={()=>t.show('results')}>
+      {player&&<button className="result-link" onClick={()=>t.show('results')}>
         <ChartNoAxesColumn size={18}/>対戦成績
         {s.played>0&&<span>{mode==='shared'?'先手':local?.cpu?levelNames[local.cpu.level]+'・':''}勝率 {rateText(s)}</span>}
-      </button>
+      </button>}
       {record&&hasLine(record)&&<button className="instant-replay" onClick={()=>setOpen('replay')}><CirclePlay size={18}/>棋譜再生</button>}
     </div>
     {open==='drill'&&record&&<Drills t={t} record={record} close={()=>setOpen(undefined)}/>}
