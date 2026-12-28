@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {readPicture} from './readPicture'
 
-export type Picture={title:string,src:string}
+export type Picture={title:string,src:string,albumId?:string}
 
 export function usePicture(initial:Picture){
   const [picture,select]=useState(initial)
@@ -20,6 +20,15 @@ export function usePicture(initial:Picture){
   function choose(next:Picture){
     cancel()
     select(next)
+  }
+  function fromAlbum(item:Picture){
+    choose(item)
+    save(item)
+  }
+  function removed(id:string){
+    if(personal?.albumId!==id)return
+    if(picture===personal)choose(initial)
+    save(null)
   }
   async function read(field:HTMLInputElement){
     const file=field.files?.[0]
@@ -40,5 +49,5 @@ export function usePicture(initial:Picture){
       if(request.current===pending)loading(false)
     }
   }
-  return {picture,choose,personal,busy,error,input,read,cancel}
+  return {picture,choose,personal,busy,error,input,read,cancel,fromAlbum,removed}
 }

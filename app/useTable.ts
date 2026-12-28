@@ -309,6 +309,12 @@ export function useTable() {
         setPanel(settings?'notifications':'friends')
         return
       }
+      if(activeBook()&&!id&&url.searchParams.get('jigsaw')==='1'){
+        url.searchParams.delete('jigsaw')
+        history.replaceState(history.state,'',url)
+        setPanel('jigsaw')
+        return
+      }
       if(id&&/^\d{6}$/.test(id)){
         setCode(id)
         setPanel('join')

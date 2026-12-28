@@ -51,3 +51,16 @@ test('ヘルプには7ゲームとパズルの入口・進捗の扱いを案内�
     assert.ok(guide.includes(text),'Missing help for '+text)
   }
 })
+
+test('AndroidとPCのログイン先は既存の公開サイトに限り、WebViewの通信先に生成APIを加えない',async()=>{
+  const start=await source('app/jigsaw/Jigsaw.tsx')
+  const app=await source('app/useTable.ts')
+  assert.match(start,/chatGPTSignInPath\('\/\?account=1&jigsaw=1'\)/)
+  assert.ok(start.includes('https://banbiyori.lankylyre128.chatgpt.site'))
+  assert.ok(activity.includes('boolean openJigsaw()'))
+  assert.ok(activity.includes('"/signin-with-chatgpt?return_to=%2F%3Faccount%3D1%26jigsaw%3D1"'))
+  assert.ok(!activity.includes('/api/jigsaw'))
+  assert.match(app,/activeBook\(\).*searchParams\.get\('jigsaw'\)/)
+  const shell=await source('public/offline.html')
+  for(const secret of ['api.openai.com/v1/images','OPENAI_API_KEY'])assert.ok(!shell.includes(secret))
+})

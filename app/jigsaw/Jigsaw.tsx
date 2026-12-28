@@ -1,6 +1,8 @@
 import {useState} from 'react'
-import {Check,ImagePlus,Play,Puzzle,Sparkles,UserRound} from 'lucide-react'
+import {BookImage,Check,ImagePlus,LogIn,Play,Puzzle,Sparkles,UserRound} from 'lucide-react'
 import {Modal} from '../Modal'
+import {chatGPTSignInPath} from '../../lib/player/paths'
+import {Studio} from './Studio'
 import {PuzzlePlay} from './Play'
 import {Artwork,reveal} from './Artwork'
 import {PictureImage} from './Piece'
@@ -29,8 +31,23 @@ export function JigsawCard({disabled,open}:{disabled:boolean,open:()=>void}){
   </button>
 }
 
-export function Jigsaw({close}:{close:()=>void}){
-  const {picture,personal,choose,input,read,busy,error,cancel}=usePicture(pictures[0])
+function AlbumLogin(){
+  const [blocked,warn]=useState(false)
+  const path=chatGPTSignInPath('/?account=1&jigsaw=1')
+  const file=location.protocol==='file:'
+  const label=<><LogIn size={16}/>ログインしてAIで絵を作る</>
+  return <div className="jig-login">
+    {window.Banbiyori?<button className="link" onClick={()=>{
+      try{warn(!window.Banbiyori?.openJigsaw?.())}catch{warn(true)}
+    }}>{label}</button>:<a href={file?'https://banbiyori.lankylyre128.chatgpt.site'+path:path}
+      target={file?'_blank':'_top'} rel="noopener noreferrer">{label}</a>}
+    {blocked&&<small role="alert">ブラウザでボードゲームを開き、ログインしてください。</small>}
+  </div>
+}
+
+export function Jigsaw({close,tag}:{close:()=>void,tag?:string}){
+  const {picture,personal,choose,input,read,busy,error,cancel,fromAlbum,removed}=usePicture(pictures[0])
+  const [studio,show]=useState<'make'|'album'|null>(null)
   const [writing,write]=useState(false)
   const [side,size]=useState(3)
   const [playing,play]=useState(false)
@@ -54,18 +71,25 @@ export function Jigsaw({close}:{close:()=>void}){
       </button>)}
     </div>
     <button className="primary jig-start" disabled={busy} onClick={()=>play(true)}><Play size={17} fill="currentColor"/>はじめる</button>
+    {tag&&<div className="jig-online jig-steps">
+      <button className="sub" onClick={()=>{cancel();show('make')}}><Sparkles size={17}/>AIで絵を作る</button>
+      <button className="sub" onClick={()=>{cancel();show('album')}}><BookImage size={18}/>マイアルバム</button>
+    </div>}
     <div className="jig-import" aria-busy={busy}>
-      <h3>自分の絵で遊ぶ</h3>
+      <h3>{tag?'端末の絵で遊ぶ':'自分の絵で遊ぶ'}</h3>
       <div className="jig-steps">
-        <button className="sub" onClick={()=>{cancel();write(true)}}><Sparkles size={17}/>ChatGPTで絵を作る</button>
+        <button className="sub" onClick={()=>{cancel();write(true)}}><Sparkles size={17}/>{tag?'自分のChatGPTを使う':'ChatGPTで絵を作る'}</button>
         <button className="sub" onClick={()=>input.current?.click()}><ImagePlus size={17}/>保存した絵を選ぶ</button>
       </div>
       <input ref={input} hidden type="file" accept="image/png,image/jpeg,image/webp"
         onClick={cancel} onChange={event=>void read(event.currentTarget)}/>
-      <small>端末内で絵の中央を正方形にして表示します。サーバーには送らず、閉じると元のファイルだけが残ります。</small>
+      <small>端末から選んだ絵は中央を正方形に切り取って表示します。サーバーには送らず、閉じると元のファイルだけが残ります。</small>
       {busy&&<div className="jig-notice" role="status">絵を読み込んでいます…</div>}
       {error&&<div ref={reveal} className="jig-notice" role="alert">{error}</div>}
     </div>
+    {!tag&&<AlbumLogin/>}
+    {studio&&tag&&<Studio tag={tag} initial={studio} close={()=>show(null)}
+      select={item=>{fromAlbum(item);show(null)}} removed={removed}/>}
     {writing&&<Artwork close={()=>write(false)}/>}
   </Modal>
 }

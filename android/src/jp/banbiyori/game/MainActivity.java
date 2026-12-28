@@ -151,6 +151,9 @@ public final class MainActivity extends Activity {
             // account's service worker can receive messages in the background.
             return launchAccount("/?account=1&friends=1&notifications=1", false);
         }
+        @JavascriptInterface public boolean openJigsaw() {
+            return launchAccount("/signin-with-chatgpt?return_to=%2F%3Faccount%3D1%26jigsaw%3D1", true);
+        }
         @JavascriptInterface public boolean openChatGPT() {
             return launch("https://chatgpt.com/", false);
         }
