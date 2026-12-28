@@ -12,6 +12,7 @@ import {Felt,seatNames} from './Felt'
 import {actionText} from './Guide'
 import type {Finding} from '../../lib/poker/review'
 import {Review} from './Review'
+import {PokerRound} from './Drill'
 import {deltaText,outcome,Standings} from './Showdown'
 
 export type ReplayMode='steps'|'review'
@@ -90,6 +91,7 @@ export function ReplayDialog({game,record,mode,close}:Props){
   const [tab,switchTab]=useState(mode)
   const [cursor,move]=useState<Cursor>({step:0,before:false})
   const [answers,save]=useState<Finding[]>()
+  const [exercise,solve]=useState<Finding>()
   const scroll=useRef<HTMLDivElement>(null)
   const [focus,point]=useState<number>()
   useLayoutEffect(()=>{
@@ -124,7 +126,8 @@ export function ReplayDialog({game,record,mode,close}:Props){
     <div className="pk-pages" ref={scroll}>
       {tab==='steps'?<Steps game={game} names={names} cursor={cursor} set={navigate}
         inspect={()=>select('review',cursor.step)}/>:
-        <Review game={game} answers={answers} save={save} jump={jump}/>}
+        <Review game={game} answers={answers} save={save} jump={jump} solve={solve}/>}
     </div>
+    {exercise&&<PokerRound items={[{record,seat,finding:exercise}]} close={()=>solve(undefined)}/>}
   </Modal>,document.body)
 }

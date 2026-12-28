@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {ArrowRight,CircleCheck,ScanSearch} from 'lucide-react'
+import {ArrowRight,CircleCheck,Puzzle,ScanSearch} from 'lucide-react'
 import {stages} from '../../lib/poker/model'
 import type {Replay} from '../../lib/poker/replay'
 import {analyze,trials,type Finding} from '../../lib/poker/review'
@@ -8,8 +8,8 @@ import {evidence,Method,Option} from './Comparison'
 import {schedule} from './schedule'
 import {Cards} from '../daifugo/Cards'
 
-type Props={game:Replay;answers?:Finding[];save:(items:Finding[])=>void;jump:(step:number)=>void}
-function Assessment({finding,v,jump}:{finding:Finding;v:View;jump:(step:number)=>void}){
+type Props={game:Replay;answers?:Finding[];save:(items:Finding[])=>void;jump:(step:number)=>void;solve:(f:Finding)=>void}
+function Assessment({finding,v,jump,solve}:{finding:Finding;v:View}&Pick<Props,'jump'|'solve'>){
   const {step,mistake,actual,best,gap,threshold,reason}=finding
   const status=mistake?'悪手候補':gap===0?'有力な手':'僅差'
   const stage=v.variant==='draw'&&v.stage==='preflop'?'交換前':stages[v.stage]
@@ -30,11 +30,12 @@ function Assessment({finding,v,jump}:{finding:Finding;v:View;jump:(step:number)=
     <p>{reason}</p>
     <div className="pk-evidence"><small>{evidence(gap,threshold)}</small>
       <button onClick={()=>jump(step)}>この手を見る<ArrowRight size={16}/></button>
+      {mistake&&<button onClick={()=>solve(finding)}><Puzzle size={16}/>この手を解く</button>}
     </div>
   </article>
 }
 
-export function Review({game,answers,save,jump}:Props){
+export function Review({game,answers,save,jump,solve}:Props){
   const [failed,fail]=useState(false)
   useEffect(()=>{
     if(answers)return
@@ -51,6 +52,6 @@ export function Review({game,answers,save,jump}:Props){
     </div>
     <p>その時の札で{trials}回試算。平均は、受け取りからこの手の追加分を引いた点数です。</p>
     <Method draw={game.frames[0].variant==='draw'}/>
-    {answers.map(a=><Assessment key={a.step} finding={a} v={game.frames[a.step-1]} jump={jump}/>)}
+    {answers.map(a=><Assessment key={a.step} finding={a} v={game.frames[a.step-1]} jump={jump} solve={solve}/>)}
   </div>
 }

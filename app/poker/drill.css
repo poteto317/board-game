@@ -1,0 +1,117 @@
+.pk-history-tools button{flex:auto;padding:5px}
+.pk-assessment .pk-evidence{flex-wrap:wrap}
+.pk-assessment .pk-evidence button+button{margin-left:0}
+dialog.pk-drill{width:min(calc(100vw - 32px),730px);height:min(94dvh,920px)}
+dialog.pk-drill::backdrop{background:#141522}
+.pk-drill .modal-head h2{letter-spacing:.01em}
+.pk-question-meter,.pk-trial-title,.pk-response,.pk-feedback h3{
+  display:flex;align-items:center;gap:10px;justify-content:space-between
+}
+.pk-question-meter{margin:3px var(--inset) 1px;color:var(--gold);font-size:.9rem;font-weight:700}
+.pk-question-meter progress{flex:1;min-width:0;appearance:none;height:5px;border:none;border-radius:6px;background:#40405b}
+.pk-question-meter progress::-webkit-progress-bar{background:#40405b;border-radius:6px}
+.pk-question-meter progress::-webkit-progress-value{background:var(--gold);border-radius:6px}
+.pk-question-meter progress::-moz-progress-bar{background:var(--gold);border-radius:6px}
+.pk-trial{outline:none}
+.pk-trial-title{margin:7px 0 12px;font-size:.95rem;color:#dedcef;flex-wrap:wrap;gap:5px}
+.pk-trial-title b{color:var(--gold)}
+.pk-drill .pk-actions{margin:13px 0 0;min-inline-size:0}
+.pk-drill .pk-label{max-width:610px;margin:auto}
+.pk-drill .pk-hand{margin:12px auto 18px}
+.pk-question .pk-swap{text-align:center}
+.pk-question .pk-swap b{font-size:.96rem;color:var(--gold)}
+.pk-choices button{
+  font-weight:700;min-height:52px;border-radius:13px;background:#39394f;
+  border:1px solid #a7a2cb55;line-height:1.35
+}
+.pk-choices small{font-size:.8rem}
+.pk-choices button[aria-pressed=true]{
+  color:#fff2d5;background:#59405b;border-color:#ffce84;box-shadow:inset 0 0 0 1px #ffce84
+}
+.pk-response{max-width:610px;margin:16px auto 0}
+.pk-response button{flex:1;min-height:48px;padding:7px 3px;gap:6px;font-weight:700}
+.pk-response button:first-child{color:#d3c7f3}
+.pk-response button.pk-gold{flex:1.35}
+.pk-drill .pk-gold:disabled{background:#4a475f;color:#cdc8dc;box-shadow:none;border-color:#605977;opacity:1}
+.pk-clue,.pk-warning{
+  line-height:1.65;font-size:.94rem;border-radius:12px;padding:10px 13px;margin:8px 0;
+  background:#453851;color:#ffdfab
+}
+.pk-warning{background:#65334a;color:#ffebec}
+.pk-feedback{padding:16px 17px 18px;border-radius:20px;border:1px solid var(--rim);background:#1c1d2e}
+.pk-feedback h3{justify-content:flex-start;color:var(--gold);font-size:1.27rem;line-height:1.45}
+.pk-feedback[data-verdict=best] h3,.pk-feedback[data-verdict=also] h3{color:#9af1d7}
+.pk-feedback .pk-context{margin:14px 0;flex-wrap:wrap}
+.pk-feedback>p{font-size:1rem;line-height:1.72;margin:8px 0}
+.pk-feedback .pk-compare:where(:has(> .pk-option:nth-child(3))){grid-template-columns:repeat(3,minmax(0,1fr))}
+.pk-feedback .pk-compare:has(.pk-choice-cards){grid-template-columns:1fr}
+.pk-feedback .pk-choice-cards{display:flex;gap:5px 15px;flex-wrap:wrap}
+.pk-feedback .pk-choice-cards>span{margin-block:2px}
+.pk-basis{display:grid;gap:4px;color:#c9c7de;line-height:1.55;font-size:.87rem}
+.pk-feedback .pk-response{border-top:1px solid var(--rim);padding-top:13px;margin-top:7px}
+.pk-round-result{text-align:center;padding:clamp(18px,6vh,60px) 0;max-width:480px;margin:auto}
+.pk-round-result>svg{color:#9af1d7}
+.pk-round-result h3{margin:7px 0 16px;font-size:1.25rem}
+.pk-round-result strong{font-size:2.1rem;color:var(--gold);line-height:1}
+.pk-round-result dl{display:flex;padding:14px 0;background:#191a2b;border:1px solid var(--rim);border-radius:17px}
+.pk-round-result dl div{flex:1}
+.pk-round-result dl div+div{border-left:1px solid var(--rim)}
+.pk-round-result dt{color:#d6d4e6;font-size:.91rem}
+.pk-round-result dd{margin:5px 0 0;font-size:1.12rem;font-weight:700}
+.pk-round-result p{margin-bottom:14px;line-height:1.65}
+.pk-round-result button{width:100%;margin-top:12px}
+@media(max-width:730px){
+  dialog.pk-drill{height:100dvh;width:100%}
+  .pk-drill .pk-felt{padding:10px 12px}
+  .pk-question-meter{margin-top:0}
+  .pk-trial-title{margin:4px 0 8px;font-size:.86rem}
+  .pk-drill .pk-actions{margin-top:9px}
+  .pk-drill .pk-hand{margin:8px 0 13px}
+  .pk-drill .pk-swap>span{margin:10px auto 6px}
+  .pk-response{margin-top:12px}
+  .pk-feedback{padding:13px}
+}
+@media(max-width:565px){
+  .pk-feedback .pk-compare{grid-template-columns:1fr}
+  .pk-feedback .pk-option{display:grid;grid-template-columns:1fr 1.25fr;align-items:center;gap:4px}
+  .pk-feedback .pk-option b,.pk-feedback .pk-option>span:last-child{text-align:right}
+  .pk-feedback .pk-choice-cards{grid-column:1/-1;gap:3px 8px}
+  .pk-feedback .pk-option:has(.pk-choice-cards)>span:last-child{grid-column:1/-1}
+  .pk-feedback .pk-option b{font-size:.92rem}
+  .pk-feedback>p{font-size:.96rem}
+  .pk-assessment .pk-evidence button{width:auto;flex:auto;margin:0}
+  .pk-assessment .pk-evidence small{flex-basis:100%}
+}
+@media(max-width:420px){
+  .pk-history-tools{gap:5px}
+  .pk-history-tools button{font-size:.85rem;gap:3px;padding:4px 1px}
+  .pk-history-tools button svg{width:15px}
+  .pk-assessment .pk-evidence button{padding-inline:5px;font-size:.84rem;gap:3px}
+  .pk-response{font-size:.93rem;gap:4px}
+  .pk-round-result dt{font-size:.82rem}
+}
+@media(max-width:355px){
+  .pk-history-tools button,.pk-response button{font-size:.86rem}
+  .pk-history-tools button svg,.pk-response button svg{display:none}
+  .pk-drill .pk-label>strong{font-size:.96rem}
+  .pk-drill .pk-hint{padding-inline:8px}
+  .pk-round-result dt{font-size:.77rem}
+  .pk-trial-title{font-size:.8rem}
+  .pk-drill .pk-actions .pk-hand{gap:5px}
+  .pk-drill .pk-actions{--pk-paper:13.7vw}
+  .pk-drill .pk-feedback .df-face.mini{width:31px}
+}
+@media(max-width:520px) and (max-height:740px){
+  .pk-drill .pk-trial-title{margin:1px 0 5px}
+  .pk-drill .pk-felt{padding:7px 9px}
+  .pk-drill .pk-seat{padding-block:4px}
+  .pk-drill .pk-center{margin:5px auto}
+  .pk-drill .pk-last{margin:5px 0 1px}
+  .pk-drill .pk-actions{margin-top:6px;padding-block:5px 9px}
+  .pk-drill .pk-hand{margin-block:6px 10px}
+  .pk-drill .pk-response{margin-top:8px}
+}
+@media(hover:hover){
+  .pk-choices button[aria-pressed=false]:enabled:hover{background:#4a4860}
+  .pk-response button:first-child:hover{color:white}
+}
