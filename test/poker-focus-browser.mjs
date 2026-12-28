@@ -298,6 +298,12 @@ async function entrances(p){
 }
 
 async function guest(p){
+  await tap(p,'ヘルプ')
+  const dialog=p.locator('dialog[open]').last()
+  const guide=await dialog.innerText()
+  assert.match(guide,/ポーカーの弱点分析/)
+  assert.match(guide,/重点練習.*5問/)
+  await tap(dialog,'閉じる')
   const stored=()=>p.evaluate(()=>Object.keys(localStorage).filter(k=>/poker|drill|result|focus/.test(k)))
   assert.deepEqual(await stored(),[])
   const shelf=await home(p)
@@ -320,6 +326,9 @@ async function guest(p){
   await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
   await exit(p)
   await tap(shelf,'閉じる')
+  await tap(p.locator('.modes.poker'),'遊び方')
+  assert.match(await p.locator('.pk-guide').innerText(),/弱点分析[\s\S]*自力正解/)
+  await tap(p.locator('.pk-guide'),'閉じる')
   assert.deepEqual(await stored(),[])
   await p.context().close()
 }
