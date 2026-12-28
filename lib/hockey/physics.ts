@@ -107,6 +107,28 @@ function presses(p:Body,a:Body,b:Body){
   return Math.hypot(x-b.x,a.y+dy*reach/d-b.y)<reach
 }
 
+// First intersection of a short movement with the contact circle.
+// The bodies start outside the circle and cannot cross its diameter.
+function approachFraction(x:number,y:number,dx:number,dy:number){
+  if((x+dx)**2+(y+dy)**2>=reach**2)return 1
+  const a=dx*dx+dy*dy,b=x*dx+y*dy,c=x*x+y*y-reach**2
+  if(c<=0||a===0)return 0
+  return clamp(c/(-b+Math.sqrt(Math.max(0,b*b-a*c))),0,1)
+}
+
+function freeTravel(p:Point,x0:number,y0:number,pad:Body){
+  return approachFraction(x0-pad.x+pad.vx*dt,y0-pad.y+pad.vy*dt,p.x-x0,p.y-y0)
+}
+
+// A contact can stop a pad partway along its intended path, but cannot
+// make a stationary pad move or put either player across the center line.
+function stopAtPuck(p:Point,pad:Body){
+  const dx=pad.vx*dt,dy=pad.vy*dt
+  const t=approachFraction(pad.x-dx-p.x,pad.y-dy-p.y,dx,dy)
+  pad.x-=(1-t)*dx;pad.y-=(1-t)*dy
+  pad.vx*=t;pad.vy*=t
+}
+
 function pinch(p:Body,blue:Body,red:Body,x0:number,y0:number,hit?:Hit){
   if(blue.y-red.y>=2*reach)return false
   if(!presses(p,blue,red)&&!presses(p,red,blue))return false
@@ -134,7 +156,7 @@ function pinch(p:Body,blue:Body,red:Body,x0:number,y0:number,hit?:Hit){
   return true
 }
 
-function contact(p:Body,pad:Body,side:Side,hit?:Hit){
+function contact(p:Body,pad:Body,side:Side,startX:number,startY:number,hit?:Hit){
   const dx=p.x-pad.x,dy=p.y-pad.y,r=reach
   const d=Math.hypot(dx,dy)
   if(d>=r)return
@@ -143,14 +165,13 @@ function contact(p:Body,pad:Body,side:Side,hit?:Hit){
   p.x=pad.x+nx*r;p.y=pad.y+ny*r
   bounce(p,nx,ny,hit,pad)
   rails(p,x0,y0,hit)
-  // A striker cannot force the puck through a wall. Give the striker
-  // the remaining displacement when there is no room for the puck.
-  const gap=Math.hypot(p.x-pad.x,p.y-pad.y)
-  if(gap<r){
-    // The wall may have changed the normal since the first impact.
-    const scale=gap?(r-gap)/gap:0
-    pad.x+=(pad.x-p.x)*scale;pad.y+=(pad.y-p.y)*scale
-    confine(pad,side)
+  // A rail can cancel part of the separation. Limit the two paths
+  // independently so resolving the wall cannot violate the center line.
+  if(Math.hypot(p.x-pad.x,p.y-pad.y)<r-1e-8){
+    const t=freeTravel(p,startX,startY,pad)
+    p.x=startX+(p.x-startX)*t
+    p.y=startY+(p.y-startY)*t
+    stopAtPuck(p,pad)
   }
 }
 
@@ -163,8 +184,8 @@ export function integrate(f:Field,targets:Targets,speeds:[number,number],hit?:Hi
   p.x+=p.vx*dt;p.y+=p.vy*dt
   rails(p,x0,y0,hit)
   if(f.solo||!pinch(p,pads[0],pads[1],x0,y0,hit)){
-    contact(p,pads[0],0,hit)
-    if(!f.solo)contact(p,pads[1],1,hit)
+    contact(p,pads[0],0,x0,y0,hit)
+    if(!f.solo)contact(p,pads[1],1,x0,y0,hit)
   }
   limit(p)
   if(p.y<=-puckR)return 0
