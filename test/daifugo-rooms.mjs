@@ -217,3 +217,20 @@ test('同じ卓の同じ結果で他席の票だけが増えたときに限り�
     assert.equal(canRenewVote(before,{...after,...change}),false)
   }
 })
+
+test('同名の相手やCPUを区別できる席番号が全端末と指名先で一致する',async()=>{
+  const {createDaifugo,joinDaifugo,daifugoSnapshot}=await import('../lib/daifugo/room.ts')
+  const name='すもももももももものうち'
+  const room=createDaifugo({...opts,people:3,rules:['doom']},'a',{name})
+  const get=id=>daifugoSnapshot({code:'123456',revision:1},room,id)
+  joinDaifugo(room,'b',{name},1)
+  assert.deepEqual(get('a').names,['1番 '+name,'2番 '+name])
+  joinDaifugo(room,'c',{name:'CPU 1'},2)
+  const {board,play}=await import('./daifugo-fixture.mjs')
+  room.match=play(board(['doom'],[[4,5,6,7,0],[12],[24],[36]]),[4,5,6,7])
+  const first=get('a')
+  assert.deepEqual(first.names,get('b').names)
+  assert.deepEqual(first.names,get('c').names)
+  assert.deepEqual(first.view.ask.targets.map(i=>first.names[i]),['2番 '+name,'3番 CPU 1','4番 CPU 1'])
+  assert.equal(room.participants[0].name,name)
+})

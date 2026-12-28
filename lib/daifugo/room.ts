@@ -61,7 +61,7 @@ export function daifugoSnapshot(row:Row,r:DaifugoRoom,id:string):DaifugoSnapshot
   const record:DaifugoResult|undefined=at&&match?{id:r.resultId,at,mode:'online',count,rules,level,quit,
     place:quit?null:match.order!.indexOf(seat)+1}:undefined
   return {df,table,game,round,options,votes,code:row.code,version:row.revision,expires:row.expires,
-    names,seat,paired:!!match,tick:bot(r),view:match?view(match,seat):undefined,record,
+    names:names.map((name,i)=>(i+1)+'番 '+name),seat,paired:!!match,tick:bot(r),view:match?view(match,seat):undefined,record,
     invitation:row.invitation&&r.invited?{id:row.invitation,to:r.invited}:undefined,
     opponent:row.invitation?(seat===0?r.guestPlayer:r.hostPlayer):undefined}
 }
