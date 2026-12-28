@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {activeBook,openBook} from '../lib/player/book.ts'
 import {scan,joinBatches,availableBatch} from '../lib/poker/pack.ts'
-import {handConflict,practiceEvidence,practiceKey,practiceRound,practiceSets,progress,remember} from '../lib/poker/practice.ts'
+import {handConflict,practiceEvidence,practiceKey,practiceRound,practiceSets,progress,remember,skipPending} from '../lib/poker/practice.ts'
 import {replayPrefix,resultPrefix} from '../lib/poker/records.ts'
 import {examples,rows} from './poker-history-scenes.mjs'
 
@@ -49,7 +49,7 @@ test('the active player owns each sample; missing, unreadable and conflicting vi
   assert.equal(saved.solo,121)
   assert.equal(saved.miss,1)
   assert.equal(saved.repaired,1)
-  remember(conflict,'hint')
+  const visit={answer:'hint',at:remember(conflict,'hint')}
   assert.equal(practiceEvidence(conflict).last,'hint')
   book.write(replayPrefix+legacy.id,JSON.stringify(examples[3]))
   book.write(resultPrefix+auto.id,JSON.stringify({...auto,at:auto.at+1}))
@@ -58,6 +58,15 @@ test('the active player owns each sample; missing, unreadable and conflicting vi
   assert.equal(handConflict(h.id),false)
   assert.equal(practiceEvidence(conflict),'blocked')
   assert.equal(practiceEvidence(item).solo,121)
+  // Do not give a conflicting unanswered visit a score. Keep the
+  // outcome of an already committed answer visible for corrections.
+  assert.equal(skipPending(conflict),true)
+  assert.equal(skipPending(conflict,visit),false)
+  assert.equal(skipPending(conflict,{answer:'reveal'}),false)
+  assert.equal(skipPending(item),false)
+  assert.equal(skipPending(undefined),false)
+  assert.equal(skipPending(make(legacy,1)),true)
+  assert.equal(skipPending(make(auto,1)),true)
   const fresh=make(h,4)
   const example={example:'holdem'}
   assert.deepEqual(practiceRound([damaged,item,conflict,example,fresh]),{list:[item,example,fresh],blocked:2})

@@ -82,6 +82,12 @@ export function practiceRound<T extends Exercise|{example:Variant}>(items:T[],re
 
 export type Visit={answer:Attempt;at?:number}
 
+// A conflict with an older submission disqualifies the unanswered
+// question. A failure to save this visit still permits local feedback.
+export function skipPending(item:Exercise|undefined,first?:Visit){
+  return !!item&&!first&&unsaved(item)
+}
+
 // Keep the immediate result of a failed write even if it does not cause
 // a book conflict. A conflict can also arrive after moving on.
 export function visitFailed(item:Exercise,visit:Visit){
