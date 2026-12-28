@@ -322,3 +322,20 @@ test('暴君は直前の場札を含む回収可能な枚数が他席数に足�
     assert.equal('used' in view(r,0),false)
   }
 })
+
+test('階段の8切りと数字効果はエンペラー・飛び連番には発動しない',()=>{
+  for(const [shape,cards] of [['emperor',[12,17,22,27]],['skipRun',[4,12,20,28]]]){
+    const rules=['stairs',shape,'cut','run8','runFx','f8','give','trash','nine']
+    const r=start(rules,cards,0)
+    const x=pick(r,cards)
+    assert.equal(x.shape,shape)
+    const fx=preview(r,x)
+    assert.equal(fx.cut,undefined)
+    assert.equal(fx.foul,undefined)
+    assert.ok(!fx.reverse&&!fx.releases.length)
+    const a=play(r,cards)
+    assert.deepEqual(a.winners,[0])
+    assert.ok(a.pile)
+    assert.equal(a.direction,1)
+  }
+})
