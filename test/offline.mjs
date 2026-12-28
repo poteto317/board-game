@@ -17,7 +17,7 @@ try {
     console.log('offline',offline,'via worker',r.fromServiceWorker())
     await page.locator('input[name=code]:enabled').waitFor()
     await page.waitForFunction(()=>[...document.images].every(img=>img.complete&&img.naturalWidth>0))
-    assert.equal(await page.locator('.game-card').count(),7)
+    assert.equal(await page.locator('.game-card').count(),8)
     const clickButton=name=>page.getByRole('button',{name,exact:true}).first().click()
     await clickButton('麻雀')
     await page.locator('dialog .mode-guides button').first().click()
