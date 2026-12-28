@@ -1,8 +1,8 @@
 import {levels,type Level} from '../cpu/level.ts'
 import type {Player} from '../player/identity.ts'
 import {newResultId} from '../results.ts'
-import {failure,reply,type Command,type Row} from '../roomHttp.ts'
-import {commitTable} from '../roomTable.ts'
+import {failure,type Command,type Row} from '../roomHttp.ts'
+import {cardRequest} from '../cardRoom.ts'
 import {decide} from './cpu.ts'
 import {InvalidMove,requireMove,type Round} from './model.ts'
 import type {DaifugoResult} from './records.ts'
@@ -79,26 +79,8 @@ function nextGame(r:DaifugoRoom,seat:number){
   delete r.finished
 }
 
-export async function daifugoRequest(db:D1Database,row:Row,r:DaifugoRoom,cmd:Command,id:string,profile:Player|undefined,now:number){
-  if(cmd.df!==1)return failure('update',409)
-  if(cmd.table!==undefined&&cmd.table!==r.table)return cmd.op==='read'?failure('missing',404):failure('conflict',409)
-  const seat=r.participants.findIndex(p=>p.id===id)
-  if(seat<0){
-    if(cmd.op!=='join'||row.invitation||cmd.table!==undefined)return failure('denied',403)
-    if(r.match||r.participants.length>=r.options.people)return failure('full',409)
-    joinDaifugo(r,id,profile,now)
-    const updated=await commitTable(db,row,r,now)
-    return updated?reply(daifugoSnapshot(updated,r,id)):failure('conflict',409)
-  }
-  if(cmd.op==='join'||cmd.op==='read')return reply(daifugoSnapshot(row,r,id))
-  if(cmd.table!==r.table||cmd.version!==row.revision)return failure('conflict',409)
-  if(cmd.op==='cancel'&&!r.match&&seat===0&&!row.invitation){
-    const result=await db.prepare("DELETE FROM rooms WHERE code=? AND host=? AND revision=? AND json_extract(state,'$.table')=?")
-      .bind(row.code,id,row.revision,r.table).run()
-    return result.meta.changes===1?reply({closed:true}):failure('conflict',409)
-  }
-  const m=r.match
-  if(!m)return failure('invalid')
+function apply(r:DaifugoRoom,seat:number,cmd:Command,now:number){
+  const m=r.match!
   try{
     if(cmd.op==='move'||cmd.op==='resign'){
       if(m.turn!==seat)return failure('turn',403)
@@ -114,7 +96,6 @@ export async function daifugoRequest(db:D1Database,row:Row,r:DaifugoRoom,cmd:Com
       // and has a bounded amount of work per HTTP request.
       r.match=step(m,m.turn,decide(view(m,m.turn),r.options.level).move)
     }else if(cmd.op==='next'){
-      if(r.votes.includes(seat))return reply(daifugoSnapshot(row,r,id))
       nextGame(r,seat)
     }else return failure('invalid')
     checkEnd(r,now)
@@ -122,9 +103,9 @@ export async function daifugoRequest(db:D1Database,row:Row,r:DaifugoRoom,cmd:Com
     if(e instanceof InvalidMove)return failure('invalid')
     throw e
   }
-  const protect=cmd.op==='next'&&!!row.friendship
-  const updated=await commitTable(db,row,r,now,protect)
-  if(!updated&&protect&&await db.prepare('SELECT 1 FROM rooms WHERE code=? AND revision=?').bind(row.code,row.revision).first())
-    return failure('noRematch',409)
-  return updated?reply(daifugoSnapshot(updated,r,id)):failure('conflict',409)
+}
+
+export async function daifugoRequest(db:D1Database,row:Row,r:DaifugoRoom,cmd:Command,id:string,profile:Player|undefined,now:number){
+  if(cmd.df!==1)return failure('update',409)
+  return cardRequest(db,row,r,cmd,id,profile,now,{join:joinDaifugo,snapshot:daifugoSnapshot,apply})
 }
