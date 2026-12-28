@@ -339,3 +339,9 @@ test('階段の8切りと数字効果はエンペラー・飛び連番には発�
     assert.equal(a.direction,1)
   }
 })
+
+test('ロックピックの後も鉄壁の間はJを出しても11バックしない',()=>{
+  const a=play(play(board(['wall','unlock','jack'],[[24,0],[13,5],[32,40]]),[24]),[13])
+  assert.ok(!preview(a,pick(a,[32])).effects.includes('jack'))
+  assert.equal(play(a,[32]).back,false)
+})
