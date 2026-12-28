@@ -1,0 +1,86 @@
+.pk-study,.pk-focus h3,.pk-topic,.pk-point,.pk-progress-counts,.pk-outcomes,.pk-focus-action,.pk-mix{
+  display:flex;align-items:center;gap:8px
+}
+.pk-study{gap:0;border-bottom:1px solid var(--rim);margin-top:-8px}
+.pk-study button{
+  min-height:42px;gap:6px;font-size:.94rem;color:#c4bfdc;flex:1;border-bottom:3px solid transparent;font-weight:700
+}
+.pk-study button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+.pk-scan button+button{margin-left:10px}
+.pk-focus{--dim:#c9c6de;--mint:#8de5d7;margin-bottom:13px;color:#f7f5ff;font-size:.94rem}
+.pk-focus p{line-height:1.65;margin:8px 0;color:#e5e3f1}
+.pk-focus p[role=status]{color:#ffcba6;font-size:.88rem}
+.pk-focus-summary strong{font-size:.88rem;color:#e3ddf6}
+.pk-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
+.pk-metrics>div{
+  border-radius:12px;background:#191b2d;color:var(--dim);font-size:.85rem;padding:7px 11px 8px;line-height:1.55
+}
+.pk-metrics span{display:flex;gap:0 9px;align-items:baseline;flex-wrap:wrap;word-break:keep-all;color:#f1efff}
+.pk-metrics b{font-size:1.12rem;line-height:1.4;color:var(--gold)}
+.pk-metrics>div+div b{color:var(--mint)}
+.pk-focus-summary .pk-metrics>div{
+  background:linear-gradient(118deg,#443344,#302b40);border:1px solid #ffcb8626
+}
+.pk-focus-summary .pk-metrics>div+div{background:linear-gradient(118deg,#233d46,#282e41);border-color:#80e9d52b}
+.pk-focus-summary .pk-metrics b{font-size:1.34rem}
+.pk-focus h3{font-size:1rem;margin:16px 0 9px;line-height:1.4;font-weight:700}
+.pk-focus h3 svg{color:var(--gold)}
+.pk-category{
+  border-radius:16px;border:1px solid #ffffff24;background:#2b2b41;margin-bottom:8px;overflow:hidden
+}
+.pk-category:has([aria-expanded=true]){background:linear-gradient(140deg,#423549,#2b2b43 75%);border-color:#f6c985a6}
+.pk-topic{
+  width:100%;text-align:left;justify-content:flex-start;padding:11px 14px;gap:12px;color:inherit;line-height:1.45
+}
+.pk-topic b{
+  flex:none;min-width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#dbd3f1;
+  background:#45425e;font-size:.92rem
+}
+.pk-topic[aria-expanded=true] b{color:#342142;background:var(--gold)}
+.pk-topic strong,.pk-topic small{display:block}
+.pk-topic strong{font-size:1.01rem}
+.pk-topic small{color:var(--dim);margin-top:1px;font-size:.84rem}
+.pk-topic svg{margin-left:auto;color:#c2bddc;flex:none}
+.pk-topic[aria-expanded=true] svg{color:var(--gold);transform:rotate(180deg)}
+.pk-topic:focus-visible{outline-offset:-4px}
+.pk-topic-body{padding:0 13px 14px}
+.pk-topic-body .pk-metrics{margin-top:0}
+.pk-topic-body p{font-size:.92rem}
+.pk-outcomes,.pk-progress-counts{color:var(--dim);flex-wrap:wrap;font-size:.83rem;gap:0 12px}
+.pk-outcomes{margin-top:6px}
+.pk-progress-counts{margin:7px 0 10px}
+.pk-point{align-items:flex-start}
+.pk-point svg{color:var(--gold);flex:none;margin-top:3px}
+.pk-topic-body .pk-pattern{font-weight:700;color:var(--gold)}
+.pk-focus button.pk-gold,.pk-focus-action{width:100%;gap:8px}
+.pk-focus button.pk-gold{min-height:48px}
+.pk-focus :is(.pk-gold,.pk-focus-action) span{font-size:.9rem}
+.pk-focus-action{justify-content:center;min-height:44px;padding:6px 3px;color:#e1d7ff;font-weight:700;font-size:.92rem}
+.pk-topic-body .pk-focus-action{margin:8px 0 -6px}
+.pk-mix{margin:11px 0 0;flex-wrap:wrap}
+.pk-mix button{flex:1 1 auto;width:auto;border:1px solid #ba9dff66;background:#433858;border-radius:12px}
+.pk-focus-other>div{margin:10px 0;border-top:1px solid var(--rim);padding-top:8px}
+.pk-focus-other span{font-size:.84rem;color:var(--dim)}
+.pk-focus-other strong{margin-right:10px}
+.pk-focus-help{color:#d2caea;font-size:.87rem;margin:6px 0}
+.pk-focus-help summary{cursor:pointer;padding:11px 0;font-weight:650}
+@media(hover:hover){
+  .pk-topic:hover,.pk-focus button.pk-focus-action:hover{background:#ffffff0b}
+}
+@media(max-width:410px){
+  .pk-mix button{gap:5px;font-size:.86rem}
+  .pk-metrics>div{padding:7px 9px}
+  .pk-metrics span{gap:0 6px}
+  .pk-outcomes{gap:0 8px}
+}
+@media(max-width:355px){
+  .pk-metrics{gap:6px}
+  .pk-metrics>div{padding:6px;font-size:.78rem}
+  .pk-topic-body{padding:0 9px 12px}
+  .pk-topic{padding:10px;gap:8px}
+  .pk-topic strong{font-size:.94rem}
+  .pk-topic small,.pk-progress-counts,.pk-outcomes{font-size:.8rem}
+  .pk-mix button{gap:4px;font-size:.83rem}
+  .pk-focus-summary .pk-metrics b{font-size:1.13rem}
+  .pk-mix .pk-focus-action span{font-size:.82rem}
+}

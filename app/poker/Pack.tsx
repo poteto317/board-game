@@ -1,11 +1,12 @@
 import {useEffect,useMemo,useState} from 'react'
-import {BookOpen,ChevronDown,Play} from 'lucide-react'
+import {BookOpen,ChevronDown,ListChecks,Play,Target} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
 import {emptyBatch,joinBatches,scan} from '../../lib/poker/pack'
 import {progress} from '../../lib/poker/practice'
 import {readResults,type PokerResult} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
 import {PokerRound} from './Drill'
+import {PokerFocus,type Choice} from './Focus'
 import {schedule} from './schedule'
 import type {Source} from './Trial'
 
@@ -16,18 +17,31 @@ function useBatch(rows:PokerResult[]){
   const [base,extend]=useState(emptyBatch)
   const [current,show]=useState(emptyBatch)
   const [failed,fail]=useState(false)
+  const [auto,continueScan]=useState(false)
   const end=Math.min(base.checked+pageSize,rows.length)
   useEffect(()=>{
     if(base.checked===end)return
     // Analyze only the next group. The immutable base stays in place
     // while this group publishes individual finished hands.
-    const work=scan(rows.slice(base.checked,end),b=>show(joinBatches(base,b)))
-    return schedule(work,()=>{},()=>fail(true))
-  },[base,end,rows])
-  return {current,running:!failed&&current.checked<end,failed,more:()=>extend(current)}
+    let latest=base
+    const work=scan(rows.slice(base.checked,end),b=>{
+      latest=joinBatches(base,b)
+      show(latest)
+    })
+    return schedule(work,()=>{
+      if(auto&&end<rows.length)extend(latest)
+    },()=>fail(true))
+  },[base,end,rows,auto])
+  const running=!failed&&current.checked<(auto?rows.length:end)
+  function more(all=false){
+    continueScan(all)
+    extend(current)
+  }
+  return {current,running,failed,more}
 }
 
-function Collection({variant,rows}:{variant:Variant;rows:PokerResult[]}){
+function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];focus:boolean}){
+  const [choice,pick]=useState<Choice>()
   const player=usePlayer()
   const {current,running,failed,more}=useBatch(rows)
   const {items,checked,missing}=current
@@ -55,9 +69,11 @@ function Collection({variant,rows}:{variant:Variant;rows:PokerResult[]}){
       {current.conflicts>0&&<span>同期の競合 {current.conflicts}件</span>}
       {current.failed>0&&<span>読み込めない記録 {current.failed}件</span>}
       {current.analysisFailed>0&&<span>分析できない対戦 {current.analysisFailed}件</span>}
-      {!running&&!failed&&rest>0&&<button onClick={more}>さらに調べる<ChevronDown size={17}/></button>}
+      {!running&&!failed&&rest>0&&<button onClick={()=>more()}>さらに調べる<ChevronDown size={17}/></button>}
+      {!running&&!failed&&rest>pageSize&&<button onClick={()=>more(true)}>残りをすべて調べる</button>}
     </div>:<p>{player?'この遊び方の対戦履歴がありません。':'ログインすると、自分の対戦から練習できます。'}</p>}
-    {items.length>0?<div className="pk-sets">
+    {focus?<PokerFocus hands={current.hands} variant={variant} checked={checked} partial={!done}
+      choice={choice} pick={pick} begin={start}/>:items.length>0?<div className="pk-sets">
       <p>未挑戦 <b>{untouched}問</b> ・ 正解済み <b>{solved}問</b></p>
       <div className="pk-filters" role="group" aria-label="問題を絞り込む">
         {(Object.keys(filters) as (keyof typeof filters)[]).map(key=>
@@ -81,15 +97,20 @@ function Collection({variant,rows}:{variant:Variant;rows:PokerResult[]}){
   </div>
 }
 
-export function PokerPack(){
+export function PokerPack({focus=false}:{focus?:boolean}){
+  const [analysis,switchView]=useState(focus)
   const [records]=useState(readResults)
   const [variant,choose]=useState<Variant>(records[0]?.variant??'holdem')
   const rows=useMemo(()=>records.filter(r=>r.variant===variant),[records,variant])
-  return <section className="pk-pack" aria-label="ポーカーの練習問題">
+  return <section className="pk-pack" aria-label={analysis?'ポーカーの弱点分析':'ポーカーの練習問題'}>
     <div className="pk-tabs" role="group" aria-label="ポーカーの遊び方">
       {(['holdem','draw'] as const).map(k=><button key={k} aria-pressed={variant===k}
         onClick={()=>choose(k)}>{variants[k]}</button>)}
     </div>
-    <Collection key={variant} variant={variant} rows={rows}/>
+    {!focus&&<div className="pk-study" role="group" aria-label="練習の選び方">
+      <button aria-pressed={!analysis} onClick={()=>switchView(false)}><ListChecks size={17}/>練習問題</button>
+      <button aria-pressed={analysis} onClick={()=>switchView(true)} aria-label="弱点分析"><Target size={17}/>弱点分析</button>
+    </div>}
+    <Collection key={variant} variant={variant} rows={rows} focus={analysis}/>
   </section>
 }
