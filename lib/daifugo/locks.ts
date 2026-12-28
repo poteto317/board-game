@@ -1,8 +1,15 @@
 import type {Rules} from './rules.ts'
-import {red,sorted,suit} from './cards.ts'
+import {sorted,suit} from './cards.ts'
 import {effectCount,power,type Lock,type Play,type Position} from './model.ts'
 
 const marks=(x:Play)=>sorted(x.cards.map(suit).filter(s=>s>=0))
+// In a run, unlike a set, even a substituted card has a fixed suit.
+function knownMarks(x:Play){
+  const actual=marks(x)
+  if(actual.length===x.cards.length)return actual
+  if(x.shape==='stairs'&&actual.length)return Array<number>(x.cards.length).fill(actual[0])
+}
+const redCount=(values:number[])=>values.filter(s=>s===1||s===2).length
 function missing(have:number[],want:number[]){
   const left=have.slice()
   let absent=0
@@ -23,7 +30,7 @@ function matchMarks(lock:Lock,actual:number[],wild:number,stairs:boolean):boolea
   }
   if(lock.suits&&missing(actual,lock.suits))return false
   if(lock.required&&missing(actual,lock.required))return false
-  return lock.red===undefined||actual.filter(s=>s===1||s===2).length===lock.red
+  return lock.red===undefined||redCount(actual)===lock.red
 }
 export function fits(p:Position,x:Play){
   const {lock,pile,rules}=p
@@ -40,10 +47,10 @@ export function nextLock(p:Position,x:Play){
   const {pile,rules}=p
   const lock={...p.lock}
   const effects:Rules=[]
-  const current=marks(x)
-  const natural=current.length===x.cards.length
+  const current=knownMarks(x)
+  const prev=pile&&knownMarks(pile)
   if(x.special==='unlock')return {lock:{},effects}
-  const broken=!natural&&rules.includes('breakLock')
+  const broken=x.cards.some(c=>c>=52)&&rules.includes('breakLock')
   if(broken){
     if(lock.suits||lock.required||lock.red!==undefined||lock.gap)effects.push('breakLock')
     delete lock.suits;delete lock.required;delete lock.red;delete lock.gap
@@ -53,8 +60,7 @@ export function nextLock(p:Position,x:Play){
     lock.gap=gap
     effects.push(gap===1?'step':'line')
   }
-  if(pile&&natural&&pile.cards.every(c=>c<52)){
-    const prev=marks(pile)
+  if(pile&&current&&prev&&!broken){
     const same=prev.join()===current.join()
     const strict=rules.includes('strict')&&same&&gap===1
     if(strict||same&&rules.includes('suit')){
@@ -69,8 +75,8 @@ export function nextLock(p:Position,x:Play){
         effects.push('partial')
       }
     }
-    const n=x.cards.filter(red).length
-    if(rules.includes('color')&&pile.cards.filter(red).length===n&&lock.red!==n){
+    const n=redCount(current)
+    if(rules.includes('color')&&redCount(prev)===n&&lock.red!==n){
       lock.red=n
       effects.push('color')
     }
@@ -82,9 +88,9 @@ export function nextLock(p:Position,x:Play){
   if(!lock.sealed){
     const wall=rules.includes('wall')&&effectCount(p,x,9)>0
     if(wall){lock.sealed=true;effects.push('wall')}
-    const five=natural&&rules.includes('fiveLock')&&effectCount(p,x,5)>0
+    const five=current&&!broken&&rules.includes('fiveLock')&&effectCount(p,x,5)>0
     if(five)effects.push('fiveLock')
-    if(natural&&(wall||five))lock.suits=current
+    if(current&&!broken&&(wall||five))lock.suits=current
     if(!lock.face&&rules.includes('banFace')&&effectCount(p,x,6)){
       lock.face=true
       effects.push('banFace')
