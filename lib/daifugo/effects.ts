@@ -1,5 +1,5 @@
 import {rank,sorted,suit,type RandomIndex} from './cards.ts'
-import {forcedTransfers,releases,tyrantReady} from './handoff.ts'
+import {forcedTransfers,pickupFlags,releases} from './handoff.ts'
 import {nextLock} from './locks.ts'
 import {cardPower,effectCount,note,remove,reversed,sequence,type Job,type Play,type Position,type Round} from './model.ts'
 import {lose,others,settle,win} from './ranks.ts'
@@ -37,7 +37,7 @@ export function lastPlayFoul(p:Position,ranks:number[]):Rule|undefined{
 
 // Predictions use precisely the same pre-play information as the referee.
 // They never depend on whether another player can answer a cut.
-export function preview(p:Position,x:Play,decline=false){
+export function preview(p:Position&{hands?:number[][];counts?:number[]},x:Play,decline=false){
   const n=(v:number)=>effectCount(p,x,v)
   const on=(id:Rule)=>p.rules.includes(id)
   const group=x.shape==='group'
@@ -79,14 +79,21 @@ export function preview(p:Position,x:Play,decline=false){
   add('mary',n(12)===3)
   add('thief',n(4)===3)
   add('doom',group&&x.cards.length===4&&x.cards.every(c=>rank(c)===4)&&!p.lock.sealed)
-  add('tyrant',on('tyrant')&&n(15)&&tyrantReady(p))
-  add('black7',n(7)&&x.cards.some(c=>rank(c)===7&&[0,3].includes(suit(c))))
-  add('zombie',n(3)===3)
-  add('satan',n(6)===3)
-  add('galaxy',n(9)===3)
-  add('tax',p.pile&&n(14))
+  const pool=pickupFlags(p)
+  const tyrant=add('tyrant',n(15)&&pool?.tyrant)
+  // A run can trigger tyrant first, leaving no cards for later draws.
+  if(tyrant?pool?.afterTyrant:pool?.any){
+    add('black7',n(7)&&x.cards.some(c=>rank(c)===7&&[0,3].includes(suit(c))))
+    add('zombie',n(3)===3)
+    add('satan',n(6)===3)
+    add('raise',n(4))
+    add('pickup',n(9))
+    const size=p.counts?.[p.turn]??p.hands?.[p.turn].length??0
+    add('galaxy',n(9)===3&&pool?.pair&&size-x.cards.length>=2)
+    add('tax',pool?.tax&&n(14))
+  }
   for(const [id,v] of [['give',7],['sevenTrash',7],['trash',10],['bomb',12],['point',10],
-    ['quick',9],['ace',14],['salvage',3],['raise',4],['pickup',9]] as const)add(id,n(v))
+    ['quick',9],['ace',14],['salvage',3]] as const)add(id,n(v))
   const checks:[Rule,unknown][]=[
     ['fJoker',x.cards.some(c=>c>=52)],['f8',cut==='cut'],
     ['fSpade',x.cards.length===1&&x.cards[0]===0],['fCounter',x.special==='spade'],

@@ -26,14 +26,21 @@ function releaseOutcome(jobs:ReturnType<typeof releases>,remaining:number){
   return {removed:remaining-left,foul:undefined}
 }
 
-// The old pile will be in the discard before the forced draw. Clients
-// only need the yes/no answer, never the pool or its recovery history.
-export function tyrantReady(p:Position&{tyrantReady?:boolean;discard?:number[];used?:number[]}){
-  if(p.tyrantReady!==undefined)return p.tyrantReady
+const drawRules:Rules=['tyrant','raise','satan','black7','zombie','galaxy','tax','pickup']
+export type Pickups={any:boolean;pair:boolean;tax:boolean;tyrant:boolean;afterTyrant:boolean}
+type Source=Position&{pickups?:Pickups;discard?:number[];used?:number[]}
+
+// The previous pile enters the discard before the first draw. Send only
+// availability, never the discard itself or the list of cards used before.
+export function pickupFlags(p:Source):Pickups|undefined{
+  if(p.pickups)return p.pickups
   const {discard,used}=p
-  if(!discard||!used)return false
-  const pool=[...discard,...p.pile?.cards??[]].filter(c=>!used.includes(c))
-  return pool.length>=others(p,p.turn).length
+  if(!discard||!used||!drawRules.some(id=>p.rules.includes(id)))return
+  const fresh=(c:number)=>!used.includes(c)
+  const previous=p.pile?.cards.filter(fresh).length??0
+  const count=discard.filter(fresh).length+previous
+  const cost=others(p,p.turn).length
+  return {any:count>0,pair:count>=2,tax:previous>0,tyrant:count>=cost,afterTyrant:count>cost}
 }
 
 // Only the public card counts determine how many cards can be taken.
