@@ -2,6 +2,7 @@ import {useRef,useState} from 'react'
 import {Copy,ExternalLink} from 'lucide-react'
 import {promptFor,styles,subjects} from '../../lib/jigsaw/art'
 import {Modal} from '../Modal'
+import {Options} from './Options'
 
 export function reveal(el:HTMLElement|null){
   el?.scrollIntoView({block:'nearest'})
@@ -30,20 +31,13 @@ export function Artwork({close}:{close:()=>void}){
   }
 
   return <Modal className="jigsaw-dialog jig-writer" title="ChatGPTで絵を作る" close={close}>
-    <h3>お題</h3>
-    <div className="jig-options">
-      {subjects.map(item=><button key={item.id} aria-pressed={subject===item.id} onClick={()=>{reset();pick(item.id)}}>{item.name}</button>)}
-    </div>
-    <h3>画風</h3>
-    <div className="jig-options">
-      {styles.map(item=><button key={item.id} aria-pressed={style===item.id} onClick={()=>{reset();paint(item.id)}}>{item.name}</button>)}
-    </div>
+    <Options value={{subject,style}} change={next=>{reset();pick(next.subject);paint(next.style)}}/>
     <ol>
       <li>指示をコピーし、自分のChatGPTに貼り付けて送信します。</li>
       <li>できた絵を端末に保存します。</li>
       <li>ここに戻り、絵の選択画面で「保存した絵を選ぶ」を押します。</li>
     </ol>
-    <small>画像生成には自分のChatGPTの利用枠を使います。ゲームから自動送信はしません。</small>
+    <small>画像生成には自分のChatGPTの利用枠を使います。この方法では指示を自動送信しません。</small>
     <div className="jig-steps">
       <button className="primary" onClick={copy}><Copy size={16}/>指示をコピー</button>
       <a className="sub" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" onClick={event=>{
