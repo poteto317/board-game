@@ -3,6 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import {useDaifugo,type DfPanel,type LiveDaifugo} from './daifugo/useDaifugo'
 import type {DaifugoSnapshot,Options as DfOptions} from '../lib/daifugo/room'
 import type {Move} from '../lib/daifugo/model'
+import {canRenewVote} from '../lib/daifugo/vote'
 import {useMahjong,type MahjongPanel,type RoomOptions,type LiveMahjong} from './mahjong/useMahjong'
 import type {MahjongSnapshot} from '../lib/mahjong/room'
 import type {GoSize} from '../lib/go'
@@ -50,6 +51,24 @@ async function request(op:string,ticket:string,fields:Record<string,unknown>):Pr
     if(e instanceof RoomError)throw e
     throw new RoomError('network','通信できません。接続を確認してもう一度お試しください。')
   }finally{clearTimeout(timeout)}
+}
+async function agreeNext(now:LiveDaifugo,isCurrent:()=>boolean){
+  const {code,table,token,seat}=now
+  const book=activeBook()
+  const valid=()=>isCurrent()&&book===activeBook()
+  let sent=now
+  for(;;){
+    try{
+      return await request('next',token,{code,table,version:sent.version})
+    }catch(e){
+      if(!(e instanceof RoomError&&e.code==='conflict')||!valid())throw e
+      const latest=await request('read',token,{code,table})
+      if(!valid()||!('df' in latest)||latest.code!==code||latest.table!==table||latest.seat!==seat)throw e
+      if(latest.round!==now.round||latest.votes.includes(seat))return latest
+      if(!canRenewVote(sent,latest))throw e
+      sent=latest
+    }
+  }
 }
 function setRoomURL(code?:string,inviteId?:string){
   const url=new URL(location.href)
@@ -268,7 +287,9 @@ export function useTable(externalDialog=false) {
     if(!now||now!==previous.current)return
     return run(async()=>{
       const id=epoch.current
-      const next=op==='cancel'&&now.invitation?
+      const next=op==='next'&&'df' in now?
+        await agreeNext(now,()=>epoch.current===id&&!suspended.current):
+        op==='cancel'&&now.invitation?
         await request('cancelInvite',now.token,{inviteId:now.invitation.id}):
         await request(op,now.token,{code:now.code,version:now.version,table:now.table,...fields})
       if(epoch.current!==id)return
