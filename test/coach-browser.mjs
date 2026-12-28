@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {chromium,webkit} from 'playwright-core'
 import {continueCoach,localTurn,practice,startCoach} from '../lib/local.ts'
+import {profileHeader} from '../lib/player/identity.ts'
 import {packGame} from '../lib/player/suspended.ts'
 import {games,initial,titles} from '../lib/game.ts'
 import {pointXY} from '../lib/places.ts'
@@ -96,6 +97,28 @@ async function first(kind,side=0){
   assert.equal(await $('.coach-card').count(),0)
   await click(cell(moves[1]))
 }
+// The local account scenario uses the real player API, without memberBook.
+// Wait for its first save before comparing the positions around a preview.
+async function savedPosition(){
+  if(!has('accounts'))return p.evaluate(()=>JSON.stringify(testBook))
+  assert.equal(url,'http://127.0.0.1:8820/')
+  return p.evaluate(async({header,key})=>{
+    const get=await fetch('/api/player')
+    if(!get.ok)throw new Error('profile '+get.status)
+    const {tag}=await get.json()
+    const deadline=Date.now()+5000
+    do{
+      const res=await fetch('/api/player',{method:'POST',headers:{[header]:tag,'Content-Type':'application/json'},
+        body:JSON.stringify({op:'load',after:''})})
+      if(!res.ok)throw new Error('entries '+res.status)
+      const {entries}=await res.json()
+      const saved=entries.find(row=>row.key===key)
+      if(saved)return JSON.stringify(saved)
+      await new Promise(resolve=>setTimeout(resolve,80))
+    }while(Date.now()<deadline)
+    throw new Error('account practice was not saved')
+  },{header:profileHeader,key:coachKey('chess')})
+}
 async function check(actor,ply,reversed=false,worker=true){
   const card=$('.coach-card[data-actor="'+actor+'"][data-ply="'+ply+'"]')
   await card.waitFor()
@@ -110,7 +133,7 @@ async function check(actor,ply,reversed=false,worker=true){
     assert.equal(data.method,await card.getAttribute('data-method'))
     if(data.move.to>=0)assert.equal(data.move.to,Number(await $('.review-marks').getAttribute('data-to')))
     if(data.reply&&data.reply.to>=0){
-      const old=await p.evaluate(()=>JSON.stringify(testBook))
+      const old=await savedPosition()
       await click('.coach-read')
       await $('.coach-card[data-example=true]').waitFor()
       assert.equal(data.reply.to,Number(await $('.review-marks').getAttribute('data-to')))
@@ -119,7 +142,7 @@ async function check(actor,ply,reversed=false,worker=true){
       if(reversed)await shot('reply')
       await click('.coach-read')
       assert.equal(data.move.to,Number(await $('.review-marks').getAttribute('data-to')))
-      assert.equal(await p.evaluate(()=>JSON.stringify(testBook)),old)
+      assert.equal(await savedPosition(),old)
     }else assert.equal(await $('.coach-read').count(),0)
   }
   await fits()
