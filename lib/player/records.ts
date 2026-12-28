@@ -1,3 +1,4 @@
+import {validDaifugoEntry,dfPrefix} from '../daifugo/records.ts'
 import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
 import {validId} from '../friends/types.ts'
 import {games,type Kind} from '../game.ts'
@@ -22,6 +23,7 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(dfPrefix))return validDaifugoEntry(item)
   if(key.startsWith(mahjongPrefix))return mahjongEntry(item)
   if(value===null)return key==='banbiyori-seat-v1'||chosenSeat.test(key)||suspendedKey(key)
   if(typeof value!=='string'||value.length>262144)return false
@@ -31,12 +33,12 @@ export function validEntry(item:Entry){
   if(daily.test(key))return value.length<=50000&&parseJournal(value).days.length>0
   try{
     const data=JSON.parse(value)
-    if(tutorial.test(key))return validProgress(data)
+    if(tutorial.test(key)||key===tutorialPrefix+'daifugo')return validProgress(data)
     if(gameSetting.test(key))return isOpponent(data)
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
-    if(key==='banbiyori-seat-v1'&&data?.game?.kind==='mahjong')return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
+    if(key==='banbiyori-seat-v1'&&(data?.game?.kind==='mahjong'||data?.game?.kind==='daifugo'))return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
       typeof data.table==='string'&&/^[a-f0-9]{32}$/.test(data.table)&&Number.isSafeInteger(data.expires)&&
       Object.keys(data.game).length===1&&Object.keys(data).every(k=>['game','table','code','expires','inviteId'].includes(k))&&
       (data.inviteId===undefined||validId(data.inviteId))
