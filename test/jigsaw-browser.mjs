@@ -244,7 +244,7 @@ try{
     if(w===390){
       await tap(p,'ヘルプ')
       const guide=await p.locator('dialog .guide').innerText()
-      assert.match(guide,/9ゲーム/)
+      assert.ok(guide.includes((await p.locator('.covers .game-card').count())+'ゲーム'))
       assert.match(guide,/パズルの進み具合は保存しません/)
       await tap(p,'閉じる')
     }

@@ -1,3 +1,4 @@
+import {assertLobbyGames} from './lobby-games.mjs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome',headless:true})
@@ -17,7 +18,7 @@ try {
     console.log('offline',offline,'via worker',r.fromServiceWorker())
     await page.locator('input[name=code]:enabled').waitFor()
     await page.waitForFunction(()=>[...document.images].every(img=>img.complete&&img.naturalWidth>0))
-    assert.equal(await page.locator('.game-card').count(),9)
+    await assertLobbyGames(page)
     const clickButton=name=>page.getByRole('button',{name,exact:true}).first().click()
     await clickButton('麻雀')
     await page.locator('dialog .mode-guides button').first().click()

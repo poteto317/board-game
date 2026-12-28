@@ -1,3 +1,4 @@
+import {assertLobbyGames} from './lobby-games.mjs'
 import { chromium,webkit,devices } from 'playwright-core'
 import assert from 'node:assert/strict'
 const url=process.argv[2]||'http://127.0.0.1:8820/'
@@ -32,7 +33,7 @@ async function wide(n){
 try{
   await p.goto(url,{waitUntil:'domcontentloaded'})
   await p.waitForFunction(()=>typeof window.banbiyoriBack==='function'&&[...document.images].every(img=>img.complete&&img.naturalWidth>0))
-  assert.equal(await p.locator('.game-card').count(),9)
+  await assertLobbyGames(p)
   await shot('home')
   await wide('home')
   if(!wk){

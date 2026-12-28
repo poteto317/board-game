@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {lobbyGames} from './lobby-games.mjs'
 import {readFile} from 'node:fs/promises'
 const source=file=>readFile(new URL('../'+file,import.meta.url),'utf8')
 const pictures=['jigsaw-reef.webp','jigsaw-garden.webp','jigsaw-train.webp']
@@ -45,9 +46,9 @@ test('PC用の生成処理もパズル3枚とローカル画像に対応する',
   assert.throws(()=>standaloneFile('<manifest android:versionName="../test">'))
 })
 
-test('ヘルプには9ゲームとパズルの入口・進捗の扱いを案内する',async()=>{
+test('ヘルプにはホームのゲーム数とパズルの入口・進捗の扱いを案内する',async()=>{
   const guide=(await source('app/Guide.tsx')).split('export function Help()')[1]
-  for(const text of ['9ゲーム','ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
+  for(const text of [lobbyGames.length+'ゲーム','ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
     assert.ok(guide.includes(text),'Missing help for '+text)
   }
 })

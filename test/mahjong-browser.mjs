@@ -1,10 +1,11 @@
+import {assertLobbyGames} from './lobby-games.mjs'
 import assert from 'node:assert/strict'
 import {browser,wk,url,has,button,tap,bounds,device,leave,errors} from './mahjong-browser-tools.mjs'
 
 try{
   const p=await device()
   await bounds(p,'home')
-  assert.equal(await p.locator('.covers .game-card').count(),9)
+  await assertLobbyGames(p)
   assert.equal(await p.locator('.lobby>.join-section .join-form button').isVisible(),!url.startsWith('file:'))
   await tap(p,'麻雀')
   await bounds(p,'pick')
