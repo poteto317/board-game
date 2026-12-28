@@ -1,0 +1,1 @@
+CREATE INDEX `jigsaw_cleanup` ON `jigsaw_art` (`created`) WHERE "jigsaw_art"."state"<>'ready';

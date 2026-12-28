@@ -29,6 +29,20 @@
       "when": 1798315592717,
       "tag": "0003_chemical_star_brand",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798421808866,
+      "tag": "0004_jigsaw_art",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798424587159,
+      "tag": "0005_jigsaw_cleanup",
+      "breakpoints": true
     }
   ]
 }
