@@ -30,6 +30,7 @@ function png(b:Uint8Array,v:DataView):Size{
 function jpeg(b:Uint8Array,v:DataView):Size{
   check(v.getUint16(b.length-2)===0xffd9)
   let frame:Size|undefined
+  const quantization=new Set<number>(),components=new Map<number,number>()
   for(let pos=2;pos+4<=b.length;){
     check(b[pos]===255)
     while(b[pos]===255)pos++
@@ -37,11 +38,27 @@ function jpeg(b:Uint8Array,v:DataView):Size{
     check(pos+2<=b.length)
     const len=v.getUint16(pos)
     check(len>=2&&pos+len<=b.length-2)
-    if(marker===0xc0||marker===0xc1||marker===0xc2){
-      check(!frame&&len>=11)
+    if(marker===0xdb){
+      // Each DQT segment can carry several 8- or 16-bit quantization tables.
+      for(let i=pos+2;i<pos+len;){
+        const info=b[i++]
+        check((info>>4)<=1&&(info&15)<4)
+        i+=info>>4?128:64
+        check(i<=pos+len)
+        quantization.add(info&15)
+      }
+    }else if(marker===0xc0||marker===0xc1||marker===0xc2){
+      check(!frame&&len>=11&&len===8+3*b[pos+7])
       frame={width:v.getUint16(pos+5),height:v.getUint16(pos+3)}
+      for(let i=pos+8;i<pos+len;i+=3)components.set(b[i],b[i+2])
     }else if(marker===0xda){
-      check(frame&&len>=8)
+      check(frame&&len>=8&&len===6+2*b[pos+2])
+      for(let i=0;i<b[pos+2];i++){
+        const table=components.get(b[pos+3+2*i])
+        check(table!==undefined&&quantization.has(table))
+      }
+      const scan=pos+len
+      check(scan<b.length-2&&(b[scan]!==255||b[scan+1]===0))
       return frame
     }else check(marker<0xc0||marker>0xcf||[0xc4,0xc8,0xcc].includes(marker))
     pos+=len

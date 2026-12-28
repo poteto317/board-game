@@ -34,11 +34,12 @@ const riff=(...chunks)=>{
 }
 const ext=flag=>join('VP8X',le(10),[flag,0,0,0,63,0,0,95,0,0])
 const frame=join('VP8 ',le(10),[0,0,0,157,1,42,64,0,96,0])
-const jpeg=join([255,216,255,224,0,4,1,2,255,194,0,11,8,0,96,0,64,1,1,17,0,255,218,0,8,1,1,0,0,63,0,32,255,217])
+const jpeg=await readFile(new URL('./fixtures/jigsaw-gray.jpg',import.meta.url))
 
 test('読み込み前に静止画の種類と寸法を判定、収録した3枚の実ファイルも検査',async()=>{
   for(const [data,mime] of [[png(64,96),'image/png'],[jpeg,'image/jpeg'],[riff(frame),'image/webp'],[riff(ext(0),frame),'image/webp']]){
-    assert.deepEqual(inspectImage(Uint8Array.from(data)),{width:64,height:96,mime})
+    const size=data===jpeg?{width:1024,height:1024}:{width:64,height:96}
+    assert.deepEqual(inspectImage(Uint8Array.from(data)),{...size,mime})
     for(const n of [1,10,data.length-1])assert.throws(()=>inspectImage(data.subarray(0,n)))
   }
   for(const name of ['garden','reef','train']){
