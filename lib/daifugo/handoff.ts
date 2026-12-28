@@ -26,6 +26,16 @@ function releaseOutcome(jobs:ReturnType<typeof releases>,remaining:number){
   return {removed:remaining-left,foul:undefined}
 }
 
+// The old pile will be in the discard before the forced draw. Clients
+// only need the yes/no answer, never the pool or its recovery history.
+export function tyrantReady(p:Position&{tyrantReady?:boolean;discard?:number[];used?:number[]}){
+  if(p.tyrantReady!==undefined)return p.tyrantReady
+  const {discard,used}=p
+  if(!discard||!used)return false
+  const pool=[...discard,...p.pile?.cards??[]].filter(c=>!used.includes(c))
+  return pool.length>=others(p,p.turn).length
+}
+
 // Only the public card counts determine how many cards can be taken.
 // In particular, DEATH can empty a seat before a simultaneous theft.
 export function forcedTransfers(p:Position,counts:number[],effects:Rules){

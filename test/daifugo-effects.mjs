@@ -300,3 +300,25 @@ test('飛び連番・サザンクロス・融合は選択ONなら革命せずに
     }
   }
 })
+
+test('暴君は直前の場札を含む回収可能な枚数が他席数に足りるときだけ予告し配る',async()=>{
+  const {view}=await import('../lib/daifugo/view.ts')
+  for(const discard of [[],[15],[15,20]])for(const previous of ['none','new','used']){
+    const hands=[[48,41],[2,5],[8,13]]
+    const r=board(['tyrant'],hands)
+    r.discard=discard
+    if(previous!=='none'){
+      r.pile=pick(board([],[[11],[22],[33]]),[11])
+      r.owner=2
+      if(previous==='used')r.used=[11]
+    }
+    const allowed=discard.length+Number(previous==='new')>=2
+    const x=pick(r,[48])
+    for(const state of [r,view(r,0)])assert.equal(preview(state,x).effects.includes('tyrant'),allowed)
+    const a=play(r,[48])
+    assert.equal(a.log[0].text.includes('暴君'),allowed)
+    assert.deepEqual(a.hands.map(h=>h.length),allowed?[1,3,3]:[1,2,2])
+    assert.equal('discard' in view(r,0),false)
+    assert.equal('used' in view(r,0),false)
+  }
+})
