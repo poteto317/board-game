@@ -49,17 +49,19 @@ function Summary({items,answers,again,close}:SummaryProps){
   return <div className="pk-round-result">
     <CircleCheck size={38}/>
     <h3>今回のまとめ</h3>
-    <p>初回正解 <strong>{total-review.length}</strong> / {total}問</p>
-    <dl>
-      <div><dt>自力で正解</dt><dd>{count('solo')}問</dd></div>
-      <div><dt>ヒントで正解</dt><dd>{count('hint')}問</dd></div>
-      <div><dt>要復習</dt><dd>{review.length}問</dd></div>
-    </dl>
+    {total>0?<>
+      <p>初回正解 <strong>{total-review.length}</strong> / {total}問</p>
+      <dl>
+        <div><dt>自力で正解</dt><dd>{count('solo')}問</dd></div>
+        <div><dt>ヒントで正解</dt><dd>{count('hint')}問</dd></div>
+        <div><dt>要復習</dt><dd>{review.length}問</dd></div>
+      </dl>
+    </>:<p>集計対象の回答はありません。</p>}
     {count('skip')>0&&<p>読み込めなかった{count('skip')}問は集計に含めていません。</p>}
     {lost&&<p className="pk-warning" role="alert">一部の練習結果を保存できませんでした。</p>}
     {blocked>0&&<p>練習記録を確認できないため、再出題から{blocked}問を除外しました。</p>}
     {retry.length>0?<p>最初に間違えた問題と、答えを見た問題をもう一度解けます。</p>:
-      !review.length&&<p>今回の要復習はありません。</p>}
+      total>0&&!review.length&&<p>今回の要復習はありません。</p>}
     {retry.length>0&&<button className="pk-gold" onClick={()=>again(retry)}><RotateCcw size={18}/>要復習だけもう一度</button>}
     <button className="sub" onClick={close}>練習を終える</button>
   </div>
