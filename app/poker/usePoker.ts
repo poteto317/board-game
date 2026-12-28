@@ -3,7 +3,9 @@ import {newResultId} from '../../lib/results'
 import {decide} from '../../lib/poker/cpu'
 import {describe,explain} from '../../lib/poker/coach'
 import type {Move,Round} from '../../lib/poker/model'
-import {recordResult} from '../../lib/poker/records'
+import {activeBook} from '../../lib/player/book'
+import {recordResult,type PokerResult} from '../../lib/poker/records'
+import {capture} from '../../lib/poker/replay'
 import type {Options,PokerSnapshot} from '../../lib/poker/room'
 import {deal,nextHand,step} from '../../lib/poker/round'
 import {view} from '../../lib/poker/view'
@@ -43,14 +45,20 @@ export function usePoker(blocked:boolean){
   },[])
   const accept=useCallback((data:LivePoker)=>{
     showLive(data)
-    if(data.record&&!recordResult(data.record))warn(true)
+    if(data.record){
+      const wrongSeat=data.replay!==undefined&&data.replay?.seat!==data.seat
+      if(!recordResult(data.record,wrongSeat?undefined:data.replay)||wrongSeat)warn(true)
+    }
   },[])
   const update=useCallback((s:Session,note?:Comment)=>{
     ref.current=s
     set(s);show(note);notify('');reveal(null)
     const {mode,match:m,id,options:o}=s
-    if(mode==='cpu'&&m.result&&!recordResult({id,at:Date.now(),mode,variant:o.variant,
-      count:o.count,level:o.level,delta:m.result.delta[0]}))warn(true)
+    if(mode==='cpu'&&m.result&&activeBook()){
+      const result:PokerResult={id,at:Date.now(),mode,variant:o.variant,
+        count:o.count,level:o.level,delta:m.result.delta[0]}
+      if(!recordResult(result,capture(m,0,result)))warn(true)
+    }
   },[])
   function start(mode:LocalMode,o:Options){
     update({id:newResultId(),mode,options:o,round:1,match:deal(o.count,o.variant)})
