@@ -5,7 +5,8 @@ import {failure,type Command,type Row} from '../roomHttp.ts'
 import {cardRequest} from '../cardRoom.ts'
 import {decide} from './cpu.ts'
 import {InvalidMove,requireMove,validCount,validMove,validVariant,type Round,type Variant} from './model.ts'
-import type {PokerResult} from './records.ts'
+import {capture,type Tape} from './replay.ts'
+import type {PokerResult} from './result.ts'
 import {deal,nextHand,step} from './round.ts'
 import {view,type View} from './view.ts'
 
@@ -19,7 +20,7 @@ export type PokerRoom=Base&{
 }
 export type PokerSnapshot=Base&{
   code:string;version:number;expires:number;names:string[];seat:number;paired:boolean;tick:boolean
-  invitation?:{id:string;to:Player};opponent?:Player;view?:View;record?:PokerResult
+  invitation?:{id:string;to:Player};opponent?:Player;view?:View;record?:PokerResult;replay?:Tape
 }
 
 export function createPoker(cmd:Command,id:string,profile?:Player,invited?:Player):PokerRoom|null{
@@ -57,6 +58,7 @@ export function pokerSnapshot(row:Row,r:PokerRoom,id:string):PokerSnapshot{
   const record:PokerResult|undefined=r.finished&&match?.result?
     {id:r.resultId,at:r.finished,mode:'online',count,variant,level,bots:count-people,delta:match.result.delta[seat]}:undefined
   return {pk,table,game,round,options,votes,code:row.code,version:row.revision,expires:row.expires,
+    replay:record&&match&&id.startsWith('member:')?capture(match,seat,record):undefined,
     names:names.map((name,i)=>(i+1)+'番 '+name),seat,paired:!!match,tick:bot(r),view:match?view(match,seat):undefined,record,
     invitation:row.invitation&&r.invited?{id:row.invitation,to:r.invited}:undefined,
     opponent:row.invitation?(seat===0?r.guestPlayer:r.hostPlayer):undefined}
