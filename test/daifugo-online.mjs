@@ -177,7 +177,7 @@ async function round(users){
 }
 try{
   const page=await device(),guest=await device(320,680)
-  assert.equal(await page.locator('.covers .game-card').count(),8)
+  assert.equal(await page.locator('.covers .game-card').count(),9)
   const code=await hostRoom(page)
   await join(guest,code)
   for(const p of [page,guest]){

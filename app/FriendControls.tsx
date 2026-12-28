@@ -1,5 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Check,Copy,Search,Send,UserPlus,UsersRound} from 'lucide-react'
+import {PokerFields,initialOptions} from './poker/Setup'
+import type {Options as PkOptions} from '../lib/poker/room'
 import {SetupFields} from './daifugo/Setup'
 import type {Options} from '../lib/daifugo/room'
 import {formats,type Format} from '../lib/mahjong/model'
@@ -109,9 +111,10 @@ export function AddFriend({t,friends:f,done}:Props&{done:(s:string)=>void}){
   </section>
 }
 
-export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:GameKind,format?:Format,options?:Options)=>void;initial?:GameKind}){
+export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:GameKind,format?:Format,options?:Options|PkOptions)=>void;initial?:GameKind}){
   const [selected,select]=useState<GameKind|undefined>(initial)
   const [format,setFormat]=useState<Format>('single')
+  const [poker,configurePoker]=useState<PkOptions>({...initialOptions,people:2})
   const [options,configure]=useState<Options>({people:2,count:4,level:'normal',rules:t.df.rules})
   return <div className="challenge">
     <Person player={entry.player}/>
@@ -126,10 +129,11 @@ export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Conta
     {selected==='mahjong'&&<div className="mj-form"><div className="mj-segment">{(Object.keys(formats) as Format[]).map(k=>
       <button key={k} aria-pressed={k===format} onClick={()=>setFormat(k)}>{formats[k]}</button>)}</div>
       <small>フレンドと2人で対戦します。残り2席はCPUです。</small></div>}
+    {selected==='poker'&&<PokerFields disabled={f.busy} mode="friend" settings={poker} change={configurePoker}/>}
     {selected==='daifugo'&&<SetupFields mode="friend" t={t} settings={options} change={configure}/>}
     {selected==='go'&&<Sizes t={t}/>}
     <small>招待は24時間有効です。相手が参加すると対局が始まります。</small>
-    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,{...options,rules:t.df.rules})}>
+    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,selected==='poker'?poker:{...options,rules:t.df.rules})}>
       <Send size={18}/>{selected?titles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
     </button>
   </div>

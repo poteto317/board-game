@@ -7,7 +7,7 @@ export { Illegal,other,stone,type Side } from './common.ts'
 const classicTitles = { reversi: 'オセロ', chess: 'チェス', gomoku: '五目並べ', go:'囲碁', shogi:'将棋' } as const
 export type Kind = keyof typeof classicTitles
 export const games = Object.keys(classicTitles) as Kind[]
-export const titles = {...classicTitles,mahjong:'麻雀',daifugo:'大富豪'} as const
+export const titles = {...classicTitles,mahjong:'麻雀',daifugo:'大富豪',poker:'ポーカー'} as const
 export type GameKind = keyof typeof titles
 export const allGames = Object.keys(titles) as GameKind[]
 export type Cell = string

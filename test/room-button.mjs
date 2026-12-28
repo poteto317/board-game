@@ -32,7 +32,7 @@ try{
     const page=await device(width,height)
     const choices=page.locator('.modes')
     const option=name=>choices.getByRole('button',{name:new RegExp('^'+name)})
-    for(const game of ['reversi','chess','gomoku','go','shogi','mahjong','daifugo']){
+    for(const game of ['reversi','chess','gomoku','go','shogi','mahjong','daifugo','poker']){
       await page.locator('.game-card.'+game).click()
       await choices.waitFor()
       await page.mouse.move(1,1)
@@ -49,7 +49,7 @@ try{
     }
     await page.context().close()
   }
-  console.log('Five play options match in all seven games at 320, 390 and 1366px')
+  console.log('Five play options match in all eight games at 320, 390 and 1366px')
 }finally{
   await browser.close()
 }

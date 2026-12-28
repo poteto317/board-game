@@ -68,10 +68,10 @@ test('ゲストのCPU設定は強さと手番だけを保存し、対局の情�
   assert.deepEqual(JSON.parse(localStorage.getItem('banbiyori-settings-v1-shogi')),cpu)
 })
 
-test('7ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
+test('8ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
   const accesses=oldStorage(t)
-  for(const kind of [...games,'mahjong','daifugo']){
-    const extra=kind==='mahjong'||kind==='daifugo'?{table:'b'.repeat(32)}:{}
+  for(const kind of [...games,'mahjong','daifugo','poker']){
+    const extra=kind==='mahjong'||kind==='daifugo'||kind==='poker'?{table:'b'.repeat(32)}:{}
     const room={...live,...extra,game:{...live.game,kind},opponent:{name:'相手'}}
     const seat={...extra,game:{kind},code:room.code,token:room.token,expires:room.expires}
     assert.deepEqual(roomData(room,false),seat)
@@ -88,6 +88,20 @@ test('7ゲームとも復帰用の情報に盤面・棋譜・名前を含めず�
     cancelSeat(room)
     assert.equal(ticketFor(room.code),null)
   }
+  assert.deepEqual(accesses,[])
+})
+
+test('ポーカーの再戦を待つゲストは同じ画面で席だけに戻れる。投票前の終局や他人の票では消す',t=>{
+  const accesses=oldStorage(t)
+  const r={...live,pk:1,table:'b'.repeat(32),seat:1,votes:[1],game:{kind:'poker',outcome:true},
+    view:{hand:[2,5],shown:[[2,5]]},names:['a','b'],record:{delta:100}}
+  assert.ok(rememberRoom(r))
+  assert.equal(ticketFor(r.code),r.token)
+  assert.deepEqual(roomSummary(),{game:{kind:'poker'},code:r.code,table:r.table,expires:r.expires})
+  assert.deepEqual(loadRoom().resume,{...roomSummary(),token:r.token})
+  assert.ok(rememberRoom({...r,votes:[0]}))
+  assert.equal(roomSummary(),null)
+  assert.equal(ticketFor(r.code),null)
   assert.deepEqual(accesses,[])
 })
 

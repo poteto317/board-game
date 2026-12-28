@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {verifyPokerLock} from './poker-controls.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright-core'
 import {games,titles} from '../lib/game.ts'
@@ -8,6 +9,7 @@ const url='http://127.0.0.1:8820/'
 const origin=new URL(url).origin
 const wk=process.argv.includes('webkit')
 const shots=process.argv.includes('shots')
+const mixedPoker=process.argv.includes('mixed')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const alice='qa-'+randomUUID(),bob='qa-'+randomUUID()
 const errors=[],pages=[]
@@ -86,12 +88,18 @@ async function send(a,kind,fromGame=false){
     if(!fromGame)await a.locator('.sizes').getByText('13路').click()
     await visible(a,'.send-invite','13路')
   }
+  if(kind==='poker'){
+    await a.getByRole('button',{name:'5カードドロー',exact:true}).click()
+    await a.getByRole('button',{name:mixedPoker?'3人':'2人',exact:true}).click()
+    if(mixedPoker)await click(a,'.pk-form .level.easy')
+  }
   if(kind==='daifugo'){
     await a.getByRole('button',{name:'3人',exact:true}).click()
     await click(a,'.df-picker')
     await a.getByRole('button',{name:'定番',exact:true}).click()
     await a.getByRole('button',{name:'適用する',exact:true}).click()
   }
+  if(kind==='poker')await verifyPokerLock(a,'invite')
   await shot(a,'select-'+kind)
   await click(a,'.send-invite')
   await open(a,'.friend-wait')
@@ -167,6 +175,58 @@ async function flow(){
   await open(b,'.friend-empty')
   await both(async p=>assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k!=='banbiyori-player-mode')),[]))
   console.log('Removal affects both accounts, no friend data in guest storage PASS')
+}
+async function poker(){
+  const a=await device(alice,320),b=await device(bob,375)
+  const both=fn=>Promise.all([a,b].map(fn))
+  const tap=(p,name)=>p.getByRole('button',{name,exact:true}).first().click()
+  await pair(a,b)
+  await send(a,'poker',true)
+  await visible(a,'.friend-wait','5カードドロー')
+  await ready(b,'poker')
+  await click(b,'.accept-invite')
+  await both(async p=>{
+    await visible(p,'.pk-bar','フレンド')
+    await visible(p,'.pk-bar','5カードドロー')
+    assert.match(await p.locator('.pk-bar').innerText(),p===a?/あなたは1番席/:/あなたは2番席/)
+    assert.equal(await p.locator('.qr,.room-code').count(),0)
+    assert.equal(await p.locator('.pk-hand .df-face').count(),5)
+    const names=['1番 '+name,'2番 '+name]
+    if(mixedPoker)names.push('3番 CPU 1')
+    assert.deepEqual(await p.locator('.pk-seat b').allTextContents(),names)
+    assert.equal(await p.getByRole('button',{name:'ヒント',exact:true}).count(),0)
+  })
+  await b.reload({waitUntil:'domcontentloaded'})
+  await open(b,'.pk-hand')
+  const controls='.pk-actions [data-action]:enabled'
+  for(let i=0;i<18;i++){
+    const p=await Promise.any([a,b].map(async p=>{await open(p,controls+',.pk-end');return p}))
+    if(await p.locator('.pk-end').count())break
+    // Fold when facing any amount, otherwise check or stand pat.
+    const old=await p.locator('.pk-table').getAttribute('data-ply')
+    await click(p,'[data-action=fold]:enabled,[data-action=check]:enabled,[data-action=draw]:enabled')
+    await p.waitForFunction(l=>document.querySelector('main.pk-table')?.dataset.ply!==l,old)
+  }
+  await both(async p=>{
+    await open(p,'.pk-end')
+    if(!mixedPoker)assert.equal(await p.locator('.pk-best').count(),0)
+    const gain=await p.locator('.pk-standing[data-you=true] strong').getAttribute('data-gain')
+    await tap(p,'ホームに戻る')
+    await saved(p)
+    await p.reload({waitUntil:'domcontentloaded'})
+    await open(p,'.player-button.personal')
+    await tap(p,'対戦成績')
+    await click(p,'.result-game.poker')
+    await click(p,'[data-mode=online]')
+    await open(p,'.past-game.poker')
+    assert.equal(await p.locator('.past-game.poker').count(),1)
+    assert.deepEqual(await p.locator('.counters b').allTextContents(),[1,-1,0].map(n=>n===Number(gain)?'1':'0'))
+    const record=await p.locator('.past-game.poker').innerText()
+    if(mixedPoker)assert.match(record,/CPU.*やさしい/)
+    else assert.doesNotMatch(record,/CPU/)
+    await visible(p,'.past-game.poker','5カードドロー')
+  })
+  console.log('Friend poker, private invitation, both seats, reconnect, result sync PASS')
 }
 async function daifugo(){
   const a=await device(alice,320),b=await device(bob,375)
@@ -394,7 +454,8 @@ async function layout(){
   console.log('Friends, waiting, invite and add layout from 320 to 1366 PASS')
 }
 try{
-  if(process.argv.includes('daifugo'))await daifugo()
+  if(process.argv.includes('poker'))await poker()
+  else if(process.argv.includes('daifugo'))await daifugo()
   else if(process.argv.includes('mahjong'))await mahjong()
   else if(process.argv.includes('layout'))await layout()
   else if(process.argv.includes('exchange'))await exchange()

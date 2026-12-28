@@ -17,6 +17,8 @@ import {Bot} from './Solo'
 import type {useTable} from './useTable'
 
 import {readResults as readCards,type DaifugoResult} from '../lib/daifugo/records'
+import {readResults as readPoker,summary as pokerSummary,type PokerResult} from '../lib/poker/records'
+import {PokerPast} from './poker/History'
 import {CardPast,cardSummary} from './daifugo/History'
 import {useMahjongRecords} from './mahjong/useMahjongRecords'
 import {chooseSeat,inGroup,summarize as mahjongSummary} from '../lib/mahjong/storage'
@@ -65,15 +67,16 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
     </td>
   </tr>
 }
-type Listing={rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[]}
-function Breakdown({rows,extra,cards,mode,kind}:Listing&{mode:Mode;kind:Scope}){
+type Listing={rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[];poker:PokerResult[]}
+function Breakdown({rows,extra,cards,poker,mode,kind}:Listing&{mode:Mode;kind:Scope}){
   const cpu=mode==='cpu'||mode==='practice'
   return <table className={'result-table '+mode}>
-    <caption>{cpu?'CPUの強さ別':kind==='daifugo'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
-    <thead><tr><th scope="col">{cpu?'強さ':kind==='daifugo'?'人数':kind==='mahjong'?'席':'手番'}</th>
+    <caption>{cpu?'CPUの強さ別':kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
+    <thead><tr><th scope="col">{cpu?'強さ':kind==='daifugo'||kind==='poker'?'人数':kind==='mahjong'?'席':'手番'}</th>
       {['勝ち','負け','引分','勝率'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>
-      {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={merge(merge(byLevel(rows,l,mode),mahjongSummary(extra,mode,l)),cardSummary(cards,l))}/>):
+      {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={merge(merge(byLevel(rows,l,mode),mahjongSummary(extra,mode,l)),merge(cardSummary(cards,l),pokerSummary(poker,l)))}/>):
+        kind==='poker'?[2,3,4,5,6].map(n=><StatRow key={n} id={'pk-'+n} label={n+'人'} s={pokerSummary(poker.filter(r=>r.count===n))}/>):
         kind==='daifugo'?[3,4,5,6].map(n=><StatRow key={n} id={'df-'+n} label={n+'人'} s={cardSummary(cards.filter(r=>r.count===n))}/>):
         kind==='mahjong'?players.map(seat=>{
           const matches=extra.filter(r=>mode==='shared'?r.people>seat:r.seat===seat)
@@ -83,6 +86,7 @@ function Breakdown({rows,extra,cards,mode,kind}:Listing&{mode:Mode;kind:Scope}){
           const seat=mode==='shared'?summarize(rows,side):summarize(rows.filter(r=>r.side===side))
           return <StatRow id={String(side)} key={side} label={seats[side]} s={seat}/>
         })}
+      {!cpu&&kind==='all'&&poker.length>0&&<StatRow id="poker" label="ポーカー" s={pokerSummary(poker)}/>}
       {!cpu&&kind==='all'&&cards.length>0&&<StatRow id="daifugo" label="大富豪" s={cardSummary(cards)}/>}
       {!cpu&&kind==='all'&&extra.length>0&&<StatRow id="mahjong" label="麻雀" s={mahjongSummary(extra,mode)}/>}
     </tbody>
@@ -121,7 +125,7 @@ function PastGame({r,open,solve}:{r:Result;solve:(r:Result)=>void;open:(r:Result
     </div>
   </li>
 }
-function Log({rows,extra,cards,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refresh:(ok:boolean)=>void}){
+function Log({rows,extra,cards,poker,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refresh:(ok:boolean)=>void}){
   const [drill,drillFor]=useState<Result>()
   const [record,show]=useState<{r:Result;analyze:boolean}|null>(null)
   const open=(r:Result,analyze=false)=>show({r,analyze})
@@ -132,6 +136,7 @@ function Log({rows,extra,cards,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refre
   const all=[
     ...rows.map(record=>({source:'board' as const,record})),
     ...extra.map(record=>({source:'mahjong' as const,record})),
+    ...poker.map(record=>({source:'poker' as const,record})),
     ...cards.map(record=>({source:'daifugo' as const,record}))
   ].sort((a,b)=>b.record.at-a.record.at)
   const filtered=filter==='all'?all:all.filter(({record})=>record.level===filter)
@@ -145,7 +150,7 @@ function Log({rows,extra,cards,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refre
         </select><ChevronDown size={16} aria-hidden="true"/>
       </label>}
     </header>
-    {filtered.length?<ul>{filtered.slice(0,limit).map(({source,record:r})=>source==='daifugo'?<CardPast key={'df-'+r.id} r={r}/>:source==='mahjong'?
+    {filtered.length?<ul>{filtered.slice(0,limit).map(({source,record:r})=>source==='poker'?<PokerPast key={'pk-'+r.id} r={r}/>:source==='daifugo'?<CardPast key={'df-'+r.id} r={r}/>:source==='mahjong'?
       <MahjongPast key={'mj-'+r.id} t={t} r={r} choose={s=>refresh(chooseSeat(r,s))}/>:<PastGame key={r.id} r={r} open={open} solve={drillFor}/>)}</ul>:
       <div className="result-empty"><Trophy size={24}/>まだ記録がありません。<small>対局が終わると自動で記録されます。</small></div>}
     {filtered.length>limit&&<button className="link more-records" onClick={()=>setLimit(n=>n+10)}>もっと見る（残り{number(filtered.length-limit)}局）</button>}
@@ -158,8 +163,8 @@ export function ResultBook({t}:{t:Table}){
   const player=usePlayer()
   const {pos,live,local,results}=t
   const mj=t.mj.session?.mode
-  const [mode,setMode]=useState<Mode>(t.df.live||t.mj.live?'online':mj==='coach'?'practice':mj?mj:live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
-  const [kind,setKind]=useState<Scope>(t.df.active?'daifugo':t.mj.active?'mahjong':pos?.kind??'all')
+  const [mode,setMode]=useState<Mode>(t.pk.live||t.df.live||t.mj.live?'online':mj==='coach'?'practice':mj?mj:live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
+  const [kind,setKind]=useState<Scope>(t.pk.active?'poker':t.df.active?'daifugo':t.mj.active?'mahjong':pos?.kind??'all')
   const history=useMahjongRecords()
   const mahjong=history??[]
   const needsHistory=kind==='all'||kind==='mahjong'
@@ -169,24 +174,25 @@ export function ResultBook({t}:{t:Table}){
   const extra=needsHistory?mahjong.filter(r=>inGroup(r,mode)):[]
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
   const cards=useMemo(()=>kind==='daifugo'||kind==='all'?readCards().filter(r=>r.mode===mode):[],[kind,mode,t.df.current,player?.sync])
-  const summary=merge(merge(summarize(rows),mahjongSummary(extra,mode)),cardSummary(cards))
+  const poker=kind==='poker'||kind==='all'?readPoker().filter(r=>r.mode===mode):[]
+  const summary=merge(merge(summarize(rows),mahjongSummary(extra,mode)),merge(cardSummary(cards),pokerSummary(poker)))
   const showPractice=mode==='practice'||mahjong.some(r=>inGroup(r,'practice'))||results.rows.some(r=>r.mode==='practice')
   if(!player)return <Modal className="guest-results" title="対戦成績" icon={<Trophy size={23}/>} close={()=>t.show(null)}>
     <p><strong>ゲストの対戦記録は保存されません。</strong><br/>棋譜やCPU分析に対応したゲームでは終局画面で確認できます。</p>
     <p>{location.protocol==='file:'?'履歴を残すには、Web版で対局前にログインしてください。':'履歴を残すには、対局前にログインしてください。'}</p>
     {!t.active&&location.protocol!=='file:'&&<button className="primary" onClick={()=>t.show('account')}>ログイン</button>}
   </Modal>
-  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='daifugo'?null:kind==='mahjong'?
+  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='daifugo'||kind==='poker'?null:kind==='mahjong'?
     <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">
-        {modes.filter(m=>kind==='daifugo'?m==='online'||m==='cpu':m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
+        {modes.filter(m=>kind==='daifugo'||kind==='poker'?m==='online'||m==='cpu':m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
           {m==='practice'?<GitBranch size={18}/>:m==='cpu'?<Bot/>:m==='online'?<Globe size={18}/>:<Smartphone size={18}/>}{labels[m]}
         </button>)}
       </div>
       <div className="result-games" role="group" aria-label="ゲームを絞り込む">
         {(['all',...allGames] as Scope[]).map(k=><button key={k} className={'result-game '+k}
-          aria-label={name(k)} aria-pressed={kind===k} onClick={()=>{if(k==='daifugo'&&mode!=='online')setMode('cpu');setKind(k)}}>
+          aria-label={name(k)} aria-pressed={kind===k} onClick={()=>{if((k==='daifugo'||k==='poker')&&mode!=='online')setMode('cpu');setKind(k)}}>
           {k==='all'?<span className="all-icon"><LayoutGrid size={27}/></span>:<Art kind={k}/>}
           <b>{k==='all'?'全体':titles[k]}</b>
           {kind===k&&<span className="result-tick"><Check size={13} strokeWidth={3}/></span>}
@@ -196,11 +202,12 @@ export function ResultBook({t}:{t:Table}){
       {failed&&<p role="alert" className="result-warning">自分の席を保存できませんでした。</p>}
       {!needsHistory||history!==null?<>
         <Totals kind={kind} s={summary} shared={mode==='shared'&&kind!=='mahjong'&&!extra.length}/>
-        <Breakdown rows={rows} cards={cards} extra={extra} mode={mode} kind={kind}/>
+        <Breakdown poker={poker} rows={rows} cards={cards} extra={extra} mode={mode} kind={kind}/>
         <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'&&kind!=='mahjong'?'2人対戦は先手から見た結果です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}
+          {(kind==='poker'||poker.length>0)&&'ポーカーは1ハンドの収支がプラスなら勝ち、0なら引き分けです。'}
           {(kind==='daifugo'||cards.length>0)&&'大富豪は1位が勝ちです。CPU対戦とオンラインの順位・ルールを記録します。'}
           {(kind==='mahjong'||extra.length>0)&&<>麻雀は1位が勝ち、同点首位は引き分けです。{mode==='shared'?'合計と分析には、履歴で選んだ自分の席を使います。':''}</>}</p>
-        <Log cards={cards} extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
+        <Log poker={poker} cards={cards} extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
       <p className="result-storage">{player.profile.name} のアカウントの対局を表示しています。</p>
     </div>
