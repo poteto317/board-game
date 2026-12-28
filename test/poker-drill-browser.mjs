@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {browser,memberDevice,button,tap,bounds,errors,has,remote,wk} from './mahjong-browser-tools.mjs'
+import {browser,device,memberDevice,button,tap,bounds,errors,has,remote,wk} from './mahjong-browser-tools.mjs'
 import {examples,rows} from './poker-history-scenes.mjs'
 import {label} from '../lib/daifugo/cards.ts'
 
@@ -253,9 +253,185 @@ async function history(p){
   assert.deepEqual(await records(p),before)
 }
 
+async function openLibrary(p){
+  await tap(p,'次の一手')
+  const shelf=p.locator('.drill-dialog.shelf')
+  await shelf.waitFor()
+  assert.equal(await button(shelf,'ポーカー').count(),1)
+  assert.equal(await button(shelf,'オセロ').count(),1)
+  await tap(shelf,'ポーカー')
+  return shelf
+}
+
+const sampleButton='例題を解く'
+const practiceKeys=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>/drill|poker-v1|result-v1/.test(k)))
+async function samples(p){
+  const keys=await practiceKeys(p)
+  const {quiz,answer,close}=controls(p)
+  const shelf=await openLibrary(p)
+  const pack=shelf.locator('.pk-pack')
+  await pack.waitFor()
+  assert.match(await pack.innerText(),/ログイン/)
+  await screen(p,'guest',shelf)
+  await hints(p,false)
+  await tap(pack,sampleButton)
+  await quiz.locator('.pk-question').waitFor()
+  assert.equal(await button(quiz,'ヒント').count(),0)
+  assert.match(await quiz.innerText(),/例題.*保存なし/)
+  await quiz.locator('[data-action=call]').click()
+  await answer('best')
+  await tap(quiz,'まとめを見る')
+  await tap(quiz,'練習を終える')
+  await tap(shelf,'オセロ')
+  await pack.waitFor({state:'detached'})
+  await tap(shelf,'閉じる')
+  await p.locator('.game-card.poker').click()
+  const menu=p.locator('dialog[open]').last()
+  await tap(menu,'次の一手')
+  const direct=p.locator('.pk-pack')
+  await tap(direct,'5カードドロー')
+  await screen(p,'direct',direct)
+  await tap(direct,sampleButton)
+  await quiz.locator('.pk-question').waitFor()
+  assert.equal(await button(quiz,'ヒント').count(),0)
+  await tap(quiz,'♣4を交換')
+  await screen(p,'sample')
+  await answer('best')
+  assert.match(await quiz.innerText(),/フルハウス/)
+  await close()
+  await tap(menu,'閉じる')
+  await p.locator('.modes.poker').waitFor()
+  await tap(menu,'閉じる')
+  assert.deepEqual(await practiceKeys(p),keys)
+}
+
+async function partial(p){
+  // Two expensive hands ensure that a result is visible between scans.
+  const hand=examples[1],other={...hand.result,id:'d'.repeat(32),at:hand.result.at-1}
+  await load(p,[...rows.slice(2,4),
+    {key:'banbiyori-poker-v1-result-'+other.id,value:JSON.stringify(other)},
+    {key:'banbiyori-poker-v1-replay-'+other.id,value:JSON.stringify({...hand,result:other})}])
+  await tap(p,'次の一手')
+  const shelf=p.locator('.drill-dialog.shelf')
+  await shelf.evaluate(dialog=>{
+    const listener=new MutationObserver(()=>{
+      const start=dialog.querySelector('[data-checked="1"] button[aria-label="練習を始める"]')
+      if(start){
+        listener.disconnect()
+        start.click()
+      }
+    })
+    listener.observe(dialog,{childList:true,attributes:true,subtree:true})
+  })
+  await tap(shelf,'ポーカー')
+  const {quiz,question,close}=controls(p)
+  await question(3)
+  await shelf.locator('[data-checked="2"]').waitFor()
+  assert.match(await quiz.innerText(),/1 \/ 3問/)
+  await tap(quiz,'答えを見る')
+  await tap(quiz,'次の問題')
+  await question(2)
+  await tap(quiz,'答えを見る')
+  await tap(quiz,'次の問題')
+  await question(5)
+  assert.match(await quiz.innerText(),/3 \/ 3問/)
+  await close()
+  await tap(shelf,'閉じる')
+  await p.context().close()
+}
+
+async function library(p){
+  const data=rows.slice()
+  for(let i=0;i<3;i++){
+    const t=examples[0],result={...t.result,mode:'online',bots:1,at:t.result.at-(i+10)*60000,id:(i+10).toString(16).repeat(32)}
+    data.push({key:'banbiyori-poker-v1-result-'+result.id,value:JSON.stringify(result)},
+      {key:'banbiyori-poker-v1-replay-'+result.id,value:JSON.stringify({...t,result})})
+  }
+  await load(p,data)
+  const {quiz,question,answer,close}=controls(p)
+  const before=await records(p)
+  const shelf=await openLibrary(p)
+  const pack=shelf.locator('.pk-pack')
+  const ready=(variant,checked)=>pack.locator('[data-variant="'+variant+'"][data-checked="'+checked+'"]').waitFor()
+  await tap(pack,'5カードドロー')
+  await tap(pack,'テキサスホールデム')
+  await ready('holdem',8)
+  assert.match(await pack.innerText(),/成績のみ.*1件/)
+  assert.match(await pack.innerText(),/読み込めない.*1件/)
+  assert.match(await pack.innerText(),/未確認.*1件/)
+  await screen(p,'library',shelf)
+  await tap(pack,'さらに調べる')
+  await ready('holdem',9)
+  assert.equal(await button(pack,'さらに調べる').count(),0)
+  await tap(pack,'5カードドロー')
+  await ready('draw',2)
+  await tap(pack,sampleButton)
+  await quiz.locator('.pk-question').waitFor()
+  await tap(quiz,'答えを見る')
+  await close()
+  assert.deepEqual(await p.evaluate(prefix=>Object.keys(testBook).filter(k=>k.startsWith(prefix)),prefix),[])
+  await tap(pack,'練習を始める')
+  await question(3)
+  assert.match(await quiz.innerText(),/1 \/ 4問/)
+  await tap(quiz,'ヒント')
+  await answer('best')
+  await tap(quiz,'次の問題')
+  await question(2)
+  await tap(quiz,'答えを見る')
+  await close()
+  assert.equal((await read(p,1,3)).last,'hint')
+  assert.equal((await read(p,1,2)).last,'reveal')
+  assert.match(await pack.innerText(),/正解済み\s*1問/)
+  assert.match(await pack.innerText(),/未挑戦\s*2問/)
+  await tap(pack,'要復習')
+  await tap(pack,'練習を始める')
+  await question(2)
+  assert.match(await quiz.innerText(),/1 \/ 1問/)
+  await close()
+  await tap(pack,'未正解')
+  await tap(pack,'練習を始める')
+  await question(2)
+  assert.match(await quiz.innerText(),/1 \/ 3問/)
+  await close()
+  await tap(pack,'全問')
+  await tap(pack,'練習を始める')
+  await question(3)
+  await close()
+  await tap(shelf,'閉じる')
+  assert.deepEqual(await records(p),before)
+  await load(p,[])
+  await openLibrary(p)
+  await tap(pack,'5カードドロー')
+  await ready('draw',2)
+  assert.match(await pack.innerText(),/正解済み\s*1問/)
+  await tap(shelf,'閉じる')
+  await tap(p,'対戦成績')
+  await p.locator('.result-game.poker').click()
+  await tap(p.locator('.past-game.poker').nth(1),'次の一手')
+  await question(3)
+  await tap(quiz,'答えを見る')
+  await close()
+  assert.equal((await read(p,1,3)).hint,1)
+  assert.equal((await read(p,1,3)).reveal,1)
+  await p.evaluate(()=>sessionStorage.removeItem('test-member-book'))
+  await load(p,[])
+  await openLibrary(p)
+  await tap(pack,'5カードドロー')
+  assert.match(await pack.innerText(),/対戦履歴がありません/)
+  assert.equal(await button(pack,'練習を始める').count(),0)
+  assert.equal(await button(pack,sampleButton).count(),1)
+}
+
 try{
-  assert.ok(!remote,'local member fixture only')
-  await history(await memberDevice(width,height))
+  if(!has('history'))await samples(await device(width,height))
+  if(!remote&&!has('guest')&&!process.argv.some(v=>v.endsWith('.html'))){
+    if(!has('history')){
+      await partial(await memberDevice(width,height))
+      await library(await memberDevice(width,height))
+    }
+    await history(await memberDevice(width,height))
+  }
   assert.deepEqual(errors,[])
-  console.log('ポーカーの履歴、出題・金額と交換・採点・訂正・進捗・競合・元の手順 OK',width,wk?'WebKit':'Chrome')
+  console.log('ポーカーの次の一手 OK',has('history')?'履歴':remote||has('guest')?'例題':'履歴・出題・採点・訂正・進捗・競合・問題一覧・例題',
+    width,wk?'WebKit':'Chrome')
 }finally{await browser.close()}

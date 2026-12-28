@@ -7,6 +7,7 @@ import {eligible,type Question} from '../lib/drill/questions'
 import {example} from '../lib/drill/examples'
 import {Modal} from './Modal'
 import {StudyGames} from './StudyGames'
+import {PokerPack} from './poker/Pack'
 import {WeaknessLink} from './Weakness'
 import {progress,useDrills} from './useDrills'
 import {Round,sourceLabel} from './DrillPlay'
@@ -27,11 +28,12 @@ function Library({t}:{t:Props['t']}){
   const [records]=useState(()=>t.results.rows.filter(eligible))
   // Re-read progress when a focused round updates an exercise in this pack.
   const [,refresh]=useState(0)
-  const [kind,choose]=useState<Kind>(()=>records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
+  const [kind,choose]=useState<Kind|'poker'>(()=>records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
   return <div className={'drill-library '+kind}>
-    <div className="drill-intro"><p>自分の「悪手」「疑問手」の直前から、次の一手を考えよう。</p><WeaknessLink t={t} kind={kind} onClose={()=>refresh(n=>n+1)}/></div>
-    <StudyGames mahjong={()=>t.show('mj-drill')} kind={kind} choose={choose}/>
-    <Pack key={kind} kind={kind} records={records} t={t}/>
+    {kind==='poker'?<p>自分の悪手候補の直前から、次の一手を考えよう。</p>:
+      <div className="drill-intro"><p>自分の「悪手」「疑問手」の直前から、次の一手を考えよう。</p><WeaknessLink t={t} kind={kind} onClose={()=>refresh(n=>n+1)}/></div>}
+    <StudyGames poker={()=>choose('poker')} mahjong={()=>t.show('mj-drill')} kind={kind} choose={choose}/>
+    {kind==='poker'?<PokerPack/>:<Pack key={kind} kind={kind} records={records} t={t}/>}
   </div>
 }
 
