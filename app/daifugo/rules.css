@@ -1,0 +1,99 @@
+/* Rule editor and table setup */
+.daifugo{--base:#15473f;--color:#ffda85}
+.df-art{position:absolute;inset:0;width:100%;height:100%}
+.modes.daifugo{gap:10px}
+.modes.daifugo .cover{height:clamp(78px,13vh,119px);margin:0}
+.modes.daifugo .df-art{width:auto;min-width:52%;margin:auto;overflow:visible}
+.modes.daifugo .cover{background:radial-gradient(ellipse at top,#258873,#083c37)}
+.modes.daifugo .mode-list>button{padding-block:11px}
+.df-picker,.df-tag,.df-help{background:#bbb0ff10;color:#d9cfff;border-radius:13px;border:1px solid #c1adff52}
+button.df-picker{display:flex;width:100%;min-height:52px;padding:9px 11px;gap:6px;flex-wrap:wrap}
+.df-picker b{font-size:.94rem}
+.df-picker span{margin-left:auto;color:#f5f1ff;font-size:.87rem}
+.df-form.solo-setup{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.df-form fieldset{min-width:0;border:0;padding:0;margin:0}
+.df-form legend{padding:0;margin-bottom:7px;font-weight:700;font-size:.94rem}
+.df-form p.df-summary{display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.5;color:#a4efe4;background:#1a484b4a;font-size:.96rem;border-radius:12px;padding:9px}
+.df-setup p.df-mode-note{font-size:.91rem;margin:16px 0}
+.df-setup .df-start{width:100%}
+.df-options{display:flex;gap:6px;flex-wrap:wrap}
+.df-options>button,.df-search>button,.df-choice-list>button{
+  min-height:44px;background:#ffffff06;border:1px solid var(--rim);border-radius:12px;
+  flex:1;padding:5px;font-weight:650;line-height:1.3
+}
+.df-options>button[aria-pressed=true],.df-search>button[aria-pressed=true],.df-choice-list>button[aria-pressed=true]{
+  color:#e3dcff;background:#483868;box-shadow:inset 0 0 0 1px #ceb8ff;border-color:#ceb8ff
+}
+dialog.df-rules{
+  width:min(calc(100vw - 20px),610px);max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
+}
+.df-rules>.modal-panel{
+  height:min(830px,calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  display:flex;flex-direction:column;padding:16px clamp(13px,4vw,24px) 14px;min-height:410px
+}
+.df-rules .modal-head{margin-bottom:10px}
+.df-rules .modal-head h2{display:flex;align-items:center;gap:10px;font-size:1.18rem}
+.df-rules .modal-head h2 svg{color:var(--lav)}
+.df-rule-tools{display:grid;gap:9px;margin:0 0 8px}
+.df-rule-tools>p,.df-rule-tools>small{font-size:.86rem;line-height:1.5}
+.df-rule-tools>small{color:#ffdc97;max-height:4.5em;overflow:auto}
+.df-options.df-presets>button{font-size:.92rem;min-height:40px;padding-inline:2px}
+.df-search,.df-category,.df-rule-end,.df-search label{display:flex;align-items:center;gap:9px}
+.df-search label{position:relative;flex:1;min-width:0}
+.df-search label svg{position:absolute;left:13px;color:var(--quiet);pointer-events:none}
+.df-search input{width:100%;height:44px;border-radius:12px;font-size:1rem;padding:0 8px 0 38px}
+.df-search input::placeholder{font-size:.88rem}
+.df-search>button{flex:none;min-width:90px;font-size:.88rem;gap:3px}
+.df-category{justify-content:space-between;flex-wrap:wrap}
+.df-category select{min-width:0;width:min(43%,210px);height:38px;background:#1a1b2b;color:var(--ink);font:inherit;font-size:.88rem;border:1px solid #53536d;border-radius:10px;padding:0 5px}
+.df-category small{margin-right:auto;color:var(--quiet);font-size:.83rem}
+.df-category .link{font-size:.85rem;min-height:38px;gap:5px;margin:0}
+.df-rule-list{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;scroll-padding:44px 0 10px;scrollbar-width:thin}
+.df-rule-list h3{
+  position:sticky;top:0;background:#35354c;color:#e2d9ff;font-size:.88rem;z-index:1;
+  padding:7px 10px;border-radius:8px
+}
+.df-rule-list .df-rule{display:flex;align-items:center;text-align:left;padding:12px 5px;width:100%;gap:12px;justify-content:space-between}
+.df-rule+.df-rule{border-top:1px solid var(--rim)}
+.df-rule-list button:focus-visible{outline-offset:-3px}
+.df-rule>b,.df-rule b,.df-rule small,.df-rule em{display:block}
+.df-rule b{line-height:1.4}
+.df-rule small,.df-rule em{color:#c7c8db;line-height:1.58;font-size:.85rem;margin-top:4px}
+.df-rule em{color:#f4cb93;font-size:.8rem;font-style:normal}
+.df-no-rules{text-align:center;padding:18px 4px}
+.df-no-rules .link{margin:6px auto}
+.df-switch{display:flex;flex-direction:column-reverse;gap:3px;align-items:center;font-size:.71rem;font-weight:750;color:#b8b9d1}
+.df-switch i{display:block;width:42px;height:25px;padding:3px;border-radius:20px;background:#52546a}
+.df-switch i::before{content:"";display:block;width:19px;height:19px;border-radius:50%;background:#ecebf6;box-shadow:0 1px 3px #12132250;transition:transform .15s}
+.df-rule:is([aria-checked=true],[data-on=true]) .df-switch{color:#8aebcf}
+.df-rule:is([aria-checked=true],[data-on=true]) .df-switch i{background:#80e2c6}
+.df-rule:is([aria-checked=true],[data-on=true]) .df-switch i::before{transform:translateX(17px);background:#143f39}
+.df-rule-end{padding-top:12px;border-top:1px solid var(--rim)}
+.df-rule-end b{font-size:.95rem;margin-right:auto}
+.df-rule-end b small{color:#a5edd8;font-size:.85rem;white-space:nowrap;display:inline-block}
+.df-rule-end .primary,.df-rule-end .link{min-height:45px;padding:7px 15px;flex:none;margin:0}
+.df-rule-end .link{padding-inline:7px}
+@media(hover:hover){
+  .df-rule-list button:hover{background:#ffffff08}
+  .df-options button:enabled:hover,.df-picker:enabled:hover,.df-tag:enabled:hover{border-color:#baadfa}
+}
+@media(max-width:385px){
+  button.df-picker{font-size:.82rem;gap:3px;padding:7px}
+  .df-picker span{font-size:.78rem}
+  .df-picker b{font-size:.86rem}
+  .df-category{gap:4px}
+  .df-category small,.df-category select,.df-category .link{font-size:.77rem}
+  .df-search input::placeholder{font-size:.78rem}
+  .df-rule-end .primary{padding:6px 10px;font-size:.95rem}
+  .df-options.df-presets>button{font-size:.84rem}
+  .df-rules .modal-head{margin-bottom:6px}
+  .df-search>button{min-width:78px;font-size:.81rem}
+}
+@media(max-height:565px) and (min-width:530px){
+  .df-rules>.modal-panel{padding-block:6px;min-height:278px}
+  .df-rule-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px}
+  .df-rule-tools .df-category{grid-column:1/-1;justify-content:flex-start}
+  .df-rule-tools>small{grid-column:1/-1}
+  .df-rules .modal-head,.df-rule-tools{margin-bottom:4px}
+  .df-rule-end{padding-top:5px}
+}
