@@ -1,3 +1,4 @@
+import {assertLobbyGames} from './lobby-games.mjs'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {browser,button,tap,bounds,device,leave,errors,url,remote,wk,has} from './mahjong-browser-tools.mjs'
@@ -177,7 +178,7 @@ async function round(users){
 }
 try{
   const page=await device(),guest=await device(320,680)
-  assert.equal(await page.locator('.covers .game-card').count(),9)
+  await assertLobbyGames(page)
   const code=await hostRoom(page)
   await join(guest,code)
   for(const p of [page,guest]){

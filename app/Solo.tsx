@@ -1,3 +1,4 @@
+import {HockeyArt} from './hockey/Art'
 import {usePlayer} from './usePlayer'
 import {useState} from 'react'
 import {Check,History,MessagesSquare,Play} from 'lucide-react'
@@ -48,6 +49,9 @@ export function SoloList({t}:Props){
           <Play size={18} fill="currentColor"/>
         </button>
       })}
+      <button className="solo-game hockey" onClick={()=>t.show('hockey-cpu')}>
+        <HockeyArt/><b>エアホッケー</b><Play size={18} fill="currentColor"/>
+      </button>
     </div>
   </Modal>
 }

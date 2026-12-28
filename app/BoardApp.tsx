@@ -11,7 +11,7 @@ import {MahjongStudy} from './mahjong/Study'
 import {MahjongPanels} from './mahjong/Setup'
 import {MahjongTable} from './mahjong/Table'
 import {modeName} from './mahjong/useMahjong'
-import {titles, allGames, type Kind} from '../lib/game'
+import {titles, allGames, type GameKind, type Kind} from '../lib/game'
 import {Art,TicketArt} from './Pieces'
 import {Waiting,Install,useDevice} from './Share'
 import {Match,Notice} from './Match'
@@ -33,6 +33,8 @@ import {PokerPanels} from './poker/Setup'
 import {PokerTable} from './poker/Table'
 import {DaifugoPanels} from './daifugo/Setup'
 import {DaifugoTable} from './daifugo/Table'
+import {HockeyCard} from './hockey/Art'
+import {Hockey} from './hockey/Hockey'
 import {Jigsaw,JigsawCard} from './jigsaw/Jigsaw'
 
 type Table=ReturnType<typeof useTable>
@@ -55,14 +57,14 @@ function useSound(t:Table,sound:DeviceSwitch){
     window.addEventListener('keydown',ready)
     return ()=>{window.removeEventListener('pointerdown',ready);window.removeEventListener('keydown',ready);void audio.current?.close();audio.current=null}
   },[])
-  const tap=(low:boolean)=>{
+  const tap=(low:boolean,gain=1)=>{
     const c=audio.current
     if(!c||c.state!=='running')return
     const len=Math.round(.082*c.sampleRate)
     const b=c.createBuffer(1,len,c.sampleRate),data=b.getChannelData(0)
     for(let i=0;i<len;i++){
       const s=i/c.sampleRate
-      data[i]=.29*Math.exp(-69*s)*(Math.sin(s*(low?2312:3640))+.6*Math.sin(s*7160)+Math.exp(-175*s)*1.4*(Math.random()-.5))
+      data[i]=gain*.29*Math.exp(-69*s)*(Math.sin(s*(low?2312:3640))+.6*Math.sin(s*7160)+Math.exp(-175*s)*1.4*(Math.random()-.5))
     }
     const source=c.createBufferSource()
     source.buffer=b;source.connect(c.destination);source.start()
@@ -76,7 +78,7 @@ function useSound(t:Table,sound:DeviceSwitch){
     sound.toggle()
     if(!enabled)tap(true)
   }
-  return {...sound,toggle}
+  return {...sound,toggle,tap}
 }
 function CodeForm({t}:{t:Table}){
   return <form className="join-form" onSubmit={e=>{e.preventDefault();t.join()}}>
@@ -108,6 +110,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
+      <HockeyCard disabled={t.busy} open={()=>t.show('hockey')}/>
       <JigsawCard disabled={t.busy} open={()=>t.show('jigsaw')}/>
     </section>
     <section className="join-section" aria-label="部屋に参加">
@@ -133,18 +136,18 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   if(!p)return null
   if(p==='jigsaw')return <Jigsaw key={player?.profile.tag} tag={player?.profile.tag} close={dismiss}/>
   if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend'||p==='df-friend'||p==='pk-friend')return <FriendDialog t={t} friends={friends}/>
-  if(p==='pk-learn')return <Tutorial initialKind="poker" close={dismiss} open={t.open}/>
+  const lessons:Partial<Record<NonNullable<Table['panel']>,GameKind>>={
+    learn:kind,'pk-learn':'poker','df-learn':'daifugo','mj-learn':'mahjong'
+  }
+  if(p==='tutorial'||lessons[p])return <Tutorial initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
   if(p.startsWith('pk')||p==='help'&&t.pk.active)return <PokerPanels key={p} t={t}/>
-  if(p==='df-learn')return <Tutorial initialKind="daifugo" close={dismiss} open={t.open}/>
   if(p.startsWith('df')||p==='help'&&t.df.active)return <DaifugoPanels key={p} t={t}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
   if(p==='mj-drill'||p==='mj-study'||p==='mj-daily')return <MahjongStudy key={p} t={t} close={dismiss}/>
-  if(p==='mj-learn')return <Tutorial initialKind="mahjong" close={dismiss} open={t.open}/>
   if(p.startsWith('mj'))return <MahjongPanels key={p} t={t}/>
   if(p==='account')return <PlayerDialog close={dismiss}/>
   if(p==='results')return <ResultBook t={t}/>
   if(p==='weakness'||p==='daily')return <Weakness t={t} daily={p==='daily'} close={dismiss}/>
-  if(p==='tutorial'||p==='learn')return <Tutorial initialKind={p==='learn'?kind:undefined} close={dismiss} open={t.open}/>
   if(p==='drill')return <Drills t={t} close={dismiss}/>
   if(p==='practice'&&t.local?.line?.start)return <Practice t={t} pos={t.local.line.start}
     level={t.local.cpu?.level} human={t.local.cpu?.human} close={dismiss}/>
@@ -262,10 +265,12 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
     {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    {t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
+    {t.panel==='hockey'||t.panel==='hockey-cpu'||t.panel==='hockey-learn'?
+      <Hockey initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
+      t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
       <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
-      <p>{t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}
