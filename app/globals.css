@@ -23,6 +23,7 @@
 @import "./jigsaw/jigsaw.css";
 @import "./daifugo/table.css";
 @import "./poker/table.css";
+@import "./poker/replay.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
