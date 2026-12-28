@@ -13,12 +13,27 @@ type Send=(move:Move)=>void
 type Advice=ReturnType<typeof suggest>
 type Props={v:View;enabled:boolean;solo:boolean;busy:boolean;send:Send;heading:string;best:number[]}
 
-function Sizing({v,bounds,raw,setRaw,submit,cancel,busy}:{
-  v:View;bounds:Limits;raw:string;setRaw:(s:string)=>void;submit:Send;cancel:()=>void;busy:boolean
+export function PlayerHand({hand,chosen,toggle,busy,best=[],recommended=[]}:{
+  hand:number[];chosen:number[];toggle?:(id:number)=>void;busy:boolean;best?:number[];recommended?:number[]
+}){
+  return <div className="pk-hand">
+      {hand.map(id=>toggle?<button type="button" key={id} aria-pressed={chosen.includes(id)} disabled={busy}
+        aria-label={label(id)+'を交換'} data-recommended={recommended.includes(id)}
+        onClick={()=>toggle(id)}><Card id={id}/>{chosen.includes(id)&&<span><RefreshCw size={13}/>交換</span>}</button>:
+        <span key={id} data-best={best.includes(id)}><Card id={id}/></span>)}
+    </div>
+}
+
+export function validAmount(raw:string,{min,max}:Limits){
+  return /^\d+$/.test(raw)&&Number(raw)>=min&&Number(raw)<=max
+}
+
+export function Sizing({v,bounds,raw,setRaw,submit,cancel,busy}:{
+  v:View;bounds:Limits;raw:string;setRaw:(s:string)=>void;submit?:Send;cancel?:()=>void;busy:boolean
 }){
   const {min,max,call}=bounds
   const to=Number(raw)
-  const ok=/^\d+$/.test(raw)&&to>=min&&to<=max
+  const ok=validAmount(raw,bounds)
   const clamp=(n:number)=>Math.min(max,Math.max(min,n))
   const pot=total(v.paid)+call
   const presets:[string,number][]=[['最小',min],['半ポット',clamp(v.price+Math.ceil(pot/2))],
@@ -37,11 +52,11 @@ function Sizing({v,bounds,raw,setRaw,submit,cancel,busy}:{
       <div className="pk-presets">{presets.map(([caption,n])=>
         <button key={caption} disabled={busy} onClick={()=>setRaw(String(n))}>{caption}</button>)}</div>
     </>}
-    <div className="pk-buttons">
+    {submit&&cancel&&<div className="pk-buttons">
       <button className="pk-quiet" onClick={cancel}>戻る</button>
       <button className="pk-gold" data-action="confirm" disabled={busy||!ok} onClick={()=>submit({key:'raise',to})}>
         {ok&&to===max?'オールイン':action+'する'}</button>
-    </div>
+    </div>}
   </div>
 }
 
@@ -85,12 +100,8 @@ export function Actions({v,enabled,solo,busy,send,heading,best}:Props){
       {enabled&&solo&&hints&&<button className="pk-hint" aria-pressed={!!advice} disabled={busy}
         onClick={()=>recommend(advice?undefined:suggest(v,'hard'))}><Lightbulb size={17}/>ヒント</button>}
     </div>
-    {hand.length>0&&<div className="pk-hand">
-      {hand.map(id=>drawing&&enabled?<button type="button" key={id} aria-pressed={chosen.includes(id)} disabled={busy}
-        aria-label={label(id)+'を交換'} data-recommended={move?.key==='draw'&&move.cards.includes(id)}
-        onClick={()=>toggle(id)}><Card id={id}/>{chosen.includes(id)&&<span><RefreshCw size={13}/>交換</span>}</button>:
-        <span key={id} data-best={best.includes(id)}><Card id={id}/></span>)}
-    </div>}
+    {hand.length>0&&<PlayerHand hand={hand} chosen={chosen} toggle={drawing&&enabled?toggle:undefined}
+      busy={busy} recommended={move?.key==='draw'?move.cards:[]} best={best}/>}
     {enabled&&advice&&<Hint v={v} hint={advice} apply={apply}/>}
     {enabled&&(drawing?<div className="pk-swap">
       <span>交換したい札をタップ。もう一度で解除</span>

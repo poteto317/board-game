@@ -8,7 +8,7 @@ import type {PokerResult} from '../../lib/poker/records'
 import type {View} from '../../lib/poker/view'
 import {Card,Cards} from '../daifugo/Cards'
 import {Modal} from '../Modal'
-import {Felt} from './Felt'
+import {Felt,seatNames} from './Felt'
 import {actionText} from './Guide'
 import type {Finding} from '../../lib/poker/review'
 import {Review} from './Review'
@@ -99,7 +99,7 @@ export function ReplayDialog({game,record,mode,close}:Props){
   },[tab,answers,focus])
   const {variant,count,seat}=game.frames[0]
   const people=record.mode==='cpu'?1:count-(record.bots??0)
-  const names=Array.from({length:count},(_,i)=>i===seat?'あなた':i>=people?'CPU '+(i-people+1):(i+1)+'番席')
+  const names=seatNames(game.frames[0],people)
   function select(next:ReplayMode,target?:number){
     point(target)
     switchTab(next)

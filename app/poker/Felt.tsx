@@ -4,6 +4,10 @@ import type {View} from '../../lib/poker/view'
 import {Card} from '../daifugo/Cards'
 import {actionText} from './Guide'
 
+export function seatNames(v:View,people:number){
+  return Array.from({length:v.count},(_,i)=>i===v.seat?'あなた':i>=people?'CPU '+(i-people+1):(i+1)+'番席')
+}
+
 function Chip(){
   return <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
     <circle r="13" cx="14" cy="14" fill="#d67a30" stroke="#ffdd98"/>
