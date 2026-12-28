@@ -52,6 +52,7 @@ function Collection({variant,rows}:{variant:Variant;rows:PokerResult[]}){
       </div>
       <progress value={checked} max={rows.length} aria-label="対戦履歴の確認状況"/>
       {missing>0&&<span>成績のみ {missing}件</span>}
+      {current.conflicts>0&&<span>同期の競合 {current.conflicts}件</span>}
       {current.failed>0&&<span>読み込めない記録 {current.failed}件</span>}
       {current.analysisFailed>0&&<span>分析できない対戦 {current.analysisFailed}件</span>}
       {!running&&!failed&&rest>0&&<button onClick={more}>さらに調べる<ChevronDown size={17}/></button>}
@@ -69,8 +70,8 @@ function Collection({variant,rows}:{variant:Variant;rows:PokerResult[]}){
       <p>{filter==='review'?'間違えたか答えを見て、まだ正解していない問題です。':
         filter==='todo'?'未挑戦と要復習の問題です。一度でも正解すると正解済みになります。':
         '正解済みも含め、見つかった問題を新しい対戦から解きます。'}</p>
-    </div>:rows.length>0&&<p>{done?missing+current.failed===checked?'出題に使える手順がありません。':
-      current.analysisFailed+missing+current.failed===checked?'分析を完了できませんでした。':
+    </div>:rows.length>0&&<p>{done?missing+current.failed+current.conflicts===checked?'出題に使える手順がありません。':
+      current.analysisFailed+missing+current.failed+current.conflicts===checked?'分析を完了できませんでした。':
       '分析できた対戦に悪手候補はありません。':'確認した範囲に問題はまだありません。'}</p>}
     <button className="pk-example" onClick={()=>start([{example:variant}])} aria-label="例題を解く">
       <BookOpen size={19}/>例題を解く<small>記録に残りません</small>

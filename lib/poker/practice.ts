@@ -1,6 +1,6 @@
 import {activeBook} from '../player/book.ts'
 import type {Entry} from '../player/identity.ts'
-import {parseTrack,repair,startTry,type Attempt} from '../training/track.ts'
+import {parseTrack,repair,startTry,type Attempt,type Track} from '../training/track.ts'
 import type {Exercise} from './drill.ts'
 import {replayPrefix,resultPrefix} from './records.ts'
 
@@ -33,10 +33,23 @@ export function progress(item:Exercise){
   if(track)return track.solo||track.hint||track.repaired?'solved':'review'
 }
 
+export function handConflict(id:string){
+  const book=activeBook()
+  return !!book&&(book.hasConflict(resultPrefix+id)||book.hasConflict(replayPrefix+id))
+}
+
 export function unsaved(item:Exercise){
-  const book=activeBook(),id=item.record.id
-  return !book||book.state.sync==='expired'||book.hasConflict(practiceKey(item))||
-    book.hasConflict(resultPrefix+id)||book.hasConflict(replayPrefix+id)
+  const book=activeBook()
+  return !book||book.state.sync==='expired'||book.hasConflict(practiceKey(item))||handConflict(item.record.id)
+}
+
+// Only a truly absent entry is an untried question. Never recommend
+// writing to a damaged or conflicting record as if it were a new one.
+export function practiceEvidence(item:Exercise):Track|'blocked'|undefined{
+  const book=activeBook()
+  if(!book||unsaved(item))return 'blocked'
+  const raw=book.read(practiceKey(item))
+  return raw===null?undefined:readTrack(raw)??'blocked'
 }
 
 export type Visit={answer:Attempt;at?:number}
