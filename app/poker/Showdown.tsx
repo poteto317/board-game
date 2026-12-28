@@ -27,7 +27,7 @@ type Props={
   votes?:number[];people:number;busy:boolean;offline:boolean
 }
 export function Showdown({v,names,next,home,records,votes,people,busy,offline}:Props){
-  const {showdown,delta,pots}=v.result!
+  const {delta}=v.result!
   const voted=votes?.includes(v.seat)
   return <section className="pk-end">
     <div className="pk-final">
@@ -41,6 +41,13 @@ export function Showdown({v,names,next,home,records,votes,people,busy,offline}:P
         <button className="link" onClick={home} disabled={busy}><House size={17}/>ホームに戻る</button>
       </div>
     </div>
+    <Standings v={v} names={names}/>
+  </section>
+}
+
+export function Standings({v,names}:{v:View;names:string[]}){
+  const {showdown,pots}=v.result!
+  return <>
     <h3>取り分の内訳</h3>
     <div className="pk-pots">{pots.map((pot,i)=><div className="pk-pot-row" key={i}>
       <b>{pot.refund?'返金':i?'サイドポット '+i:pots.length>1?'メインポット':'ポット'} ・ {pot.amount}点</b>
@@ -52,5 +59,5 @@ export function Showdown({v,names,next,home,records,votes,people,busy,offline}:P
     {v.board.length>0&&<div className="pk-final-board"><b>場</b><Cards cards={v.board}/></div>}
     {!showdown&&<p>最後の1人が残ったので、手札は公開しません。</p>}
     <ol>{names.map((name,i)=><Standing key={i} v={v} seat={i} name={name}/>)}</ol>
-  </section>
+  </>
 }
