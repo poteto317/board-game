@@ -180,6 +180,7 @@ async function daifugo(){
     await visible(p,'.df-bar','フレンド')
     assert.equal(await p.locator('.qr,.room-code').count(),0)
     assert.equal(await p.locator('.df-seat').count(),3)
+    assert.deepEqual(await p.locator('.df-seat b').allTextContents(),['1番 '+name,'2番 '+name,'3番 CPU 1'])
     await visible(p,'.df-tag','定番')
     assert.equal(await p.locator('.df-help').count(),0)
   })
