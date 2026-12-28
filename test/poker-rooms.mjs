@@ -9,7 +9,8 @@ import {friendsApi} from '../lib/friends/api.ts'
 import {roomData} from '../lib/roomResume.ts'
 import {roomApi} from '../lib/rooms.ts'
 import {decide} from '../lib/poker/cpu.ts'
-import {resultPrefix} from '../lib/poker/records.ts'
+import {resultPrefix,replayPrefix} from '../lib/poker/records.ts'
+import {replay} from '../lib/poker/replay.ts'
 
 function setup(t){
   const db=storage(),alerts=[]
@@ -39,7 +40,7 @@ const assertPrivate=(snap,who)=>{
   assert.equal(snap.seat,who)
   assert.equal(snap.game.kind,'poker')
   const raw=JSON.stringify(snap)
-  for(const key of ['host','guest','participants','hidden','deck','hands','queue','startDeck','discard','token','match','hostPlayer'])
+  for(const key of ['host','guest','participants','hidden','deck','hands','queue','startDeck','discard','token','match','hostPlayer','beforeDraw'])
     assert.ok(!raw.includes('"'+key+'":'),key)
   if(snap.view){
     assert.equal(snap.view.seat,who)
@@ -131,6 +132,14 @@ test('フレンド限定では招待・通知・本人認可・再接続・成�
   const folded=(await send(playing.view.turn?b:a,'move',{...cmd(playing),move:{key:'fold'}})).body
   assert.equal(folded.view.result.showdown,false)
   assert.ok(!folded.view.shown.some(Boolean))
+  assert.ok(folded.replay.shown.every(h=>h===null))
+  for(const [i,member] of [a,b].entries()){
+    const finish=(await send(member,'read',cmd(folded))).body
+    assertPrivate(finish,i)
+    assert.equal(finish.replay.seat,i)
+    assert.ok(finish.replay.shown.every(h=>h===null))
+    assert.deepEqual(replay(finish.replay,finish.record).frames.at(-1).result,finish.view.result)
+  }
   assert.equal((await send(a,'remove',{id},'friends')).status,200)
   assert.equal((await send(a,'next',cmd(folded))).body.error,'noRematch')
 })
@@ -185,6 +194,7 @@ test('両方式・2〜6人、実物の配札との照合・CPU更新・精算・
     for(let i=0;i<people;i++){
       const prior=await read(i)
       assertPrivate(prior,i)
+      assert.equal(prior.replay,undefined)
       assert.equal(prior.record.id,r.record.id)
       assert.equal(prior.record.bots,count-people)
       assert.equal(prior.record.delta,prior.view.result.delta[i])
@@ -231,4 +241,66 @@ test('部屋期限と旧クライアント。ゲーム選択から教材と復�
   const done=completeLesson('poker',[],lessons[0].id)
   assert.deepEqual(done.after,[lessons[0].id])
   assert.deepEqual(readDone('poker'),[])
+})
+
+test('途中を受信し損ねた本人にも終局時にだけ再生手順を返す。ゲストと第三者に返さない',async t=>{
+  const {send,stored}=setup(t)
+  const [a,b,c]=await Promise.all(['a','b','c'].map(async code=>{
+    const user={userId:'history-'+code}
+    const actor={user,...await actorFor(user)}
+    assert.equal((await send(actor,'start',{name:'本人'+code},'player')).status,200)
+    return actor
+  }))
+  for(const variant of ['draw','holdem']){
+    const members=variant==='draw'?[a,b]:[a,1]
+    const h=(await send(a,'create',{...opts,count:2,variant})).body
+    assert.equal(h.replay,undefined)
+    let s=(await send(members[1],'join',{code:h.code})).body
+    const original=(await stored(h.code)).match.hands
+    while(!s.game.outcome){
+      assert.equal(s.replay,undefined)
+      const {turn,stage,price,street}=s.view
+      const move=stage==='draw'?{key:'draw',cards:original[turn].slice(0,3)}:
+        {key:price===street[turn]?'check':'call'}
+      const res=await send(members[turn],'move',{...cmd(s),move})
+      assert.equal(res.status,200)
+      s=res.body
+    }
+    const outsider=await send(c,'read',cmd(s))
+    assert.equal(outsider.status,403)
+    assert.equal(outsider.body.replay,undefined)
+    const read=async member=>(await send(member,'read',cmd(s))).body
+    const both=await Promise.all(members.map(read))
+    for(const [i,packet] of both.entries()){
+      assertPrivate(packet,i)
+      if(typeof members[i]==='number'){
+        assert.equal(packet.replay,undefined)
+        continue
+      }
+      const {replay:tape,record,view}=packet
+      assert.deepEqual(tape.hand,original[i])
+      assert.equal(tape.seat,i)
+      assert.equal(tape.moves.length,view.log.length-2)
+      assert.equal(tape.shown[i],null)
+      assert.deepEqual(tape.shown[1-i],view.shown[1-i])
+      assert.deepEqual(tape.after,variant==='draw'?view.hand:undefined)
+      assert.ok(!JSON.stringify(tape).includes('本人'))
+      assert.deepEqual(replay(tape,record).frames.at(-1).result,view.result)
+      const entry=(key,data)=>({key:key+record.id,value:JSON.stringify(data),revision:0})
+      const save=entries=>send(members[i],'save',{entries},'player')
+      const summary=entry(resultPrefix,record),steps=entry(replayPrefix,tape)
+      assert.equal((await save([summary])).status,200)
+      assert.equal((await save([summary,steps])).status,200)
+      assert.equal((await save([steps])).status,200)
+      assert.equal((await save([entry(replayPrefix,{...tape,hands:original})])).status,400)
+      const rows=(await send(members[i],'load',{},'player')).body.entries.filter(e=>e.key.endsWith(record.id))
+      assert.equal(rows.length,2)
+      assert.equal(rows.find(e=>e.key===steps.key).value,steps.value)
+    }
+    assert.ok(!(await send(c,'load',{},'player')).body.entries.length)
+    s=(await send(a,'next',cmd(s))).body
+    assert.deepEqual(s.replay,both[0].replay)
+    assert.deepEqual((await read(a)).replay,both[0].replay)
+    assert.equal((await send(members[1],'next',cmd(s))).body.replay,undefined)
+  }
 })
