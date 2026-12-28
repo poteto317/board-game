@@ -6,6 +6,7 @@ import {usePlayer} from '../usePlayer'
 import {leaveNotice} from '../Guest'
 import {Notice} from '../Match'
 import {Modal} from '../Modal'
+import {WeaknessLink} from '../Weakness'
 import {Art} from '../Pieces'
 import {LevelPicker} from '../Solo'
 import type {useTable} from '../useTable'
@@ -94,6 +95,7 @@ export function PokerPanels({t}:PokerProps){
         <button className="link" onClick={()=>t.show('pk-learn')}><GraduationCap size={20}/>チュートリアル</button>
         <button className="link" onClick={()=>t.show('pk-guide')}><BookOpen size={18}/>遊び方</button>
         <button className="link" onClick={()=>t.show('pk-drill')}><Puzzle size={18}/>次の一手</button>
+        <WeaknessLink t={t} kind="poker" className="link"/>
         <RoleButton open={()=>t.show('pk-roles')}/>
       </div>
     </div>

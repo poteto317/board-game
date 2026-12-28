@@ -182,7 +182,7 @@ export function ResultBook({t}:{t:Table}){
     <p>{location.protocol==='file:'?'履歴を残すには、Web版で対局前にログインしてください。':'履歴を残すには、対局前にログインしてください。'}</p>
     {!t.active&&location.protocol!=='file:'&&<button className="primary" onClick={()=>t.show('account')}>ログイン</button>}
   </Modal>
-  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='daifugo'||kind==='poker'?null:kind==='mahjong'?
+  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='daifugo'?null:kind==='mahjong'?
     <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">

@@ -45,7 +45,7 @@ async function account(){
     await p.locator('.past-game.poker').last().waitFor()
     return p
   }
-  return {open,load:async()=>(await send({op:'load'})).entries}
+  return {open,ctx,tag,load:async()=>(await send({op:'load'})).entries}
 }
 
 async function solve(p,index,move){
@@ -60,6 +60,77 @@ async function solve(p,index,move){
   return (await sent).status()
 }
 
+async function inspect(p){
+  await tap(p.locator('.result-book'),'弱点分析')
+  const pack=p.locator('.weakness-dialog .pk-pack')
+  await pack.locator('[data-variant=holdem][data-checked="1"]').waitFor()
+  assert.match(await pack.locator('.pk-focus-summary').innerText(),/1ハンド[\s\S]*4\s*\/\s*4/)
+  return pack
+}
+async function scoped(p,blocked){
+  const pack=await inspect(p)
+  const summary=pack.locator('.pk-focus-summary')
+  if(blocked){
+    assert.match(await pack.innerText(),/練習記録.*1問.*除外/)
+    assert.equal(await pack.locator('[data-topic=pressure]').count(),0)
+    assert.match(await pack.locator('.pk-focus-other').innerText(),/大きな支払い/)
+    assert.match(await summary.innerText(),/未実施/)
+  }else{
+    assert.match(await summary.innerText(),/100%[\s\S]*1\s*\/\s*1/)
+    assert.equal(await pack.locator('[data-topic=pressure]').count(),1)
+  }
+  await tap(pack,'5カードドロー')
+  await pack.locator('[data-variant=draw][data-checked="1"]').waitFor()
+  assert.match(await summary.innerText(),/3\s*\/\s*3[\s\S]*100%[\s\S]*1\s*\/\s*1/)
+}
+
+// Render the two readers with one optimistic record. Hold its conflicting
+// response until both components are on screen, without exposing any
+// test entry point or accounts in the application build.
+async function lateConflict({ctx,tag}){
+  const {build}=await import('esbuild')
+  const p=await ctx.newPage()
+  p.on('pageerror',e=>errors.push(e.message))
+  const t=tables[0],result={...t.result,at:t.result.at-10}
+  const tape={...t,result}
+  assert.ok(replay(tape,result))
+  await p.route(url+'focus-fixture',r=>r.fulfill({contentType:'text/html',body:'<div id="root"></div>'}))
+  await p.goto(url+'focus-fixture')
+  const request=Promise.withResolvers(),resume=Promise.withResolvers()
+  await p.route(url+'api/player',async r=>{
+    const response=await r.fetch()
+    request.resolve(response.status())
+    await resume.promise
+    await r.fulfill({response})
+  })
+  const bundle=await build({stdin:{contents:`
+    import {createRoot} from 'react-dom/client'
+    import {openBook,activeBook} from './lib/player/book'
+    import {HandDrill} from './app/poker/Drill'
+    import {PokerPack} from './app/poker/Pack'
+    const tape=${JSON.stringify(tape)}
+    openBook({tag:${JSON.stringify(tag)},name:'テスト'},[
+      {key:'banbiyori-poker-v1-replay-'+tape.result.id,value:JSON.stringify(tape),revision:1}
+    ])
+    activeBook().write('banbiyori-poker-v1-result-'+tape.result.id,JSON.stringify(tape.result))
+    createRoot(document.getElementById('root')).render(<><PokerPack focus/><HandDrill record={tape.result} close={()=>{}}/></>)
+  `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',jsx:'automatic',
+    define:{'process.env.NODE_ENV':'"production"'}})
+  await p.addScriptTag({content:bundle.outputFiles[0].text})
+  try{
+    await p.locator('.pk-question').waitFor()
+    await p.locator('.pk-focus-summary').waitFor()
+    assert.match(await p.locator('.pk-focus').innerText(),/同期中.*暫定/)
+    assert.equal(await request.promise,409)
+  }finally{resume.resolve()}
+  await p.locator('.pk-drill [role=alert]').waitFor()
+  assert.match(await p.locator('.pk-drill').innerText(),/対戦記録の同期が競合/)
+  assert.doesNotMatch(await p.locator('.pk-drill').innerText(),/悪手候補はありません/)
+  assert.match(await p.locator('.pk-focus').innerText(),/同期の競合で1ハンド/)
+  assert.equal(await p.locator('.pk-category,.pk-focus-summary,.pk-question').count(),0)
+  await p.close()
+}
+
 try{
   const a=await account(),b=await account()
   const first=await a.open(),second=await a.open()
@@ -68,6 +139,13 @@ try{
   await second.getByText(/練習結果を保存できません/).waitFor()
   await tap(second.locator('.pk-drill'),'閉じる')
   assert.equal(await solve(second,1),200)
+  await tap(second.locator('.pk-drill'),'閉じる')
+  await scoped(second,true)
+  await scoped(await a.open(),false)
+  const separate=await inspect(await b.open())
+  assert.match(await separate.locator('.pk-focus-summary').innerText(),/未実施/)
+  assert.equal(await separate.locator('[data-topic=pressure]').count(),1)
+  await lateConflict(a)
   const saved=await a.load()
   for(const row of rows)assert.equal(saved.find(e=>e.key===row.key).value,row.value)
   for(const [i,step] of [24,3].entries()){
@@ -77,5 +155,5 @@ try{
   assert.equal(saved.length,6)
   assert.equal((await b.load()).length,4)
   assert.deepEqual(errors,[])
-  console.log('オンライン2方式・本人2番席・実際の同期API・別タブ競合・同じハンドの別人 OK')
+  console.log('オンライン2方式・本人2番席・実際の同期API・別タブ競合・同じハンドの別人・弱点の除外と復元 OK')
 }finally{await browser.close()}
