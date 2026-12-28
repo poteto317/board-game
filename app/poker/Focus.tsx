@@ -73,6 +73,12 @@ function Topics({report,choice,pick,begin}:Select&{report:FocusReport}){
   const available=report.groups.filter(g=>g.ordered.length)
   const other=report.groups.filter(g=>!g.ordered.length)
   const selected=choice===null?null:available.find(g=>g.topic===choice)??available[0]
+  function start(items:Exercise[]){
+    // Pin even the automatically expanded topic before the first save can
+    // reorder the list. Keep an explicitly collapsed list closed.
+    if(selected)pick(selected.topic)
+    begin(items)
+  }
   return <>
     {available.length>0&&<div className="pk-topics">
       <h3><Target size={19}/>{available[0].priority?'今のおすすめ順':'おさらい'}</h3>
@@ -86,12 +92,12 @@ function Topics({report,choice,pick,begin}:Select&{report:FocusReport}){
             </span>
             <ChevronDown size={19}/>
           </button>
-          {active&&<TopicBody group={g} begin={items=>{pick(g.topic);begin(items)}}/>}
+          {active&&<TopicBody group={g} begin={start}/>}
         </div>
       })}
       <div className="pk-mix">
-        <Launch title="まとめて練習" items={mix(report)} begin={begin}/>
-        <Launch title="再挑戦だけ" items={report.retry} begin={begin}/>
+        <Launch title="まとめて練習" items={mix(report)} begin={start}/>
+        <Launch title="再挑戦だけ" items={report.retry} begin={start}/>
       </div>
     </div>}
     {other.length>0&&<div className="pk-focus-other">
