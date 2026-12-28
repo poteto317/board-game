@@ -87,7 +87,7 @@ async function scoped(p,blocked){
 // Render the two readers with one optimistic record. Hold its conflicting
 // response until both components are on screen, without exposing any
 // test entry point or accounts in the application build.
-async function lateConflict({ctx,tag}){
+async function lateConflict({ctx,tag},other=false){
   const {build}=await import('esbuild')
   const p=await ctx.newPage()
   p.on('pageerror',e=>errors.push(e.message))
@@ -109,7 +109,12 @@ async function lateConflict({ctx,tag}){
     import {HandDrill} from './app/poker/Drill'
     import {PokerPack} from './app/poker/Pack'
     const tape=${JSON.stringify(tape)}
+    const good=${JSON.stringify(examples[5])}
     openBook({tag:${JSON.stringify(tag)},name:'テスト'},[
+      ...(${other}?[
+        {key:'banbiyori-poker-v1-result-'+good.result.id,value:JSON.stringify(good.result),revision:1},
+        {key:'banbiyori-poker-v1-replay-'+good.result.id,value:JSON.stringify(good),revision:1}
+      ]:[]),
       {key:'banbiyori-poker-v1-replay-'+tape.result.id,value:JSON.stringify(tape),revision:1}
     ])
     activeBook().write('banbiyori-poker-v1-result-'+tape.result.id,JSON.stringify(tape.result))
@@ -121,6 +126,7 @@ async function lateConflict({ctx,tag}){
     await p.locator('.pk-question').waitFor()
     await p.locator('.pk-focus-summary').waitFor()
     await p.locator('.pk-sets').waitFor()
+    if(other)await p.locator('.pk-pack').last().locator('[data-checked="2"]').waitFor()
     assert.match(await p.locator('.pk-focus').innerText(),/同期中.*暫定/)
     assert.equal(await request.promise,409)
   }finally{resume.resolve()}
@@ -128,8 +134,9 @@ async function lateConflict({ctx,tag}){
   assert.match(await p.locator('.pk-drill').innerText(),/対戦記録の同期が競合/)
   assert.doesNotMatch(await p.locator('.pk-drill').innerText(),/悪手候補はありません/)
   assert.match(await p.locator('.pk-focus').innerText(),/同期の競合で1ハンド/)
-  assert.equal(await p.locator('.pk-category,.pk-focus-summary,.pk-question,.pk-sets').count(),0)
-  assert.match(await p.locator('.pk-pack').last().innerText(),/同期.*競合/)
+  assert.equal(await p.locator('.pk-category,.pk-question,.pk-sets').count(),0)
+  assert.equal(await p.locator('.pk-focus-summary').count(),other?1:0)
+  assert.match(await p.locator('.pk-pack').last().locator('.pk-scan').innerText(),/同期の競合 1件/)
   await p.close()
 }
 
@@ -148,6 +155,7 @@ try{
   assert.match(await separate.locator('.pk-focus-summary').innerText(),/未実施/)
   assert.equal(await separate.locator('[data-topic=pressure]').count(),1)
   await lateConflict(a)
+  await lateConflict(a,true)
   const saved=await a.load()
   for(const row of rows)assert.equal(saved.find(e=>e.key===row.key).value,row.value)
   for(const [i,step] of [24,3].entries()){
