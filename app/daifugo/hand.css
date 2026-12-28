@@ -1,0 +1,90 @@
+/* Cards and choices use the same glyphs in the tutorial and at the table. */
+.df-face{
+  display:block;position:relative;width:clamp(50px,7vw,67px);aspect-ratio:70/92;
+  border-radius:9%;color:#192539;background:linear-gradient(145deg,#fff 32%,#fffaf0);
+  box-shadow:0 1px 1px #02131e45,0 3px 6px #06162d30,inset 0 0 0 1px #b8ac881f;
+  pointer-events:none;user-select:none
+}
+.df-face.red{color:#c83139}
+.df-face.wild{background:linear-gradient(145deg,#fffef8,#efeaff)}
+.df-face svg{display:block;width:100%;height:100%}
+.df-face.mini{width:clamp(32px,9vw,45px)}
+.df-cards,.df-hand,.df-choice-list,.df-example,.df-answers,.df-control-top,.df-actions{
+  display:flex;align-items:center;justify-content:center;gap:6px
+}
+.df-cards,.df-choice-list,.df-example,.df-hand,.df-answers{flex-wrap:wrap}
+.df-cards{gap:3px}
+.df-controls{
+  padding:12px clamp(9px,2vw,20px) 16px;margin-top:12px;border:1px solid var(--rim);border-radius:20px;
+  background:linear-gradient(115deg,#27293e,var(--panel))
+}
+.df-control-top{min-height:37px;gap:12px;padding-inline:4px}
+.df-control-top>b{color:#f2f1ff;font-size:1.05rem}
+.df-control-top small{margin-left:auto;color:#cfcee4;white-space:nowrap}
+.df-controls button.df-help{padding:5px 11px;gap:5px;min-height:38px;border-radius:20px;font-size:.86rem;font-weight:600}
+.df-help svg,.df-hint svg{color:#ffda89}
+.df-instructions,.df-hint,.df-warning{font-size:.94rem;line-height:1.55;margin:6px 4px 0;color:#dddff2;overflow-wrap:anywhere}
+.df-hint,.df-warning{padding:9px 12px;background:#42365f;border-radius:10px;color:#efe8ff}
+.df-hint svg{vertical-align:-3px;margin-right:7px}
+.df-warning{background:#552f3c;color:#ffdee5}
+.df-hand{gap:10px 7px;margin:15px auto 0}
+.df-hand:empty{margin:0}
+.df-hand button{position:relative;border-radius:9%;background:#181928}
+.df-hand button:disabled{opacity:1}
+.df-hand button:disabled .df-face{filter:brightness(.62) saturate(.64)}
+.df-table[data-stage=wait] .df-hand button:disabled .df-face{filter:brightness(.91)}
+.df-hand button[aria-pressed=true] .df-face{box-shadow:0 0 0 3px #74edc4,0 6px 15px #091f27b3}
+.df-hand button[aria-pressed=true]{transform:translateY(-4px)}
+.df-hand button i{
+  position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:19px;height:19px;
+  background:#72ecc1;color:#0b3633;border-radius:50%;box-shadow:0 1px 4px #0b363362
+}
+.df-hand button i svg{stroke-width:3}
+.df-actions{max-width:490px;margin:15px auto 0;gap:10px}
+.df-actions button{flex:1;min-width:0}
+.df-actions .df-undo{flex:0 0 50px;padding:7px}
+.df-actions .primary{flex:1.5}
+.df-actions [data-recommended=true]{outline:2px solid #91f8da;outline-offset:2px}
+.df-choice-list,.df-targets,.df-variants,.df-revolution,.df-controls .df-hint,.df-controls .df-warning{margin-top:13px}
+.df-choice-list,.df-variants{max-height:min(32vh,235px);overflow:auto;padding:5px}
+.df-choice-list>button{flex:0 0 auto;padding:3px;min-width:41px;font-size:1.02rem}
+.df-choice-list>button[aria-pressed=true]{box-shadow:0 0 0 1px #85f2d2,inset 0 0 0 2px #85f2d2}
+.df-variants>button,.df-targets>button{flex:1 0 auto;padding:7px 10px;font-size:.9rem;max-width:100%;overflow-wrap:anywhere}
+.df-revolution{display:flex;justify-content:center;align-items:center;gap:8px;cursor:pointer}
+.df-revolution input{width:22px;height:22px;accent-color:var(--lav)}
+.df-guide p,.df-lesson p{margin:8px 0 15px;font-size:.94rem}
+.df-guide h3{margin-top:14px}
+.df-guide button{width:100%;margin:4px 0}
+.df-example{margin:12px 0;border-radius:15px;padding:13px 4px;gap:8px;background:radial-gradient(ellipse at 50% 0%,#267e6a,#154a45)}
+.df-example small{color:#cdfff4}
+.df-answers{margin:12px 0;align-items:stretch}
+.df-answers button.sub{flex:1;padding:9px;min-height:70px}
+.df-answers button[aria-pressed=true]{background:#382535;box-shadow:inset 0 0 0 2px #feb194}
+.df-answers button[aria-pressed=true]:disabled{background:#17433f;box-shadow:inset 0 0 0 2px #89efce;opacity:1}
+.df-lesson .df-correct{color:#a4f5dd}
+@media(hover:hover){
+  .df-hand button[aria-pressed=false]:enabled:hover{box-shadow:0 0 0 2px #cbc3ff;transform:translateY(-2px)}
+}
+@media(max-width:700px){
+  .df-hand{gap:9px 6px}
+  .df-hand .df-face{width:clamp(41px,11.6vw,53px)}
+  .df-pile .df-face{width:clamp(40px,11.8vw,52px)}
+  .df-controls{padding:9px 9px 13px;margin-top:9px}
+  .df-control-top{gap:7px}
+  .df-control-top b{font-size:.97rem}
+  .df-control-top small,.df-instructions,.df-hint,.df-warning{font-size:.85rem}
+  .df-actions button{padding:8px;min-height:48px}
+  .df-actions{gap:8px}
+  .df-actions .df-undo{flex-basis:45px}
+  .df-example{gap:4px}
+}
+@media(max-width:370px){
+  .df-hand{gap:8px 5px}
+  .df-hand .df-face{width:calc((100vw - 69px) / 6)}
+  .df-instructions,.df-hint,.df-warning{font-size:.81rem}
+  .df-face.mini{width:29px}
+  .df-controls button.df-help{padding-inline:7px;font-size:.8rem}
+  .df-control-top{gap:4px}
+  .df-control-top b{font-size:.9rem}
+  .df-control-top small{font-size:.78rem}
+}
