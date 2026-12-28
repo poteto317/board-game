@@ -26,6 +26,7 @@
 @import "./poker/replay.css";
 @import "./poker/drill.css";
 @import "./poker/focus.css";
+@import "./hockey/hockey.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
