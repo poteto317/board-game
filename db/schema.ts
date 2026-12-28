@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm'
 import { integer, sqliteTable, text, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 export const rooms = sqliteTable('rooms', {
@@ -61,3 +62,19 @@ export const pushDevices = sqliteTable('push_devices', {
   invites: integer('invites').notNull(),
   updated: integer('updated').notNull(),
 }, table => [index('push_devices_owner').on(table.owner,table.updated)])
+
+// A reservation counts even when the request fails or the player deletes the image.
+export const jigsawArt = sqliteTable('jigsaw_art', {
+  owner: text('owner').notNull(),
+  id: text('id').notNull(),
+  created: integer('created').notNull(),
+  subject: text('subject'),
+  style: text('style'),
+  state: text('state').notNull(),
+  jpeg: text('jpeg'),
+}, table => [
+  primaryKey({columns:[table.owner,table.id]}),
+  index('jigsaw_created').on(table.created,table.owner),
+  index('jigsaw_owner_state').on(table.owner,table.state,table.created),
+  index('jigsaw_cleanup').on(table.created).where(sql`${table.state}<>'ready'`),
+])
