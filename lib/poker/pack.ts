@@ -1,11 +1,22 @@
-import {exercises,type Exercise} from './drill.ts'
+import type {Exercise} from './drill.ts'
 import {readReplay,storedReplay,type PokerResult} from './records.ts'
 import {analyze} from './review.ts'
+import {handTopics,type HandTopics} from './topics.ts'
 
-export type Batch={checked:number;missing:number;failed:number;analysisFailed:number;items:Exercise[]}
+export type Batch={checked:number;missing:number;failed:number;analysisFailed:number;items:Exercise[];hands:HandTopics[]}
+
+export const emptyBatch:Batch={checked:0,missing:0,failed:0,analysisFailed:0,items:[],hands:[]}
+
+export function joinBatches(base:Batch,page:Batch):Batch{
+  return {
+    checked:base.checked+page.checked,missing:base.missing+page.missing,
+    failed:base.failed+page.failed,analysisFailed:base.analysisFailed+page.analysisFailed,
+    items:base.items.concat(page.items),hands:base.hands.concat(page.hands)
+  }
+}
 
 export function* scan(rows:PokerResult[],emit:(batch:Batch)=>void,inspect=analyze):Generator<void,void>{
-  let items:Exercise[]=[]
+  let items:Exercise[]=[],hands:HandTopics[]=[]
   let checked=0,missing=0,failed=0,analysisFailed=0
   for(const record of rows){
     let game
@@ -19,11 +30,13 @@ export function* scan(rows:PokerResult[],emit:(batch:Batch)=>void,inspect=analyz
     if(game){
       try{
         const findings=yield* inspect(game)
-        items=items.concat(exercises(record,game,findings))
+        const hand=handTopics(record,game,findings)
+        hands=hands.concat(hand)
+        items=items.concat(hand.spots.map(s=>s.item))
       }catch{analysisFailed++}
     }
     // A round already opened from a previous snapshot must stay fixed.
-    emit({checked:++checked,missing,failed,analysisFailed,items})
+    emit({checked:++checked,missing,failed,analysisFailed,items,hands})
     yield
   }
 }
