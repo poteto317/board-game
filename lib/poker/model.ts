@@ -17,7 +17,7 @@ export type Position={
   price:number;lastRaise:number;acted:(number|null)[];folded:boolean[];exchanged:boolean[]
   board:number[];log:Entry[];result?:Result
 }
-export type Round=Position&{hands:number[][];deck:number[];discard:number[]}
+export type Round=Position&{hands:number[][];deck:number[];discard:number[];beforeDraw?:(number[]|null)[]}
 
 export class InvalidMove extends Error{}
 export function requireMove(test:unknown):asserts test{
