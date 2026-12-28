@@ -2,7 +2,7 @@ import {useEffect,useState,type ReactNode} from 'react'
 import {createPortal} from 'react-dom'
 import {CircleCheck,Puzzle,RotateCcw} from 'lucide-react'
 import {scan,type Batch} from '../../lib/poker/pack'
-import {visitFailed} from '../../lib/poker/practice'
+import {handConflict,visitFailed} from '../../lib/poker/practice'
 import type {PokerResult} from '../../lib/poker/records'
 import {Modal} from '../Modal'
 import {usePlayer} from '../usePlayer'
@@ -16,9 +16,13 @@ function Frame({children,close}:Close&{children:ReactNode}){
 }
 
 export function HandDrill({record,close}:Close&{record:PokerResult}){
+  usePlayer()
   const [batch,set]=useState<Batch>()
   const [failed,fail]=useState(false)
   useEffect(()=>schedule(scan([record],set),()=>{},()=>fail(true)),[record])
+  if(batch?.conflicts||handConflict(record.id))return <Frame close={close}>
+    <p className="pk-empty" role="alert">対戦記録の同期が競合しました。画面を読み込み直してください。</p>
+  </Frame>
   if(batch?.items.length)return <PokerRound items={batch.items} close={close}/>
   return <Frame close={close}>
     <div className="pk-empty" role="status">
