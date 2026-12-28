@@ -1,23 +1,23 @@
-import {levels,type Level} from '../cpu/level.ts'
+import type {Level} from '../cpu/level.ts'
 import {activeBook} from '../player/book.ts'
 import type {Entry} from '../player/identity.ts'
-import type {Finish} from '../results.ts'
-import {chips,validCount,validVariant,type Variant} from './model.ts'
+import {replay,validTape,type Tape} from './replay.ts'
+import {sameResult,validResult as valid,type PokerResult} from './result.ts'
 
-export type PokerResult=Finish&{
-  mode:'cpu'|'online';variant:Variant;count:number;level:Level;delta:number;bots?:number
-}
+export type {PokerResult} from './result.ts'
 export const resultPrefix='banbiyori-poker-v1-result-'
-function valid(data:unknown):data is PokerResult{
-  const r=data as PokerResult
-  return !!r&&typeof r.id==='string'&&/^[0-9a-f]{32}$/.test(r.id)&&Number.isSafeInteger(r.at)&&
-    r.at>0&&r.at<=8640000000000000&&(r.mode==='cpu'||r.mode==='online')&&
-    validVariant(r.variant)&&validCount(r.count)&&levels.includes(r.level)&&
-    // No opponent can cover more than the winner's stake. An unmatched
-    // excess is returned, so at most half the table's chips can be lost.
-    Number.isInteger(r.delta)&&r.delta<=(r.count-1)*chips&&r.delta>=-r.count*chips/2&&
-    (r.bots===undefined||r.mode==='online'&&Number.isInteger(r.bots)&&r.bots>=0&&r.bots<=r.count-2)&&
-    Object.keys(r).every(k=>['id','at','mode','variant','count','level','delta','bots'].includes(k))
+export const replayPrefix='banbiyori-poker-v1-replay-'
+const limit=32768
+export function replaySummary(value:string|null):PokerResult|null{
+  if(typeof value!=='string'||value.length>limit)return null
+  try{
+    const tape:unknown=JSON.parse(value)
+    return validTape(tape)?tape.result:null
+  }catch{return null}
+}
+export function validReplayEntry(e:Entry){
+  const result=e.revision===0&&replaySummary(e.value)
+  return !!result&&e.key===replayPrefix+result.id
 }
 export function validPokerEntry(e:Entry){
   if(e.revision!==0||typeof e.value!=='string'||e.value.length>512)return false
@@ -26,12 +26,47 @@ export function validPokerEntry(e:Entry){
     return valid(r)&&e.key===resultPrefix+r.id
   }catch{return false}
 }
-export function recordResult(r:PokerResult){
+function matches(raw:string,r:PokerResult){
+  try{
+    const previous=JSON.parse(raw)
+    return valid(previous)&&sameResult(previous,r)
+  }catch{return false}
+}
+
+// Only for entries already validated by validReplayEntry. Use the same
+// comparison for the server-side write and the owner's history.
+export function replayRequirement(e:Entry){
+  if(!e.key.startsWith(replayPrefix))return
+  const {result}=JSON.parse(e.value!) as Tape
+  return {key:resultPrefix+result.id,matches:(raw:string)=>matches(raw,result)}
+}
+
+// Keep legacy scores independently readable. A tab that only has the
+// score can be joined by a newer one with a complete, identical record.
+export function recordResult(r:PokerResult,tape?:Tape){
   const book=activeBook()
   if(!book)return true
   if(!valid(r))return false
-  const key=resultPrefix+r.id
-  return !!book.read(key)||book.write(key,JSON.stringify(r))
+  const key=resultPrefix+r.id,old=book.read(key)
+  if(old===null?!book.write(key,JSON.stringify(r)):!matches(old,r))return false
+  if(tape===undefined)return true
+  if(!validTape(tape,r))return false
+  const replayKey=replayPrefix+r.id,value=JSON.stringify(tape)
+  const previous=book.read(replayKey)
+  return value.length<=limit&&(previous===null?book.write(replayKey,value):previous===value)
+}
+
+export function storedReplay(id:string){
+  return activeBook()?.read(replayPrefix+id)??null
+}
+
+export function readReplay(r:PokerResult){
+  const book=activeBook()
+  const summary=book?.read(resultPrefix+r.id)
+  if(!summary||!matches(summary,r))return null
+  const value=storedReplay(r.id)
+  if(!value||value.length>limit)return null
+  try{return replay(JSON.parse(value),r)}catch{return null}
 }
 export function readResults():PokerResult[]{
   const book=activeBook()

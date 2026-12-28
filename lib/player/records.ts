@@ -1,4 +1,4 @@
-import {validPokerEntry,resultPrefix as pokerPrefix} from '../poker/records.ts'
+import {validPokerEntry,validReplayEntry,replayPrefix,resultPrefix as pokerPrefix} from '../poker/records.ts'
 import {validDaifugoEntry,dfPrefix} from '../daifugo/records.ts'
 import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
 import {validId} from '../friends/types.ts'
@@ -11,6 +11,7 @@ import {parseJournal} from '../training/daily.ts'
 import {suspendedKey,validSave} from './suspended.ts'
 import type {Entry} from './identity.ts'
 
+export {replayRequirement as prerequisite} from '../poker/records.ts'
 export const resultPrefix='banbiyori-result-v1-'
 const question=/^banbiyori-drill-(stats-)?v1-[a-f0-9]{32}-[01]-\d{1,9}$/
 const kinds='(?:reversi|chess|gomoku|go|shogi)'
@@ -24,6 +25,7 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(replayPrefix))return validReplayEntry(item)
   if(key.startsWith(pokerPrefix))return validPokerEntry(item)
   if(key.startsWith(dfPrefix))return validDaifugoEntry(item)
   if(key.startsWith(mahjongPrefix))return mahjongEntry(item)
