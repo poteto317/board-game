@@ -98,22 +98,15 @@ function rails(p:Body,x0:number,y0:number,hit?:Hit){
 
 const reach=padR+puckR
 
-// Projecting one contact onto the other would bury the puck in the
-// first mallet. Check both orders before moving either player.
-function presses(p:Body,a:Body,b:Body){
-  const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy)
-  if(d>=reach||!d)return false
-  const x=clamp(a.x+dx*reach/d,puckR,W-puckR)
-  return Math.hypot(x-b.x,a.y+dy*reach/d-b.y)<reach
-}
-
-// First intersection of a short movement with the contact circle.
-// The bodies start outside the circle and cannot cross its diameter.
+// Even if the endpoint is outside, the segment may pass just inside
+// the circle before another collision shortens this step.
 function approachFraction(x:number,y:number,dx:number,dy:number){
-  if((x+dx)**2+(y+dy)**2>=reach**2)return 1
-  const a=dx*dx+dy*dy,b=x*dx+y*dy,c=x*x+y*y-reach**2
-  if(c<=0||a===0)return 0
-  return clamp(c/(-b+Math.sqrt(Math.max(0,b*b-a*c))),0,1)
+  const b=x*dx+y*dy
+  if(b>=0)return 1
+  const c=x*x+y*y-reach**2
+  if(c<=0)return 0
+  const disc=b*b-(dx*dx+dy*dy)*c
+  return disc<=0?1:Math.min(1,c/(-b+Math.sqrt(disc)))
 }
 
 function freeTravel(p:Point,x0:number,y0:number,pad:Body){
@@ -130,29 +123,45 @@ function stopAtPuck(p:Point,pad:Body){
 }
 
 function pinch(p:Body,blue:Body,red:Body,x0:number,y0:number,hit?:Hit){
-  if(blue.y-red.y>=2*reach)return false
-  if(!presses(p,blue,red)&&!presses(p,red,blue))return false
-  // At the puck's current x, split the pressure equally. Pad centers
-  // stay on their own sides. Any excess travel goes back to the pads.
-  const span=(pad:Body)=>Math.sqrt(Math.max(0,reach**2-(p.x-pad.x)**2))
-  const bottom=span(blue),top=span(red)
-  const middle=(blue.y-bottom+red.y+top)/2
-  const travel=Math.sqrt(Math.max(0,(puckSpeed*dt)**2-(p.x-x0)**2))
-  p.y=clamp(middle,y0-travel,y0+travel)
-  // The vertical motion is constrained. Both impacts can still send
-  // the puck out sideways, using the same incoming velocity for each.
-  function push(pad:Body,y:number){
-    const distanceBefore=Math.hypot(x0-pad.x+pad.vx*dt,y0-pad.y+pad.vy*dt)
-    pad.y=y
-    const nx=(p.x-pad.x)/reach,ny=(p.y-pad.y)/reach
-    if(nx*nx+ny*ny>1+1e-8)return 0
-    const force=(pad.vx-p.vx)*nx+(pad.vy-p.vy)*ny
-    if(force<=0)return 0
-    if(distanceBefore>reach+1e-6)hit?.(p.x-nx*puckR,p.y-ny*puckR,force,'pad')
-    return nx*force
+  // A rail can redirect a correction into the opposite pad. Include
+  // every pad within one step of contact before resolving either one.
+  const near=reach+(playerSpeed+puckSpeed)*dt
+  if(blue.y-red.y>2*near)return false
+  const db=Math.hypot(p.x-blue.x,p.y-blue.y),dr=Math.hypot(p.x-red.x,p.y-red.y)
+  if(Math.min(db,dr)>=reach||Math.max(db,dr)>near)return false
+  // Pressing from opposite halves centers the puck between the two
+  // leading edges, within the remaining distance of this time step.
+  if(db+dr<2*reach&&blue.vy<0&&red.vy>0){
+    const span=(pad:Body)=>Math.sqrt(Math.max(0,reach**2-(p.x-pad.x)**2))
+    const mid=(blue.y-span(blue)+red.y+span(red))/2
+    const travel=Math.sqrt(Math.max(0,(puckSpeed*dt)**2-(p.x-x0)**2))
+    p.y=clamp(mid,y0-travel,y0+travel)
   }
-  p.vx+=push(blue,Math.max(blue.y,p.y+bottom))+push(red,Math.min(red.y,p.y-top))
-  p.vy=(p.y-y0)/dt
+  // Back up the puck before either starting position is invaded. Then
+  // let each player advance only up to that point, on the original path.
+  const t=Math.min(freeTravel(p,x0,y0,blue),freeTravel(p,x0,y0,red))
+  p.x=x0+(p.x-x0)*t
+  p.y=y0+(p.y-y0)*t
+  function pressure(pad:Body){
+    const before=Math.hypot(x0-pad.x+pad.vx*dt,y0-pad.y+pad.vy*dt)
+    const {vx,vy}=pad
+    stopAtPuck(p,pad)
+    const nx=(p.x-pad.x)/reach,ny=(p.y-pad.y)/reach
+    if(nx*nx+ny*ny>1+1e-8)return null
+    const force=Math.max(0,(vx-p.vx)*nx+(vy-p.vy)*ny)
+    if(force&&before>reach+1e-6)hit?.(p.x-nx*puckR,p.y-ny*puckR,force,'pad')
+    return {x:nx*force,y:ny*force}
+  }
+  const a=pressure(blue),b=pressure(red)
+  if(a&&b){
+    // Opposing pads constrain the vertical motion. Off-center hits
+    // still have a lateral impulse that can release the puck.
+    p.vx+=a.x+b.x
+    p.vy=(blue.vy+red.vy)/2
+  }else{
+    const impulse=a??b
+    if(impulse){p.vx+=1.87*impulse.x;p.vy+=1.87*impulse.y}
+  }
   return true
 }
 
