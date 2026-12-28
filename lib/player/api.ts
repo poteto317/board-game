@@ -1,6 +1,6 @@
 import {nameFor,profileHeader,type Entry} from './identity.ts'
 import {actorFor,allowedOrigin,privateReply,problem,readCard,readPayload,type Actor} from './access.ts'
-import {validEntry} from './records.ts'
+import {prerequisite,validEntry} from './records.ts'
 
 const maxRequest=750000
 const readLimit=48
@@ -34,19 +34,39 @@ async function readPage(db:D1Database,owner:string,after:string){
 async function save(db:D1Database,owner:string,entries:Entry[]){
   if(!Array.isArray(entries)||entries.length<1||entries.length>12||!entries.every(validEntry)||
     new Set(entries.map(e=>e.key)).size!==entries.length)return problem('invalid',400)
-  const writes=entries.map(({key,value,revision})=>revision===0?
-    db.prepare('INSERT OR IGNORE INTO player_records (owner,key,value,revision) VALUES (?,?,?,1)')
-      .bind(owner,key,value):
-    db.prepare('UPDATE player_records SET value=?,revision=revision+1 WHERE owner=? AND key=? AND revision=?')
-      .bind(value,owner,key,revision))
-  const responses=await db.batch(writes)
-  const saved=responses.map(r=>r.meta.changes===1)
-  for(const [i,updated] of saved.entries()){
-    if(updated)continue
-    const e=entries[i]
+  const saved=entries.map(()=>false)
+  const writes:{index:number;statement:D1PreparedStatement}[]=[]
+  const items=entries.map((e,index)=>({...e,index,needs:prerequisite(e)}))
+  // Insert independent records first, even if a client sends a replay
+  // before its score. Keep acknowledgments in the original order.
+  items.sort((a,b)=>Number(!!a.needs)-Number(!!b.needs))
+  for(const {key,value,revision,index,needs} of items){
+    if(needs){
+      const score=entries.find(e=>e.key===needs.key)??
+        await db.prepare('SELECT value FROM player_records WHERE owner=? AND key=?').bind(owner,needs.key).first<Entry>()
+      if(!score?.value||!needs.matches(score.value))continue
+      // A competing tab could have inserted another score since validation.
+      // Check the actual owner and validated value inside the same batch.
+      const statement=db.prepare('INSERT OR IGNORE INTO player_records (owner,key,value,revision) '+
+        'SELECT ?,?,?,1 FROM player_records WHERE owner=? AND key=? AND value=?')
+        .bind(owner,key,value,owner,needs.key,score.value)
+      writes.push({index,statement})
+      continue
+    }
+    const statement=revision===0?
+      db.prepare('INSERT OR IGNORE INTO player_records (owner,key,value,revision) VALUES (?,?,?,1)')
+        .bind(owner,key,value):
+      db.prepare('UPDATE player_records SET value=?,revision=revision+1 WHERE owner=? AND key=? AND revision=?')
+        .bind(value,owner,key,revision)
+    writes.push({index,statement})
+  }
+  const responses=writes.length?await db.batch(writes.map(w=>w.statement)):[]
+  for(const [i,{index}] of writes.entries()){
+    if(responses[i].meta.changes===1){saved[index]=true;continue}
+    const e=entries[index]
     const row=await db.prepare('SELECT revision,value FROM player_records WHERE owner=? AND key=?')
       .bind(owner,e.key).first<Entry>()
-    saved[i]=!!row&&row.revision===e.revision+1&&row.value===e.value
+    saved[index]=!!row&&row.revision===e.revision+1&&row.value===e.value
   }
   return privateReply({saved},saved.every(Boolean)?200:409)
 }
