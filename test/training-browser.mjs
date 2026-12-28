@@ -88,7 +88,8 @@ try{
   await seed([...records,clean,old,shared])
   await click('.weakness-open')
   await $('.training .result-game').first().waitFor()
-  assert.equal(await $('.training .result-game').count(),6)
+  assert.deepEqual((await $('.training .result-game').evaluateAll(items=>items.map(b=>b.getAttribute('aria-label')))).sort(),
+    ['オセロ','チェス','五目並べ','囲碁','将棋','麻雀','ポーカー'].sort())
   const before=await original()
   for(const r of records)assert.deepEqual(JSON.parse(before['banbiyori-result-v1-'+r.id]),JSON.parse(JSON.stringify(r)))
   for(const r of records){

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {browser,memberDevice,button,tap,bounds,errors,has,remote,wk} from './mahjong-browser-tools.mjs'
+import {browser,device,memberDevice,button,tap,bounds,errors,has,remote,wk} from './mahjong-browser-tools.mjs'
 import {examples,rows} from './poker-history-scenes.mjs'
 import {startTry} from '../lib/training/track.ts'
 
@@ -237,12 +237,128 @@ async function snapshot(p){
   await p.context().close()
 }
 
+async function home(p){
+  await tap(p,'弱点分析')
+  const shelf=p.locator('.weakness-dialog')
+  await shelf.waitFor()
+  assert.equal(await shelf.locator('.result-game.poker').count(),1)
+  await tap(shelf,'ポーカー')
+  await shelf.locator('.pk-focus,.pk-example').first().waitFor()
+  assert.equal(await shelf.locator('.trend-tabs,.training-about').count(),0)
+  return shelf
+}
+async function viaMenu(p){
+  await p.locator('.game-card.poker').click()
+  const menu=p.locator('.modes.poker')
+  await menu.waitFor()
+  assert.equal(await menu.locator('.mode-list button').count(),5)
+  await bounds(p,'pk-focus-'+width+'-menu')
+  await tap(menu,'弱点分析')
+  const shelf=p.locator('.weakness-dialog')
+  await shelf.locator('.result-game.poker[aria-pressed=true]').waitFor()
+  return shelf
+}
+async function entrances(p){
+  await load(p,data)
+  const shelf=await home(p)
+  const pack=packOf(p)
+  await ready(pack,'holdem',6)
+  await screen(p,'home')
+  await tap(shelf,'チェス')
+  await tap(shelf,'改善グラフ')
+  assert.equal(await button(shelf,'ポーカー').count(),0)
+  await tap(shelf,'今日の練習')
+  assert.equal(await button(shelf,'ポーカー').count(),0)
+  await tap(shelf,'弱点と練習')
+  await tap(shelf,'ポーカー')
+  await ready(pack,'holdem',6)
+  await tap(shelf,'閉じる')
+  await viaMenu(p)
+  await ready(pack,'holdem',6)
+  await tap(section(pack,'pressure'),'重点練習')
+  await question(p,24)
+  await exit(p)
+  await tap(shelf,'閉じる')
+  await p.locator('.modes.poker').waitFor()
+  await tap(p.locator('dialog[open]').last(),'閉じる')
+  await tap(p,'対戦成績')
+  const results=p.locator('.result-book')
+  await tap(results,'ポーカー')
+  await bounds(p,'pk-focus-'+width+'-results')
+  await tap(results,'弱点分析')
+  await ready(pack,'holdem',6)
+  await tap(shelf,'閉じる')
+  await results.locator('.result-game.poker[aria-pressed=true]').waitFor()
+  await load(p,[...hand(0),...hand(1)].map(r=>r.key.endsWith(examples[1].result.id)?
+    {...r,value:r.value.replace(String(examples[1].result.at),String(examples[0].result.at+20))}:r))
+  await home(p)
+  await ready(pack,'draw',1)
+  assert.match(await pack.locator('.pk-focus-summary').innerText(),/1ハンド[\s\S]*3\s*\/\s*3/)
+  await p.context().close()
+}
+
+async function guest(p){
+  const stored=()=>p.evaluate(()=>Object.keys(localStorage).filter(k=>/poker|drill|result|focus/.test(k)))
+  assert.deepEqual(await stored(),[])
+  const shelf=await home(p)
+  const pack=packOf(p)
+  assert.match(await pack.innerText(),/ログイン/)
+  assert.equal(await pack.locator('.pk-focus-summary,.pk-category').count(),0)
+  await screen(p,'guest')
+  const quiz=p.locator('.pk-drill')
+  await tap(pack,'例題を解く')
+  await quiz.locator('[data-action=call]').click()
+  await tap(quiz,'答える')
+  await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
+  await exit(p)
+  await tap(shelf,'閉じる')
+  await viaMenu(p)
+  await tap(pack,'5カードドロー')
+  await tap(pack,'例題を解く')
+  await tap(quiz,'♣4を交換')
+  await tap(quiz,'答える')
+  await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
+  await exit(p)
+  await tap(shelf,'閉じる')
+  assert.deepEqual(await stored(),[])
+  await p.context().close()
+}
+
+async function retrySave(p){
+  await load(p,data)
+  await p.evaluate(()=>{window.failTestSave=true})
+  await home(p)
+  const pack=packOf(p)
+  await ready(pack,'holdem',6)
+  await tap(section(pack,'pressure'),'重点練習')
+  await question(p,24)
+  const quiz=p.locator('.pk-drill')
+  await tap(quiz,'答えを見る')
+  await quiz.locator('.pk-feedback').waitFor()
+  await exit(p)
+  await pack.getByText(/保存できていません.*暫定/).waitFor()
+  assert.equal(await p.evaluate(k=>JSON.parse(testBook.getItem(k)).reveal,progress(0,24).key),0)
+  await p.evaluate(()=>{window.failTestSave=false})
+  await pack.locator('.pk-focus [role=status]').waitFor({state:'detached'})
+  assert.equal(await p.evaluate(k=>JSON.parse(testBook.getItem(k)).reveal,progress(0,24).key),1)
+  await p.context().close()
+}
+
 try{
-  assert.ok(!remote)
-  await report(await memberDevice(width,height))
-  await exclusions(await memberDevice(width,height))
-  await cumulative(await memberDevice(width,height))
-  await snapshot(await memberDevice(width,height))
+  const member=!remote&&!has('guest')&&!process.argv.some(a=>a.endsWith('.html'))
+  if(!has('pack')){
+    if(member){
+      await entrances(await memberDevice(width,height))
+      await retrySave(await memberDevice(width,height))
+    }
+    await guest(await device(width,height))
+  }
+  if(member){
+    await report(await memberDevice(width,height))
+    await exclusions(await memberDevice(width,height))
+    await cumulative(await memberDevice(width,height))
+    await snapshot(await memberDevice(width,height))
+  }
   assert.deepEqual(errors,[])
   console.log('ポーカーの弱点分析 OK',width,wk?'WebKit':'Chrome')
 }finally{await browser.close()}

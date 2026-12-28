@@ -14,16 +14,18 @@ import {Round,timeLabel} from './DrillPlay'
 import {FocusReport} from './FocusReport'
 import {TrendReport} from './TrendReport'
 import type {Scope} from '../lib/training/trends'
+import {PokerPack} from './poker/Pack'
 import {StudyGames} from './StudyGames'
 import {useDrills,type ChosenSeats} from './useDrills'
 import type {useTable} from './useTable'
 
 type Table=ReturnType<typeof useTable>
-type Props={t:Table;kind?:Kind}
-export function WeaknessLink({t,kind,onClose}:Props&{onClose?:()=>void}){
+type StudyKind=Kind|'poker'
+type Props={t:Table;kind?:StudyKind}
+export function WeaknessLink({t,kind,onClose,className='weakness-link'}:Props&{onClose?:()=>void;className?:string}){
   const [active,show]=useState(false)
   return <>
-    <button className="weakness-link" onClick={()=>show(true)}><Target size={17}/>弱点分析</button>
+    <button className={className} onClick={()=>show(true)}><Target size={17}/>弱点分析</button>
     {active&&<Weakness t={t} kind={kind} close={()=>{show(false);onClose?.()}}/>}
   </>
 }
@@ -44,14 +46,16 @@ function Library({t,kind:initial,scope,view}:Props&Mode){
   const daily=scope==='daily'
   const graph=!!scope&&!daily
   const [records]=useState(()=>t.results.rows.filter(eligible))
-  const [kind,choose]=useState<Kind>(()=>initial??(daily?lastDailyGame():undefined)??records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
+  const [kind,choose]=useState<StudyKind>(()=>initial??(daily?lastDailyGame():undefined)??records.find(r=>r.mode!=='shared')?.kind??records[0]?.kind??games[0])
   function game(next:Kind){
     if(next!==kind&&graph)view('all')
     choose(next)
   }
   const current=useMemo(()=>records.filter(r=>r.kind===kind),[records,kind])
   return <div className={'drill-library training '+kind}>
-    <StudyGames mahjong={()=>t.show(daily?'mj-daily':'mj-study')} kind={kind} choose={game} date={daily?date:undefined}/>
+    <StudyGames mahjong={()=>t.show(daily?'mj-daily':'mj-study')} kind={kind} choose={game}
+      date={daily?date:undefined} poker={scope?undefined:()=>choose('poker')}/>
+    {kind==='poker'?<PokerPack focus/>:<>
     <div className="trend-tabs" role="group" aria-label="分析の表示">
       <button aria-pressed={!scope} onClick={()=>view(undefined)}><Target size={18}/>弱点と練習</button>
       <button className="trend-open" aria-pressed={graph} onClick={()=>view(graph?scope:'all')}><ChartSpline size={18}/>改善グラフ</button>
@@ -67,6 +71,7 @@ function Library({t,kind:initial,scope,view}:Props&Mode){
       <p>今日の練習はゲームごとに作り、端末の日付が変わると更新します。目標は正解まで解いた問題数です。ヒントや解き直しでも正解すれば達成に近づきます。同じ問題は1日1問分です。</p>
       <p>分析はCPUの短い先読みによる目安です。問題を解いても対戦成績は変わりません。</p>
     </details>
+    </>}
   </div>
 }
 
