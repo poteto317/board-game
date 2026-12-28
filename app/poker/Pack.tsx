@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useState} from 'react'
 import {BookOpen,ChevronDown,ListChecks,Play,Target} from 'lucide-react'
+import {focusReport} from '../../lib/poker/focus'
 import {variants,type Variant} from '../../lib/poker/model'
 import {availableBatch,emptyBatch,joinBatches,scan,scanIssue,type Batch} from '../../lib/poker/pack'
 import {practiceSets} from '../../lib/poker/practice'
@@ -76,6 +77,10 @@ function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];foc
   const player=usePlayer()
   const {current:scanned,running,failed,more}=useBatch(rows)
   const current=focus?scanned:availableBatch(scanned)
+  // The progress line and the analysis must describe the same hands,
+  // including sync conflicts that arrived after scanning.
+  const report=focus?focusReport(current.hands,variant):undefined
+  const conflicts=current.conflicts+(report?.conflicts??0)
   const {checked,missing}=current
   const [round,start]=useState<Source[]>()
   const [filter,select]=useState<Filter>('todo')
@@ -89,13 +94,13 @@ function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];foc
       </div>
       <progress value={checked} max={rows.length} aria-label="対戦履歴の確認状況"/>
       {missing>0&&<span>成績のみ {missing}件</span>}
-      {current.conflicts>0&&<span>同期の競合 {current.conflicts}件</span>}
+      {conflicts>0&&<span>同期の競合 {conflicts}件</span>}
       {current.failed>0&&<span>読み込めない記録 {current.failed}件</span>}
       {current.analysisFailed>0&&<span>分析できない対戦 {current.analysisFailed}件</span>}
       {!running&&!failed&&rest>0&&<button onClick={()=>more()}>さらに調べる<ChevronDown size={17}/></button>}
       {!running&&!failed&&rest>pageSize&&<button onClick={()=>more(true)}>残りをすべて調べる</button>}
     </div>:<p>{player?'この遊び方の対戦履歴がありません。':'ログインすると、自分の対戦から練習できます。'}</p>}
-    {focus?<PokerFocus batch={current} variant={variant} partial={!done} choice={choice} pick={pick} begin={start}/>:
+    {report?<PokerFocus batch={current} report={report} partial={!done} choice={choice} pick={pick} begin={start}/>:
       rows.length>0&&<PracticeSets batch={current} partial={!done} filter={filter} select={select} start={start}/>}
     <button className="pk-example" onClick={()=>start([{example:variant}])} aria-label="例題を解く">
       <BookOpen size={19}/>例題を解く<small>記録に残りません</small>
