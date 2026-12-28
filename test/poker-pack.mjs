@@ -4,7 +4,7 @@ import {activeBook,openBook} from '../lib/player/book.ts'
 import {grade} from '../lib/poker/drill.ts'
 import {example} from '../lib/poker/examples.ts'
 import {analyze} from '../lib/poker/review.ts'
-import {scan,joinBatches} from '../lib/poker/pack.ts'
+import {scan,joinBatches,scanIssue,emptyBatch} from '../lib/poker/pack.ts'
 import {readResults,readReplay,recordResult} from '../lib/poker/records.ts'
 import {examples,rows} from './poker-history-scenes.mjs'
 
@@ -67,6 +67,10 @@ test('scan publishes stable snapshots per hand, recovers from damaged rows and c
       return yield* analyze(g)
     }
     run(scan([1,4,3,0].map(i=>examples[i].result),b=>mixed.push(b),interrupted))
+    assert.match(scanIssue(mixed[0]),/分析を完了できません/)
+    assert.match(scanIssue(mixed[2]),/分析を完了できません/)
+    assert.equal(scanIssue(mixed[3]),undefined)
+    assert.match(scanIssue(mixed[3],1),/分析を完了できません/)
     const last=mixed.at(-1)
     assert.equal(last.analysisFailed,1)
     assert.deepEqual(last.hands.map(h=>h.record.id),[examples[0].result.id])
@@ -86,4 +90,13 @@ test('scan publishes stable snapshots per hand, recovers from damaged rows and c
     drawing.return()
     run(scan([],()=>assert.fail('empty batch')))
   }finally{activeBook().close()}
+})
+
+test('only explain unavailable hands when none survived the scan and late conflicts',()=>{
+  assert.equal(scanIssue(emptyBatch),undefined)
+  const batch={...emptyBatch,checked:2}
+  assert.match(scanIssue({...batch,missing:1,failed:1}),/出題に使える手順がありません/)
+  assert.match(scanIssue({...batch,conflicts:2}),/同期.*競合/)
+  assert.match(scanIssue({...batch,conflicts:1},1),/同期.*競合/)
+  assert.equal(scanIssue({...batch,failed:1}),undefined)
 })
