@@ -5,7 +5,7 @@ import {forecast} from './handoff.ts'
 import {legal} from './legal.ts'
 import {cardPower,power,requireMove,strength,type Move,type Play,type Question} from './model.ts'
 import {active} from './ranks.ts'
-import {ruleName} from './rules.ts'
+import {cutName,ruleName} from './rules.ts'
 import type {View} from './view.ts'
 
 export type Advice={move:Move;reason:string}
@@ -78,7 +78,7 @@ function rate(v:View,x:Play,level:Level,urgent:boolean){
   if(level==='easy')return {move,score:-value+length*0.1,reason:'出せる中で弱い数字から使います。'}
   let score=length*10-value*.55
   let reason=length>1?'一度に'+length+'枚出して、手札を減らします。':'強い札を残し、出せる中で弱い札から使います。'
-  if(fx.cut){score+=11;reason=ruleName(fx.cut)+'で場を流し、次も先に出せます。'}
+  if(fx.cut){score+=11;reason=cutName(fx.cut)+'で場を流し、次も先に出せます。'}
   if(fx.releases.length){
     score+=foul?-150:removed*8
     reason=foul?ruleName(foul)+'に注意します。':'追加で'+removed+'枚、手札を減らせます。'

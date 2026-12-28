@@ -274,3 +274,29 @@ test('大革命の即上がりは有効な革命に限る。辞退・封印で�
     assert.equal(a.log.some(x=>x.text.includes('大革命')),yes)
   }
 })
+
+test('飛び連番・サザンクロス・融合は選択ONなら革命せずに出せる',()=>{
+  for(const [id,cards] of [['skipRun',[0,8,16,24]],['cross',[0,1,12,24]],['fusion',[2,3]]]){
+    for(const choose of [true,false]){
+      const rules=[id,'fRev',...choose?['chooseRev']:[]]
+      const r=id==='fusion'?play(board(rules,[[0,1,12],cards,[4,6],[7,11]]),[0,1]):start(rules,cards,0)
+      const actor=r.turn,x=pick(r,cards)
+      assert.equal(preview(r,x).optional,choose,id)
+      const yes=play(r,cards)
+      assert.equal(yes.rev,true)
+      assert.deepEqual(yes.losers,[actor])
+      if(!choose){
+        assert.throws(()=>play(r,cards,{decline:true}))
+        continue
+      }
+      const fx=preview(r,x,true),no=play(r,cards,{decline:true})
+      assert.equal(fx.rev,undefined)
+      assert.equal(fx.foul,undefined)
+      assert.equal(no.rev,false)
+      assert.deepEqual(no.winners,[actor])
+      assert.equal(!!no.pile,id==='skipRun')
+      assert.equal(!!fx.cut,id!=='skipRun')
+      assert.match(no.log.find(x=>x.seat===actor&&x.cards).text,/革命なし/)
+    }
+  }
+})
