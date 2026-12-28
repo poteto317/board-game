@@ -1,0 +1,79 @@
+.pk-actions,.pk-comment{
+  background:linear-gradient(135deg,#2b293e,#202134);border:1px solid var(--rim);
+  padding:12px clamp(10px,2.8vw,24px) 17px;border-radius:21px
+}
+.pk-comment{margin-top:12px;line-height:1.55}
+.pk-label,.pk-hand,.pk-buttons,.pk-size-header,.pk-sizing label,.pk-presets,.pk-advice strong{
+  display:flex;align-items:center;justify-content:center;gap:9px
+}
+.pk-label{min-height:37px;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.pk-label>strong{font-size:1.06rem;line-height:1.4}
+button.pk-hint{
+  padding:6px 12px;min-height:38px;font-size:.92rem;color:#ddcaff;border-radius:12px;
+  border:1px solid #c6aef73d;gap:6px;background:#c29bf709
+}
+button.pk-hint[aria-pressed=true]{color:#ffe5b2;border-color:#ffd383aa}
+.pk-hand{margin:7px 0 12px;gap:clamp(6px,1.7vw,11px)}
+.pk-hand>button{display:block;position:relative;border-radius:9%;transition:transform .16s}
+.pk-hand>button>span:last-child:not(.df-face){
+  display:flex;align-items:center;justify-content:center;gap:2px;position:absolute;left:-2px;right:-2px;bottom:-9px;
+  padding:1px 0;color:#39223a;background:#ffda86;border-radius:6px;font-size:.75rem;font-weight:700
+}
+.pk-hand>button[aria-pressed=true]{transform:translateY(-9px);box-shadow:0 0 0 3px #ffce73}
+.pk-hand>button[data-recommended=true]:not([aria-pressed=true]),.pk-buttons button[data-recommended=true]{
+  outline:2px solid #80f2d9;outline-offset:2px
+}
+.pk-actions:has(.pk-swap) .pk-hand{margin-top:15px}
+.pk-swap>span{display:block;text-align:center;font-size:.9rem;color:#e1d7f5;margin:16px 0 10px}
+.pk-buttons{gap:8px;align-items:stretch;margin:10px auto 0;max-width:610px}
+button.pk-gold,button.pk-more,button.pk-quiet{
+  min-height:52px;line-height:1.3;font-weight:700;padding:10px 22px;border-radius:14px;gap:4px
+}
+button.pk-gold{
+  background:linear-gradient(#ffdd9d,#f9bc6b);color:#351729;
+  border:1px solid #ffe3ac;box-shadow:inset 0 1px 0 #ffffff40,0 3px 0 #75422e
+}
+button.pk-more{color:#f6eeff;border:1px solid #c4b2ff94;background:#614994}
+button.pk-quiet{color:#fcc5d5;border:1px solid #ffb5c546;background:#f7a9c409}
+.pk-buttons>button{flex:1;min-width:0;padding:8px 4px 9px;flex-direction:column;gap:1px;font-size:1rem}
+.pk-buttons>.pk-gold{flex:1.24}
+.pk-gold small{font-size:.86rem;font-weight:650}
+.pk-sizing{max-width:610px;margin:14px auto 0;border-top:1px solid var(--rim);padding-top:12px}
+.pk-size-header{justify-content:space-between;flex-wrap:wrap}
+.pk-size-header label{font-weight:600;gap:6px}
+.pk-size-header strong{color:var(--gold);font-size:.96rem}
+.pk-sizing input[type=text]{
+  width:5.4em;padding:7px 9px;text-align:right;background:#191a2c;border:1px solid #696187;
+  border-radius:10px;min-height:44px;font-size:1.05rem
+}
+.pk-sizing input[aria-invalid=true]{border-color:#f79697}
+.pk-sizing input[type=range]{width:100%;accent-color:#ffcf81;display:block;height:42px;cursor:pointer}
+.pk-presets{gap:6px}
+.pk-presets button{min-width:0;flex:1;min-height:42px;border:1px solid var(--rim);background:#fff1fe08;border-radius:11px;font-size:.94rem}
+.pk-advice{
+  margin:14px auto 12px;max-width:575px;background:#132e37;padding:13px;border-radius:13px;text-align:center;
+  border:1px solid #72f8e146
+}
+.pk-advice strong,.pk-advice button.link{color:#96f8df}
+.pk-advice .df-cards{margin:8px 0}
+.pk-advice p{margin-top:7px;line-height:1.65;text-align:left;font-size:.96rem;color:#e0edf2}
+@media(max-width:490px){
+  .pk-actions{padding:7px 10px 13px;border-radius:16px}
+  .pk-label>strong{font-size:1rem}
+  .pk-actions .pk-buttons{gap:6px}
+  .pk-buttons>button{font-size:.94rem}
+  .pk-gold small{font-size:.83rem}
+}
+@media(max-width:375px){
+  .pk-buttons>button{font-size:.87rem;letter-spacing:-.03em}
+  .pk-presets button,.pk-size-header label,.pk-size-header strong{font-size:.87rem}
+  .pk-size-header input[type=text]{width:4.45em}
+  .pk-sizing .pk-presets{gap:4px}
+}
+@media(hover:hover){
+  button.pk-gold:hover:enabled{filter:brightness(1.09)}
+  button.pk-more:hover:enabled{background:#7758af}
+  button.pk-quiet:hover:enabled{background:#ff98bd22}
+  button.pk-book:hover,button.pk-hint:hover,.pk-presets button:hover,.pk-variants button:hover{border-color:#e4cfff}
+  .pk-hand>button[aria-pressed=false]:enabled:hover{transform:translateY(-5px)}
+}

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,ChevronLeft,ChevronRight,GraduationCap,List,Medal,Play,RotateCcw} from 'lucide-react'
 import {allGames,titles,type GameKind} from '../lib/game'
+import {PokerLesson} from './poker/Lessons'
 import {DaifugoLesson} from './daifugo/Lessons'
 import {MahjongLesson} from './mahjong/Lessons'
 import {allCourses as courses} from '../lib/tutorial/courses'
@@ -18,6 +19,7 @@ const intro:Record<GameKind,string>={
   gomoku:'相手を止めて5つ並べる',
   chess:'駒の動きからチェックメイトまで',
   shogi:'駒の向きから成り、持ち駒、詰みまで',
+  poker:'2つの遊び方、ベット、役と取り分',
   daifugo:'札の強さ、出し方、革命と反則上がり',
   mahjong:'牌の読み方から、役・守り・点数まで',
   go:'9路盤で石の取り方から得点計算まで'
@@ -135,7 +137,7 @@ export function Tutorial({initialKind,close,open}:Props){
   }
   const back=kind&&(atStep?<button className="link" onClick={()=>go('index')}><List size={18}/>目次</button>:
     page==='index'?<button className="link" onClick={()=>select(undefined)}><ChevronLeft size={17}/>一覧</button>:null)
-  return <Modal className={'tutorial'+(atStep&&kind!=='mahjong'&&kind!=='daifugo'?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
+  return <Modal className={'tutorial'+(atStep&&kind!=='mahjong'&&kind!=='daifugo'&&kind!=='poker'?' learning':'')} title={title} icon={<GraduationCap size={24}/>} close={close} action={back}>
     <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
       aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
       <SyncNotice kind={kind} temporary={!!kind&&failed.includes(kind)}/>
@@ -143,7 +145,8 @@ export function Tutorial({initialKind,close,open}:Props){
         page==='index'?<Index kind={kind} done={done} go={go}/>:
         page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:
         <>
-          {kind==='daifugo'?<DaifugoLesson key={attempt} lesson={courses.daifugo[page]} solved={complete}/>:
+          {kind==='poker'?<PokerLesson key={attempt} lesson={courses.poker[page]} solved={complete}/>:
+            kind==='daifugo'?<DaifugoLesson key={attempt} lesson={courses.daifugo[page]} solved={complete}/>:
             kind==='mahjong'?<MahjongLesson key={attempt} lesson={courses.mahjong[page]} solved={complete}/>:
             <TutorialLesson key={attempt} lesson={courses[kind][page]} solved={complete}/>}
           <div className="tutorial-nav">

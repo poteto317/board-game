@@ -1,16 +1,17 @@
 import type {GameKind} from './game.ts'
 import type {Snapshot} from './rooms.ts'
+import type {PokerSnapshot} from './poker/room.ts'
 import type {DaifugoSnapshot} from './daifugo/room.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
 import {activeBook} from './player/book.ts'
 
 export type Resume={code:string;expires:number;game:{kind:GameKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|MahjongSnapshot|DaifugoSnapshot)&{token:string}
+type Live=(Snapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 const key='banbiyori-seat-v1'
 
-// Only the last unfinished room and one unconfirmed join can be resumed in
-// this document. Neither a snapshot nor a guest ticket goes to the disk.
+// Only a live seat (including a pending next hand) and one unconfirmed
+// join can be resumed here. No snapshot or guest ticket goes to disk.
 let guest:Resume|null=null
 let joining:{code:string;token:string;expires:number}|null=null
 export function clearGuestSeats(){
@@ -75,12 +76,20 @@ export function rememberTicket(code:string,token:string){
   if(!activeBook())joining={code,token,expires:Date.now()+86400000}
   return true
 }
+export function pokerVotePending(room:Live){
+  return 'pk' in room&&!!room.game.outcome&&room.votes.includes(room.seat)
+}
+// Keep the seat while the vote is in flight in case the response is lost.
+// On resume the server must confirm the vote or a new live hand.
+export function keepPokerSeat(room:PokerSnapshot&{token:string}){
+  if(room.game.outcome&&!activeBook())guest=roomData(room,false)
+}
 export function rememberRoom(room:Live){
   // Pending invitations can be reopened in Friends. Keep the previous game.
   if(room.invitation&&!room.paired)return true
   const player=activeBook()
   if(player)return player.write(key,JSON.stringify(roomData(room,true)))
-  if(room.game.outcome)return clearRoom(room)
+  if(room.game.outcome&&!pokerVotePending(room))return clearRoom(room)
   joining=null
   guest=roomData(room,false)
   return true
