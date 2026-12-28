@@ -144,6 +144,54 @@ async function lateConflict({ctx,tag},other=false){
   await p.close()
 }
 
+// The first tab records a reveal while the second tab still has the old
+// revision. Keep its conflicting reply in flight as a new round starts.
+async function duringRound({open,load}){
+  const first=await open(),second=await open()
+  const quiz=second.locator('.pk-drill')
+  for(const p of [first,second]){
+    await tap(p.locator('.past-game.poker').first(),'CPU分析')
+    await tap(p.locator('.pk-assessment[data-step="18"]'),'この手を解く')
+    await p.locator('.pk-drill .pk-question[data-step="18"]').waitFor()
+  }
+  const saved=first.waitForResponse(r=>r.url()===url+'api/player'&&r.request().postDataJSON()?.op==='save')
+  await tap(first.locator('.pk-drill'),'答えを見る')
+  assert.equal((await saved).status(),200)
+  const sent=Promise.withResolvers(),release=Promise.withResolvers()
+  await second.route(url+'api/player',async r=>{
+    const response=await r.fetch()
+    sent.resolve(response.status())
+    await release.promise
+    await r.fulfill({response})
+  },{times:1})
+  try{
+    await tap(quiz,'ベット')
+    await tap(quiz,'半ポット')
+    await tap(quiz,'答える')
+    await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
+    assert.equal(await sent.promise,409)
+    await tap(quiz,'閉じる')
+    await tap(second.locator('.pk-replay:not(.pk-drill)'),'閉じる')
+    const pack=await inspect(second)
+    const group=pack.locator('[data-topic="middle"]')
+    await group.locator('.pk-topic').click()
+    await tap(group,'このテーマの全問')
+    await quiz.locator('.pk-question[data-step="12"]').waitFor()
+    assert.match(await quiz.innerText(),/1 \/ 2問/)
+  }finally{release.resolve()}
+  await second.waitForFunction(()=>document.querySelector('.pk-focus')?.textContent.includes('1問を練習とその集計から除外'))
+  await tap(quiz,'答えを見る')
+  await tap(quiz,'次の問題')
+  await quiz.getByText('2 / 2問').waitFor()
+  assert.equal(await quiz.locator('.pk-question').count(),0,'do not present a newly blocked question')
+  assert.match(await quiz.innerText(),/練習記録.*競合.*スキップ/)
+  await tap(quiz,'まとめを見る')
+  assert.match(await quiz.innerText(),/初回正解\s*0\s*\/\s*1問/)
+  assert.match(await quiz.innerText(),/1問は集計に含めていません/)
+  const key='banbiyori-poker-v1-drill-'+tables[0].result.id+'-1-18'
+  assert.equal(JSON.parse((await load()).find(r=>r.key===key).value).last,'reveal')
+}
+
 try{
   const a=await account(),b=await account()
   const first=await a.open(),second=await a.open()
@@ -176,6 +224,7 @@ try{
   }
   assert.equal(saved.length,6)
   assert.equal((await b.load()).length,4)
+  await duringRound(b)
   assert.deepEqual(errors,[])
   console.log('オンライン2方式・本人2番席・実際の同期API・別タブ競合・同じハンドの別人・弱点の除外と復元 OK')
 }finally{await browser.close()}
