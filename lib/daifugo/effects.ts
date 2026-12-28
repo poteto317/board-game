@@ -1,5 +1,5 @@
 import {rank,sorted,suit,type RandomIndex} from './cards.ts'
-import {forcedTransfers,releases} from './handoff.ts'
+import {forcedTransfers,releases,tyrantReady} from './handoff.ts'
 import {nextLock} from './locks.ts'
 import {cardPower,effectCount,note,remove,reversed,sequence,type Job,type Play,type Position,type Round} from './model.ts'
 import {lose,others,settle,win} from './ranks.ts'
@@ -79,7 +79,7 @@ export function preview(p:Position,x:Play,decline=false){
   add('mary',n(12)===3)
   add('thief',n(4)===3)
   add('doom',group&&x.cards.length===4&&x.cards.every(c=>rank(c)===4)&&!p.lock.sealed)
-  add('tyrant',n(15))
+  add('tyrant',on('tyrant')&&n(15)&&tyrantReady(p))
   add('black7',n(7)&&x.cards.some(c=>rank(c)===7&&[0,3].includes(suit(c))))
   add('zombie',n(3)===3)
   add('satan',n(6)===3)
