@@ -259,12 +259,18 @@ async function snapshot(p){
   await tap(p,'次の一手')
   const shelf=p.locator('.drill-dialog.shelf')
   await shelf.evaluate(el=>{
+    // The test must be able to start practice between two publications.
+    // Give each analysis yield its own scheduling slice on fast machines.
+    const now=performance.now.bind(performance)
+    let time=now()
+    performance.now=()=>time=Math.max(time+9,now())
     const observer=new MutationObserver(()=>{
       const view=el.querySelector('button[aria-pressed=false][aria-label="弱点分析"]')
       if(view)view.click()
       const start=el.querySelector('[data-checked="1"] button[aria-label="まとめて練習"]')
       if(start){
         observer.disconnect()
+        delete performance.now
         start.click()
       }
     })
