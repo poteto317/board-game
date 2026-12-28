@@ -68,10 +68,10 @@ test('ゲストのCPU設定は強さと手番だけを保存し、対局の情�
   assert.deepEqual(JSON.parse(localStorage.getItem('banbiyori-settings-v1-shogi')),cpu)
 })
 
-test('6ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
+test('7ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
   const accesses=oldStorage(t)
-  for(const kind of [...games,'mahjong']){
-    const extra=kind==='mahjong'?{table:'b'.repeat(32)}:{}
+  for(const kind of [...games,'mahjong','daifugo']){
+    const extra=kind==='mahjong'||kind==='daifugo'?{table:'b'.repeat(32)}:{}
     const room={...live,...extra,game:{...live.game,kind},opponent:{name:'相手'}}
     const seat={...extra,game:{kind},code:room.code,token:room.token,expires:room.expires}
     assert.deepEqual(roomData(room,false),seat)

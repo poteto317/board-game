@@ -34,7 +34,7 @@ export function GuestSession({children}:{children:ReactNode}){
 
 export function useGuestPractice(t:ReturnType<typeof useTable>){
   const guest=!usePlayer()
-  const finished=!!(t.pos?.outcome||t.mj.session?.match.done||t.mj.live?.record)
+  const finished=!!(t.pos?.outcome||t.mj.session?.match.done||t.mj.live?.record||t.df.current?.order)
   const studying=!!t.panel&&['drill','daily','weakness','mj-study','mj-drill','mj-daily'].includes(t.panel)
   useLayoutEffect(()=>{
     if(guest&&!studying&&!finished&&clearGuestPractice())changedDaily()

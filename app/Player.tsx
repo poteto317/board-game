@@ -6,7 +6,7 @@ import {canHaveSubscription,logoutPush} from '../lib/push/client'
 import {nameFor,nameHelp,tagText,type Player} from '../lib/player/identity'
 import {activeBook} from '../lib/player/book'
 import {PlayerError,changeName} from '../lib/player/client'
-import {usePlayer,usePlayerGate,useSessionGuard,beginExit,guestHome,logoutPath,loginPath} from './usePlayer'
+import {PlayerLocked,usePlayer,usePlayerGate,useSessionGuard,beginExit,guestHome,logoutPath,loginPath} from './usePlayer'
 
 function Portrait({profile}:{profile?:Player}){
   return <span aria-hidden="true" className={'player-portrait'+(profile?' personal':'')}>
@@ -138,7 +138,7 @@ export function PlayerDialog({close}:{close:()=>void}){
       {p?<>{editing&&<NameForm profile={p} submit={rename} cancel={()=>toggle(false)}/>}
         {updated&&<small role="status" className="player-updated">名前を変更しました。次に入る部屋から反映されます。</small>}
         <SyncInfo/>
-        <p>6ゲームの成績・棋譜・練習記録と中断した対局は、同じアカウントで別の端末からも開けます。</p>
+        <p>7つの対戦ゲームの成績、対応ゲームの棋譜・練習記録と中断した対局は、同じアカウントで別の端末からも開けます。</p>
         <Privacy/>
         <button className="link player-refresh" disabled={player.sync==='saving'||player.sync==='retry'} onClick={()=>location.reload()}>
           <RefreshCw size={17}/>最新の記録を読み込む
@@ -146,7 +146,7 @@ export function PlayerDialog({close}:{close:()=>void}){
         <Exit/>
       </>:<>
         <div className="player-benefit"><CloudCheck size={21}/><div><strong>自分の記録で、どの端末でも</strong>
-          <p>6ゲームの成績・棋譜・練習の進み具合と、中断した対局をアカウントに保存します。</p></div></div>
+          <p>7つの対戦ゲームの成績と、対応ゲームの棋譜・練習の進み具合、中断した対局をアカウントに保存します。</p></div></div>
         <div className="player-benefit"><UsersRound size={21}/><div><strong>対戦相手に名前を表示</strong>
           <p>ゲーム用の名前と識別番号で、同じ名前の人も見分けられます。</p></div></div>
         <div className="player-benefit"><Smartphone size={21}/><div><strong>ゲストは記録を残さずプレイ</strong>
@@ -169,7 +169,7 @@ function Guard({children}:{children:ReactNode}){
   const player=usePlayer()
   const {locked,retry}=useSessionGuard()
   return <>
-    {children}
+    <PlayerLocked.Provider value={!!locked}>{children}</PlayerLocked.Provider>
     {!locked&&(player?.sync==='retry'||player?.sync==='conflict')&&<aside className="player-warning"><SyncInfo/></aside>}
     {locked&&<Modal className="player-guard" title="ログインを確認" close={()=>{}}>
       {locked==='checking'?<p role="status">アカウントを確認中…</p>:<div className="player-body">

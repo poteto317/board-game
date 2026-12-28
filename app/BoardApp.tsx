@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useContext, useState, useEffect, useRef } from 'react'
 import {Bot as BotIcon, CircleHelp, Settings, Clock3, UsersRound, Play, Download, Globe, Smartphone, BookOpen, History,LoaderCircle, Flag, House, Trophy, Puzzle, Target, GraduationCap, MessagesSquare} from 'lucide-react'
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import {HintsEnabled,SettingsDialog,useDeviceSwitch} from './Settings'
@@ -22,17 +22,19 @@ import {Drills} from './Drills'
 import {Weakness} from './Weakness'
 import {DailyShortcut} from './DailyStatus'
 import {PlayerButton,PlayerDialog,PlayerGate} from './Player'
-import {loginPath,usePlayer} from './usePlayer'
+import {loginPath,PlayerLocked,usePlayer} from './usePlayer'
 import {FriendButton,FriendNews} from './FriendControls'
 import {FriendDialog} from './Friends'
 import {FriendWaiting} from './FriendWaiting'
 import {useFriends,type Friends} from './useFriends'
 import {Practice} from './Practice'
 import {Tutorial} from './Tutorial'
+import {DaifugoPanels} from './daifugo/Setup'
+import {DaifugoTable} from './daifugo/Table'
 import {Jigsaw,JigsawCard} from './jigsaw/Jigsaw'
 
 type Table=ReturnType<typeof useTable>
-const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分',mahjong:'5〜45分'}
+const durations={reversi:'10〜15分',chess:'20〜30分',gomoku:'5〜10分',go:'10〜60分',shogi:'20〜40分',mahjong:'5〜45分',daifugo:'3〜10分'}
 
 type DeviceSwitch=ReturnType<typeof useDeviceSwitch>
 function useSound(t:Table,sound:DeviceSwitch){
@@ -63,7 +65,7 @@ function useSound(t:Table,sound:DeviceSwitch){
     const source=c.createBufferSource()
     source.buffer=b;source.connect(c.destination);source.start()
   }
-  const ply=t.pos?.ply??t.mj.ply
+  const ply=t.pos?.ply??t.mj.ply??t.df.current?.ply
   useEffect(()=>{
     if(enabled&&ply!==undefined&&lastPly.current!==undefined&&ply>lastPly.current)tap(ply%2===0)
     lastPly.current=ply
@@ -100,7 +102,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       {allGames.map(kind=><button type="button" key={kind} disabled={t.busy} aria-label={titles[kind]} className={'game-card '+kind} onClick={()=>t.open(kind)}>
         <Art kind={kind}/>
         <span className="game-label">
-          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>{kind==='mahjong'?'1〜4人':'1〜2人'}</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
+          <span className="game-details"><strong>{titles[kind]}</strong><span className="meta"><span><UsersRound/>{kind==='mahjong'?'1〜4人':kind==='daifugo'?'1〜6人':'1〜2人'}</span><i/><span><Clock3/>{durations[kind]}</span></span></span>
           <span className="play"><Play fill="currentColor" size={21}/></span>
         </span>
       </button>)}
@@ -128,7 +130,9 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
   if(p==='jigsaw')return <Jigsaw key={player?.profile.tag} tag={player?.profile.tag} close={dismiss}/>
-  if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend')return <FriendDialog t={t} friends={friends}/>
+  if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend'||p==='df-friend')return <FriendDialog t={t} friends={friends}/>
+  if(p==='df-learn')return <Tutorial initialKind="daifugo" close={dismiss} open={t.open}/>
+  if(p.startsWith('df')||p==='help'&&t.df.active)return <DaifugoPanels key={p} t={t}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
   if(p==='mj-drill'||p==='mj-study'||p==='mj-daily')return <MahjongStudy key={p} t={t} close={dismiss}/>
   if(p==='mj-learn')return <Tutorial initialKind="mahjong" close={dismiss} open={t.open}/>
@@ -189,13 +193,14 @@ export default function BoardApp(){
 }
 
 function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
-  const t=useTable()
+  const [confirmFriends,prompt]=useState(false)
+  const locked=useContext(PlayerLocked)
+  const t=useTable(locked||confirmFriends)
   useGuestPractice(t)
   const friends=useFriends(t)
   const sound=useSound(t,audio)
   const device=useDevice()
   const player=usePlayer()
-  const [confirmFriends,prompt]=useState(false)
   const [inbox,refreshInbox]=useState(0)
   function openInbox(){
     prompt(false)
@@ -217,6 +222,7 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
   })
   function goHome(){
     if(t.busy)return
+    if(t.df.current&&!t.df.current.order){t.show('df-leave');return}
     if(t.mj.active&&(t.mj.session&&(!t.mj.session.match.done||t.mj.frame)||t.mj.live?.paired&&!t.mj.live.record)){t.show('mj-leave');return}
     if(t.pos&&!t.pos.outcome&&(!t.live||t.live.paired))t.show('leave')
     else t.home()
@@ -250,11 +256,11 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
-    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
+    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
     {t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
       <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
-      <p>{t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}

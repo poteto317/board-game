@@ -1,11 +1,12 @@
 import type {GameKind} from './game.ts'
 import type {Snapshot} from './rooms.ts'
+import type {DaifugoSnapshot} from './daifugo/room.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
 import {activeBook} from './player/book.ts'
 
 export type Resume={code:string;expires:number;game:{kind:GameKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|MahjongSnapshot)&{token:string}
+type Live=(Snapshot|MahjongSnapshot|DaifugoSnapshot)&{token:string}
 const key='banbiyori-seat-v1'
 
 // Only the last unfinished room and one unconfirmed join can be resumed in

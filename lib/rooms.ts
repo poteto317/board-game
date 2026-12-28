@@ -4,6 +4,7 @@ import {validId} from './friends/types.ts'
 import {authorize,type Actor} from './player/access.ts'
 import {profileHeader,type Player} from './player/identity.ts'
 import {duration,failure,reply,type Row,type Command} from './roomHttp.ts'
+import {createDaifugo,joinDaifugo,daifugoRequest,daifugoSnapshot,type DaifugoRoom} from './daifugo/room.ts'
 import {createMahjong,joinSeat,mahjongRequest,mahjongSnapshot,type MahjongRoom} from './mahjong/room.ts'
 import {appendStep,beginLine,type Line} from './replay.ts'
 import {newResultId,type Finish} from './results.ts'
@@ -22,7 +23,8 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
     .bind(key,now+120000).first<{count:number}>()
   return result && result.count<=(op==='create'?16:48)
 }
-function snapshot(row:Row,state:Stored|MahjongRoom,identity:string){
+function snapshot(row:Row,state:Stored|MahjongRoom|DaifugoRoom,identity:string){
+  if('df' in state)return daifugoSnapshot(row,state,identity)
   if('participants' in state)return mahjongSnapshot(row,state,identity)
   const opponent=identity===row.host?state.guestPlayer:state.hostPlayer
   const invitation=row.invitation&&state.invited?{id:row.invitation,to:state.invited}:undefined
@@ -34,8 +36,8 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
   const row=await db.prepare('SELECT * FROM rooms WHERE invitation=? AND expires>?')
     .bind(cmd.inviteId,now).first<Row>()
   if(!row||!row.friendship)return failure('inviteGone',404)
-  const state:Stored|MahjongRoom=JSON.parse(row.state)
-  if('participants' in state&&cmd.mj!==1)return failure('update',409)
+  const state:Stored|MahjongRoom|DaifugoRoom=JSON.parse(row.state)
+  if('df' in state?cmd.df!==1:'participants' in state&&cmd.mj!==1)return failure('update',409)
   const host=row.host===id,recipient=state.invited?.tag===profile.tag
   if(cmd.op==='openInvite'){
     return host||row.guest===id?reply(snapshot(row,state,id)):failure('denied',403)
@@ -50,7 +52,8 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
     return result.meta.changes?reply({closed:true}):failure('conflict',409)
   }
   if(host||!state.hostPlayer)return failure('denied',403)
-  if('participants' in state)joinSeat(state,id,profile)
+  if('df' in state)joinDaifugo(state,id,profile,now)
+  else if('participants' in state)joinSeat(state,id,profile)
   state.guestPlayer=profile
   const [a,b]=[state.hostPlayer.tag,profile.tag].sort()
   // The app never trusts a room number or invitation ID to prove identity.
@@ -87,8 +90,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
   if(cmd.op==='create'||cmd.op==='invite'){
-    if(cmd.kind!=='mahjong'&&!games.includes(cmd.kind))return failure('invalid')
-    if(cmd.kind==='mahjong'&&cmd.mj!==1)return failure('update',409)
+    if(cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
+    if(cmd.kind==='daifugo'&&cmd.df!==1||cmd.kind==='mahjong'&&cmd.mj!==1)return failure('update',409)
     let invited:Player|undefined
     if(cmd.op==='invite'){
       if(!profile||!validId(cmd.friendId))return failure('notFriends',403)
@@ -100,7 +103,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
-    const state:Stored|MahjongRoom|null=cmd.kind==='mahjong'?createMahjong(cmd,id,profile,invited):
+    const state:Stored|MahjongRoom|DaifugoRoom|null=cmd.kind==='daifugo'?createDaifugo(cmd,id,profile,invited):
+      cmd.kind==='mahjong'?createMahjong(cmd,id,profile,invited):
       {hostPlayer:profile,invited,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
     if(!state)return failure('invalid')
     const encoded=JSON.stringify(state)
@@ -134,7 +138,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   if(typeof cmd.code!=='string'||!/^\d{6}$/.test(cmd.code))return failure('invalid')
   const row=await db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?').bind(cmd.code,now).first<Row>()
   if(!row)return failure('missing',404)
-  const state:Stored|MahjongRoom=JSON.parse(row.state)
+  const state:Stored|MahjongRoom|DaifugoRoom=JSON.parse(row.state)
+  if('df' in state)return daifugoRequest(db,row,state,cmd,id,profile,now)
   if('participants' in state)return mahjongRequest(db,row,state,cmd,id,profile,now)
   if(cmd.table!==undefined)return cmd.op==='read'?failure('missing',404):failure('conflict',409)
   if((state.game.kind==='go'||state.game.kind==='shogi')&&cmd.edition!==2&&cmd.op==='join')return failure('update',409)

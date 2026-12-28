@@ -244,7 +244,7 @@ try{
     if(w===390){
       await tap(p,'ヘルプ')
       const guide=await p.locator('dialog .guide').innerText()
-      assert.match(guide,/7ゲーム/)
+      assert.match(guide,/8ゲーム/)
       assert.match(guide,/パズルの進み具合は保存しません/)
       await tap(p,'閉じる')
     }
