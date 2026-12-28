@@ -266,6 +266,13 @@ async function openLibrary(p){
 const sampleButton='例題を解く'
 const practiceKeys=p=>p.evaluate(()=>Object.keys(localStorage).filter(k=>/drill|poker-v1|result-v1/.test(k)))
 async function samples(p){
+  await tap(p,'ヘルプ')
+  const help=p.locator('dialog[open]').last()
+  const guide=await help.innerText()
+  assert.match(guide,/ポーカーの次の一手[\s\S]*悪手候補/)
+  assert.match(guide,/512回.*別解/)
+  assert.match(guide,/ゲスト.*例題.*保存しません/)
+  await tap(help,'閉じる')
   const keys=await practiceKeys(p)
   const {quiz,answer,close}=controls(p)
   const shelf=await openLibrary(p)
