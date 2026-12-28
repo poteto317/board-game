@@ -43,7 +43,7 @@ export function explain(v:View,m:Move,own:boolean){
   switch(m.key){
     case 'draw':{
       const n=m.cards.length
-      if(!n)return prefix+'交換せず、この5枚の強さで最後のベットに進みます。'
+      if(!n)return prefix+'交換せず、この5枚で勝負します。'
       if(!own)return n===5?'5枚をすべて替えて、役を一から作り直します。':
         (5-n)+'枚を残し、残りの'+n+'枚で役の改善を狙います。'
       const keep=v.hand.filter(c=>!m.cards.includes(c))
