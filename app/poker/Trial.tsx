@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {attempt,grade,restore,type Exercise,type Grade,type Problem} from '../../lib/poker/drill'
 import {example} from '../../lib/poker/examples'
 import {variants,type Move,type Variant} from '../../lib/poker/model'
-import {practiceEvidence,recordVisit,visitFailed,type Visit} from '../../lib/poker/practice'
+import {practiceEvidence,recordVisit,skipPending,visitFailed,type Visit} from '../../lib/poker/practice'
 import {readReplay} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
 import {Feedback} from './Feedback'
@@ -13,10 +13,16 @@ export type Source=Exercise|{example:Variant}
 export type Outcome=Visit|'skip'
 type Props={item:Source;last:boolean;next:(answer:Outcome)=>void}
 
+function Skip({blocked,last,next}:Pick<Props,'last'|'next'>&{blocked:boolean}){
+  return <div className="pk-empty">
+    <p role="alert">{blocked?'練習記録を読み込めないか競合したため、この問題はスキップします。':'この問題を読み込めませんでした。'}</p>
+    <button className="sub" onClick={()=>next('skip')}>{last?'まとめを見る':'次の問題'}</button>
+  </div>
+}
+
 export function Trial(props:Props){
-  const {item,next}=props
-  // The question order is fixed, but a later save may have failed since
-  // the round began. Check only on entry so retries keep their feedback.
+  const {item}=props
+  // Recheck before restoring a question from the fixed list.
   const [problem,set]=useState<Problem|null|'blocked'|undefined>(()=>{
     if('example' in item)return
     if(practiceEvidence(item)==='blocked')return 'blocked'
@@ -26,10 +32,7 @@ export function Trial(props:Props){
     if('example' in item)return schedule(example(item.example),set,()=>set(null))
   },[item])
   if(problem===undefined)return <p className="pk-empty" role="status">例題を準備しています…</p>
-  if(!problem||problem==='blocked')return <div className="pk-empty">
-    <p role="alert">{problem==='blocked'?'練習記録を読み込めないか競合したため、この問題はスキップします。':'この問題を読み込めませんでした。'}</p>
-    <button className="sub" onClick={()=>next('skip')}>{props.last?'まとめを見る':'次の問題'}</button>
-  </div>
+  if(!problem||problem==='blocked')return <Skip {...props} blocked={problem==='blocked'}/>
   return <Play {...props} problem={problem}/>
 }
 
@@ -40,7 +43,8 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
   const record=exercise?.record
   const people=record?.mode==='online'?v.count-(record.bots??0):1
   const [first,visit]=useState<Visit>()
-  const [result,show]=useState<Grade|'reveal'>()
+  const [result,show]=useState<Grade|'reveal'|'skip'>()
+  const blocked=result==='skip'||skipPending(exercise,first)
   const [busy,wait]=useState(false)
   const [failed,fail]=useState(false)
   const submitted=useRef(false)
@@ -48,12 +52,21 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
   const page=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>()=>task.current?.(),[])
   useLayoutEffect(()=>{
+    if(blocked){
+      task.current?.()
+      task.current=null
+    }
+  },[blocked])
+  useLayoutEffect(()=>{
     const el=page.current
     if(el?.parentElement)el.parentElement.scrollTop=0
     el?.focus({preventScroll:true})
   },[result])
+  if(blocked)return <Skip blocked last={last} next={next}/>
   const lost=exercise&&first&&visitFailed(exercise,first)
   function finish(value:Grade|undefined,hint:boolean){
+    // A save can finish between the last render and this callback.
+    if(skipPending(exercise,first)){show('skip');return}
     visit(recordVisit(exercise,attempt(value,hint),first))
     show(value??'reveal')
   }

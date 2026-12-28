@@ -160,7 +160,7 @@ async function lateConflict({ctx,tag},other=false,earlier=false){
 
 // The first tab records a reveal while the second tab still has the old
 // revision. Keep its conflicting reply in flight as a new round starts.
-async function duringRound({open,load}){
+async function duringRound({open,load},phase='next'){
   const first=await open(),second=await open()
   const quiz=second.locator('.pk-drill')
   for(const p of [first,second]){
@@ -179,34 +179,83 @@ async function duringRound({open,load}){
     await r.fulfill({response})
   },{times:1})
   try{
-    await tap(quiz,'ベット')
-    await tap(quiz,'半ポット')
-    await tap(quiz,'答える')
-    await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
+    if(phase==='next'){
+      await tap(quiz,'ベット')
+      await tap(quiz,'半ポット')
+      await tap(quiz,'答える')
+      await quiz.locator('.pk-feedback[data-verdict=best]').waitFor()
+    }else{
+      await tap(quiz,'答えを見る')
+      await quiz.locator('.pk-feedback[data-verdict=reveal]').waitFor()
+    }
     assert.equal(await sent.promise,409)
     await tap(quiz,'閉じる')
     await tap(second.locator('.pk-replay:not(.pk-drill)'),'閉じる')
     const pack=await inspect(second)
-    const group=pack.locator('[data-topic="middle"]')
-    await group.locator('.pk-topic').click()
-    await tap(group,'このテーマの全問')
-    await quiz.locator('.pk-question[data-step="12"]').waitFor()
-    assert.match(await quiz.innerText(),/1 \/ 2問/)
+    if(phase==='next'){
+      const group=pack.locator('[data-topic="middle"]')
+      await group.locator('.pk-topic').click()
+      await tap(group,'このテーマの全問')
+      await quiz.locator('.pk-question[data-step="12"]').waitFor()
+      assert.match(await quiz.innerText(),/1 \/ 2問/)
+    }else{
+      await tap(pack,'再挑戦だけ')
+      await quiz.locator('.pk-question[data-step="18"]').waitFor()
+      if(phase==='grading')await holdGrading(quiz)
+    }
   }finally{release.resolve()}
   await second.waitForFunction(()=>document.querySelector('.pk-focus')?.textContent.includes('1問を練習とその集計から除外'))
-  await tap(quiz,'答えを見る')
-  await tap(quiz,'次の問題')
-  await quiz.getByText('2 / 2問').waitFor()
-  assert.equal(await quiz.locator('.pk-question').count(),0,'do not present a newly blocked question')
+  if(phase==='next'){
+    await tap(quiz,'答えを見る')
+    await tap(quiz,'次の問題')
+    await quiz.getByText('2 / 2問').waitFor()
+  }
+  assert.equal(await quiz.locator('.pk-question').count(),0,'blocked question at '+phase)
+  if(phase==='grading')assert.equal(await second.evaluate(()=>window.gradingCanceled),true)
   assert.match(await quiz.innerText(),/練習記録.*競合.*スキップ/)
   await tap(quiz,'まとめを見る')
-  assert.match(await quiz.innerText(),/初回正解\s*0\s*\/\s*1問/)
+  if(phase==='next')assert.match(await quiz.innerText(),/初回正解\s*0\s*\/\s*1問/)
+  else{
+    assert.match(await quiz.innerText(),/集計対象の回答はありません/)
+    assert.doesNotMatch(await quiz.innerText(),/初回正解|要復習だけもう一度/)
+  }
   assert.match(await quiz.innerText(),/1問は集計に含めていません/)
   const key='banbiyori-poker-v1-drill-'+tables[0].result.id+'-1-18'
   assert.equal(JSON.parse((await load()).find(r=>r.key===key).value).last,'reveal')
 }
 
+// Freeze only the first scheduled slice of CPU grading. Detect cancellation
+// without relying on how quickly a particular device runs the simulation.
+async function holdGrading(quiz){
+  await quiz.locator('[data-action=check]').click()
+  await quiz.getByRole('button',{name:'答える',exact:true}).evaluate(button=>{
+    const start=window.setTimeout,stop=window.clearTimeout
+    let id
+    window.setTimeout=(cb,ms,...args)=>{
+      if(ms!==0||id!==undefined)return start(cb,ms,...args)
+      id=start(cb,60000,...args)
+      return id
+    }
+    try{button.click()}finally{window.setTimeout=start}
+    if(id===undefined)throw Error('grader was not scheduled')
+    window.clearTimeout=timer=>{
+      if(timer===id){
+        window.gradingCanceled=true
+        window.clearTimeout=stop
+      }
+      stop(timer)
+    }
+  })
+  await quiz.locator('.pk-question[aria-busy=true]').waitFor()
+}
+
+async function duringRetry(phase){
+  const user=await account()
+  try{await duringRound(user,phase)}finally{await user.ctx.close()}
+}
+
 try{
+  for(const phase of ['grading','unanswered'])await duringRetry(phase)
   const a=await account(),b=await account()
   const first=await a.open(),second=await a.open()
   assert.equal(await solve(first,0,'call'),200)
