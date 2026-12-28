@@ -41,7 +41,7 @@ export const basis=(p:Position,x:Play)=>x.ranks[reversed(p)?x.ranks.length-1:0]
 export const power=(p:Position,x:Play)=>strength(p,basis(p,x))
 export function effectCount(p:Position,x:Play,n:number){
   if(p.lock.sealed||x.special&&x.special!=='storm')return 0
-  if(x.shape!=='group'&&!p.rules.includes(n===8?'run8':'runFx'))return 0
+  if(x.shape!=='group'&&(x.shape!=='stairs'||!p.rules.includes(n===8?'run8':'runFx')))return 0
   return p.rules.includes('wildFx')?x.ranks.filter(v=>v===n).length:x.cards.filter(c=>rank(c)===n).length
 }
 
