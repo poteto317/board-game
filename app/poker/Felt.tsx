@@ -46,7 +46,7 @@ export function Felt({v,names,used,history=false}:{v:View;names:string[];used:nu
         return id===undefined?<span key={i} className="pk-slot" aria-hidden="true">{s}</span>:
           <span key={'c'+id} data-best={used.includes(id)}><Card id={id}/></span>
       })}
-    </div>:<div className="pk-draw-info">
+    </div>:!v.result&&<div className="pk-draw-info">
       <div className="pk-backs" aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i}/>)}</div>
       <span>{v.stage==='preflop'?'このベットのあと、1回交換できます':
         v.stage==='draw'?v.exchanged.filter(Boolean).length+'人が交換を完了':'交換後の5枚で勝負します'}</span>

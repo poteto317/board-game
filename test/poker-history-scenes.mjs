@@ -39,7 +39,8 @@ function data(r,i){
 }
 export const examples=[fold(),exchange(),deal(2,'holdem',{stack:[1,1999],deck:pack,dealer:0}),
   act(deal(2,'holdem',{dealer:0,deck:pack}),'fold'),fold(),
-  act(act(deal(2,'holdem',{dealer:1,deck:pack}),'raise',1000),'fold'),closeCall()].map(data)
+  act(act(deal(2,'holdem',{dealer:1,deck:pack}),'raise',1000),'fold'),closeCall(),
+  act(deal(2,'draw',{dealer:0,deck:pack}),'fold')].map(data)
 
 export const rows=examples.flatMap((t,i)=>{
   const result={key:'banbiyori-poker-v1-result-'+t.result.id,value:JSON.stringify(t.result)}
