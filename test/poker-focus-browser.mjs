@@ -184,6 +184,25 @@ async function exclusions(p){
   await p.context().close()
 }
 
+async function combined(p){
+  for(const mode of ['まとめて練習','再挑戦だけ']){
+    await load(p,data)
+    const pack=await study(p)
+    await ready(pack,'holdem',6)
+    assert.match(await expanded(pack).innerText(),/大きな支払い/)
+    await tap(pack,mode)
+    await question(p,24)
+    const quiz=p.locator('.pk-drill')
+    await quiz.locator('[data-action=call]').click()
+    await tap(quiz,'答える')
+    await quiz.locator('.pk-feedback').waitFor()
+    await exit(p)
+    assert.doesNotMatch(await pack.locator('.pk-topic').first().innerText(),/大きな支払い/)
+    assert.match(await expanded(pack).innerText(),/大きな支払い/,mode)
+  }
+  await p.context().close()
+}
+
 async function cumulative(p){
   const entries=rows.slice()
   for(let i=0;i<19;i++){
@@ -376,6 +395,7 @@ try{
   }
   if(member){
     await report(await memberDevice(width,height))
+    await combined(await memberDevice(width,height))
     await exclusions(await memberDevice(width,height))
     await cumulative(await memberDevice(width,height))
     await snapshot(await memberDevice(width,height))
