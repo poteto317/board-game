@@ -9,7 +9,7 @@ import {readAll} from '../lib/mahjong/record.ts'
 import {loadSession,save,archive,recordReader,storageKey} from '../lib/mahjong/storage.ts'
 import {lastOpponent,rememberOpponent,savedPractice,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
-import {loadRoom,roomSummary,roomData,rememberRoom,rememberTicket,cancelSeat,clearRoom,ticketFor} from '../lib/roomResume.ts'
+import {loadRoom,roomSummary,roomData,rememberRoom,rememberTicket,keepPokerSeat,cancelSeat,clearRoom,ticketFor} from '../lib/roomResume.ts'
 
 const result=kind=>localResult(surrender(start(kind,kind==='go'?9:undefined,{human:0,level:'normal'})))
 const session=begin({mode:'cpu',seat:0,people:1,level:'normal'})
@@ -102,6 +102,27 @@ test('ポーカーの再戦を待つゲストは同じ画面で席だけに戻�
   assert.ok(rememberRoom({...r,votes:[0]}))
   assert.equal(roomSummary(),null)
   assert.equal(ticketFor(r.code),null)
+  assert.deepEqual(accesses,[])
+})
+
+test('ゲストの再戦投票中に別の人の票を受信しても、同じハンドの復帰用の鍵を消さない',t=>{
+  const accesses=oldStorage(t)
+  const now={...live,pk:1,table:'c'.repeat(32),seat:1,round:3,version:10,votes:[],
+    game:{kind:'poker',outcome:true},view:{hand:[3,7]},record:{delta:30}}
+  const other={...now,version:11,votes:[0]}
+  keepPokerSeat(now)
+  assert.ok(rememberRoom(other))
+  assert.equal(ticketFor(now.code),now.token)
+  assert.deepEqual(loadRoom().resume,roomData(now,false))
+  assert.ok(rememberRoom({...other,round:4}))
+  assert.equal(ticketFor(now.code),null)
+  keepPokerSeat(now)
+  assert.ok(rememberRoom({...other,seat:0,votes:[1]}))
+  assert.equal(ticketFor(now.code),null)
+  keepPokerSeat(now)
+  clearRoom(now)
+  assert.ok(rememberRoom(other))
+  assert.equal(roomSummary(),null)
   assert.deepEqual(accesses,[])
 })
 

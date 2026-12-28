@@ -293,7 +293,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 ## 確認方法
 
 - `node --experimental-strip-types --test test/poker-hand.mjs test/poker-payout.mjs test/poker-round.mjs test/poker-bet.mjs test/poker-cpu.mjs test/poker-records.mjs test/poker-rooms.mjs` で全5枚の組み合わせ、精算、ターン、CPU、席別の応答と保存を確認します。
-- ローカルの8820番で `node --experimental-strip-types test/poker-browser.mjs` を実行します。`poker-online.mjs` はゲストでの通信、引数 `race` は通信の中断と同時投票、`draw link bot` はドローでの招待リンクとCPUの同卓を確認します。どちらも `webkit` を付けて実行できます。フレンド招待は `node --experimental-strip-types test/friend-flow.mjs poker` で確認できます。
+- ローカルの8820番で `node --experimental-strip-types test/poker-browser.mjs` を実行します。`poker-online.mjs` はゲストでの通信、引数 `race` は通信の中断と同時投票、`race lost-vote` は投票の再送後に応答を失ったゲストの復帰、`draw link bot` はドローでの招待リンクとCPUの同卓を確認します。どちらも `webkit` を付けて実行できます。フレンド招待は `node --experimental-strip-types test/friend-flow.mjs poker` で確認できます。
 
 - `node --experimental-strip-types --test test/daifugo-rules.mjs test/daifugo-legal.mjs test/daifugo-round.mjs test/daifugo-effects.mjs test/daifugo-cpu.mjs test/daifugo-rooms.mjs` で各設定、組み合わせ、順位、公開範囲、通信と保存を検証します。
 - 127.0.0.1の8820番で、`node --experimental-strip-types test/daifugo-browser.mjs` は基本の操作、`test/daifugo-interaction.mjs` は教材・個別の札・設定、`test/daifugo-online.mjs` は2画面での部屋、`test/friend-flow.mjs daifugo` はテスト用アカウント間の招待と成績を確認します。
