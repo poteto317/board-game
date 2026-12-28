@@ -135,6 +135,27 @@ test('寸法が正しくても量子化テーブルやスキャンデータの�
   }
 })
 
+test('JPEGの精度・成分・サンプリング係数の不正を保存前に拒み、送信済みの1回だけを数える',async t=>{
+  const invalid=(offset,value)=>{
+    const copy=Buffer.from(jpeg)
+    copy[frame+offset]=value
+    return copy
+  }
+  // Expand the grayscale frame to three components, reusing the same ID.
+  const duplicate=Buffer.concat([jpeg.subarray(0,frame+13),jpeg.subarray(frame+10,frame+13),
+    jpeg.subarray(frame+10,frame+13),jpeg.subarray(frame+13)])
+  duplicate.writeUInt16BE(17,frame+2)
+  duplicate[frame+9]=3
+  for(const bad of [invalid(11,0),invalid(11,0x10),invalid(11,0x01),invalid(11,0x51),
+    invalid(11,0x15),invalid(4,12),invalid(9,0),duplicate]){
+    const {call,calls}=await fixture(t)
+    const made=await call(make(),{send:()=>result(bad.toString('base64'))})
+    assert.deepEqual({status:made.status,error:made.error},{status:502,error:'bad_image'})
+    assert.deepEqual(await call(list),{status:200,enabled:true,left:2,busy:false,pictures:[]})
+    assert.equal(calls.length,1)
+  }
+})
+
 test('空・不正・過大な外部応答を保存しない。再送や内部情報の表示もない',async t=>{
   for(const send of [()=>Response.json(null),()=>Response.json([]),()=>Response.json({}),()=>new Response('not JSON'),
     ()=>result('bad'),()=>result(image(2,3)),()=>result('a'.repeat(1900000)),

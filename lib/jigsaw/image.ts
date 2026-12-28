@@ -27,10 +27,29 @@ function png(b:Uint8Array,v:DataView):Size{
   throw new Error(invalid)
 }
 
+// A valid SOF length does not guarantee a decodable set of components.
+function jpegComponents(b:Uint8Array,pos:number,len:number){
+  check(len>=11&&b[pos+2]===8)
+  const count=b[pos+7]
+  check([1,3,4].includes(count)&&len===8+3*count)
+  const components=new Map<number,number>()
+  let blocks=0
+  for(let i=pos+8;i<pos+len;i+=3){
+    const id=b[i],horizontal=b[i+1]>>4,vertical=b[i+1]&15,table=b[i+2]
+    check(!components.has(id)&&table<4)
+    check(horizontal>=1&&horizontal<=4&&vertical>=1&&vertical<=4)
+    blocks+=horizontal*vertical
+    components.set(id,table)
+  }
+  check(blocks<=10)
+  return components
+}
+
 function jpeg(b:Uint8Array,v:DataView):Size{
   check(v.getUint16(b.length-2)===0xffd9)
   let frame:Size|undefined
-  const quantization=new Set<number>(),components=new Map<number,number>()
+  const quantization=new Set<number>()
+  let components:Map<number,number>|undefined
   for(let pos=2;pos+4<=b.length;){
     check(b[pos]===255)
     while(b[pos]===255)pos++
@@ -48,14 +67,16 @@ function jpeg(b:Uint8Array,v:DataView):Size{
         quantization.add(info&15)
       }
     }else if(marker===0xc0||marker===0xc1||marker===0xc2){
-      check(!frame&&len>=11&&len===8+3*b[pos+7])
+      check(!frame)
+      components=jpegComponents(b,pos,len)
       frame={width:v.getUint16(pos+5),height:v.getUint16(pos+3)}
-      for(let i=pos+8;i<pos+len;i+=3)components.set(b[i],b[i+2])
     }else if(marker===0xda){
-      check(frame&&len>=8&&len===6+2*b[pos+2])
+      check(frame&&components&&len>=8&&len===6+2*b[pos+2]&&b[pos+2]<=components.size)
+      const selected=new Set<number>()
       for(let i=0;i<b[pos+2];i++){
-        const table=components.get(b[pos+3+2*i])
-        check(table!==undefined&&quantization.has(table))
+        const id=b[pos+3+2*i],table=components.get(id)
+        check(!selected.has(id)&&table!==undefined&&quantization.has(table))
+        selected.add(id)
       }
       const scan=pos+len
       check(scan<b.length-2&&(b[scan]!==255||b[scan+1]===0))
