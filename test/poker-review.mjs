@@ -229,3 +229,42 @@ test('オールインで交換後すぐ精算する場合にベットを案内�
   assert.doesNotMatch(a.reason,/ベット/)
   assert.match(a.reason,/この5枚/)
 })
+
+test('受け取った5枚を先に山に固定し、相手の交換判断に混ぜない',()=>{
+  const original=cards('3h 4d 8d 6s 7d'),received=cards('9s 9c Qs Js Ad')
+  const rest=pack.filter(c=>!original.includes(c)&&!received.includes(c))
+  const deck=original.flatMap(c=>[c,rest.shift()]).concat(received,rest)
+  let r=deal(2,'draw',{dealer:1,deck})
+  while(r.stage!=='draw')r=passive(r)
+  r=act(r,'draw',r.hands[0])
+  r=act(r,'draw',r.hands[1].slice(0,3))
+  const v=view(r,0)
+  assert.deepEqual(v.hand,received)
+  const answer=run(v,check,original)
+  assert.equal(answer.mistake,false,'平均差 '+answer.gap+'点 / 目安 '+answer.threshold+'点')
+  assert.equal(answer.gap,1.796875)
+})
+
+test('6人の交換後、補充に使える札だけから本人の受取札を割り当てる',()=>{
+  const fixed=n=>n-1
+  // Five draws of four leave only two cards in the stock. The final
+  // player needs three or more recycled cards, despite no prior full swaps.
+  let r=deal(6,'draw',{dealer:5,deck:pack})
+  while(r.stage!=='draw')r=passive(r)
+  const original=r.hands
+  for(let i=0;i<6;i++)r=step(r,i,swap(r.hands[i].slice(0,i===5?5:4)),fixed)
+  assert.equal(r.hands[5].filter(c=>original.flat().includes(c)).length,3)
+  for(const seat of [1,4,5]){
+    const v=view(r,seat)
+    for(let seed=1;seed<=50;seed++){
+      let calls=0
+      const rng=seeded(seed)
+      const {hands}=sample(v,original[seat],size=>{calls++;return rng(size)})
+      assert.deepEqual(hands[seat],v.hand)
+      assert.equal(new Set(hands.flat()).size,30)
+      const dead=original[seat].filter(c=>!v.hand.includes(c))
+      assert.ok(hands.slice(0,5).flat().every(c=>!dead.includes(c)))
+      assert.ok(calls<=2*pack.length)
+    }
+  }
+})
