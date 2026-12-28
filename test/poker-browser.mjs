@@ -232,7 +232,11 @@ async function cpuClock(p){
   await p.clock.runFor(119)
   assert.equal(await ply(),old)
   await p.clock.runFor(1)
+  // React may commit on a later event-loop turn. Keep the game clock
+  // frozen at 900 ms until the DOM reflects this one decision.
+  await p.locator('main.pk-table[data-ply="'+(old+1)+'"]').waitFor({state:'attached',timeout:2500})
   assert.equal(await ply(),old+1)
+  assert.equal(await p.evaluate(()=>Date.now()),at+60900)
   await p.clock.resume()
   await back(p)
 }
