@@ -204,3 +204,16 @@ test('会員だけ設定と結果を保存。識別子・順位・モード・�
   assert.equal(recordResult(result),false)
   assert.deepEqual(readResults(),[])
 })
+
+test('同じ卓の同じ結果で他席の票だけが増えたときに限り、再戦への同意を再送できる',async()=>{
+  const {canRenewVote}=await import('../lib/daifugo/vote.ts')
+  const before={seat:0,code:'123456',table:'a',round:2,version:90,record:{id:'x'},
+    options:{people:4},votes:[2]}
+  const after={...before,votes:[2,1],version:91}
+  assert.ok(canRenewVote(before,after))
+  assert.ok(canRenewVote(before,{...after,votes:[2,1,3],version:92}))
+  for(const change of [{table:'b'},{round:3},{seat:1},{code:'654321'},{version:89},
+    {record:{id:'y'}},{record:undefined},{votes:[2,0]},{votes:[2]},{votes:[1,3]},{votes:[2,2]}]){
+    assert.equal(canRenewVote(before,{...after,...change}),false)
+  }
+})

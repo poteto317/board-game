@@ -101,6 +101,34 @@ async function loseResponse(p,operation='move'){
   }
 }
 
+// Force the second vote to reach the server with the same revision as
+// the first. Both clicks are intentional, even though the votes overlap.
+async function simultaneousVotes([first,second]){
+  const send=Promise.withResolvers()
+  let held=false,version
+  await second.route('**/api/room',async r=>{
+    const data=r.request().postDataJSON()
+    if(!held&&data.op==='next'){
+      held=true
+      version=data.version
+      await send.promise
+    }
+    await r.continue()
+  })
+  const isVote=r=>r.url().endsWith('/api/room')&&r.request().postDataJSON().op==='next'
+  const firstSent=second.waitForRequest(r=>r.url().endsWith('/api/room')&&r.postDataJSON().op==='next')
+  const conflict=second.waitForResponse(isVote)
+  try{
+    await tap(second,'次のゲーム')
+    await firstSent
+    await tap(first,'次のゲーム')
+    await button(first,'ほかの人を待っています').waitFor()
+  }finally{send.resolve()}
+  const stale=await conflict
+  assert.equal(stale.status(),409)
+  assert.equal(stale.request().postDataJSON().version,version)
+  for(const p of [first,second])await p.locator('main.df-table[data-round="2"]').waitFor({timeout:9000})
+}
 async function round(users){
   const stop=remote||has('quick')?2:Infinity
   let played=0
@@ -140,6 +168,7 @@ async function round(users){
     assert.equal(await p.locator('.df-standings li').count(),3)
   }
   assert.deepEqual(await users[0].locator('.df-standings li').allTextContents(),await users[1].locator('.df-standings li').allTextContents())
+  if(has('race')&&!remote)return simultaneousVotes(users)
   await tap(users[0],'次のゲーム')
   await button(users[0],'ほかの人を待っています').waitFor()
   await users[1].getByText(/1\/2人/).waitFor()
