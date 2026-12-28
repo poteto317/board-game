@@ -345,3 +345,33 @@ test('ロックピックの後も鉄壁の間はJを出しても11バックし�
   assert.ok(!preview(a,pick(a,[32])).effects.includes('jack'))
   assert.equal(play(a,[32]).back,false)
 })
+
+test('公開捨て札を使えないときは回収の予告と記録をせず、再利用や銀河鉄道の不足も区別',async()=>{
+  const {view}=await import('../lib/daifugo/view.ts')
+  const {ruleName}=await import('../lib/daifugo/rules.ts')
+  const check=(r,cards,id,allowed)=>{
+    const x=pick(r,cards),v=view(r,0)
+    assert.equal('discard' in v||'used' in v,false)
+    assert.equal('pickups' in view(r,1),false)
+    for(const state of [r,v])assert.equal(preview(state,x).effects.includes(id),allowed,id)
+    const a=play(r,cards)
+    assert.equal(a.log[0].text.includes(ruleName(id)),allowed,id)
+    assert.equal(ask(a),allowed?id:undefined,id)
+  }
+  for(const [id,cards] of [['raise',[4]],['satan',[12,13,14]],['pickup',[24]],['black7',[16]],['zombie',[0,1,2]],['galaxy',[24,25,26]]]){
+    for(const discard of [[],[45],[45,46]])for(const used of [[],[45]]){
+      const valid=discard.filter(c=>!used.includes(c)).length>=(id==='galaxy'?2:1)
+      check(start([id],cards,2,{discard,used}),cards,id,valid)
+    }
+  }
+  check(start(['galaxy'],[24,25,26],1,{discard:[45,46]}),[24,25,26],'galaxy',false)
+  for(const [id,c] of [['raise',4],['tax',44]])for(const used of [[],[3]]){
+    const pile=pick(board([],[[3],[8],[9]]),[3])
+    const flags={pile,owner:3,discard:id==='tax'?[45]:[],used}
+    check({...board([id],[[c,1,2],[5],[8],[19]]),...flags},[c],id,!used.length)
+  }
+  const h=[24,28,32,36,40,44,48]
+  const rules=['stairs','runFx','tyrant','pickup']
+  check(start(rules,h,2,{discard:[25,29,33]}),h,'pickup',false)
+  check(start(rules,h,2,{discard:[25,29,33,37]}),h,'pickup',true)
+})
