@@ -120,3 +120,34 @@ test('代用階段のマークは前後どちらの手でも確定し、縛り�
   assert.ok(can(hearts,[38,42,46]))
   assert.ok(!can(hearts,[36,40,44]))
 })
+
+test('組の代用で未確定の柄だけを自由とし、共通する実札の片縛りは残す',()=>{
+  for(const first of [true,false]){
+    const p=lead(lead(pos('joker','wild','partial'),first?[0,52]:[0,1]),first?[4,6]:[4,52])
+    assert.deepEqual(p.lock.required,[0])
+    assert.equal(p.lock.suits,undefined)
+    assert.ok(can(p,[8,10])&&can(p,[8,11]))
+    assert.ok(!can(p,[10,11]))
+  }
+  for(const [id,base] of [['fiveLock',8],['wall',24]])for(const release of [true,false]){
+    const p=lead(pos('joker','wild',id,...release?['breakLock']:[]),[base,52])
+    assert.equal(can(p,[base+6,base+7]),release)
+    assert.ok(can(p,[base+4,base+6]))
+    assert.ok(can(p,[base+4,base+7]))
+    if(id==='wall')assert.ok(p.lock.sealed)
+  }
+  const double=lead(lead(pos('joker','double','wild','partial'),[0,1,52]),[4,5,53])
+  assert.deepEqual(double.lock.required,[0,1])
+  assert.ok(can(double,[8,9,10])&&!can(double,[8,10,11]))
+})
+
+test('ロックピックは縛りだけを解き、絵札禁止と数字効果の封印は場流れまで残す',()=>{
+  const face=lead(lead(lead(pos('suit','banFace','unlock'),[0]),[12]),[13])
+  assert.deepEqual(face.lock,{face:true})
+  assert.ok(!can(face,[32]))
+  assert.ok(can(face,[19]))
+  const wall=lead(lead(pos('wall','unlock','jack'),[24]),[13])
+  assert.deepEqual(wall.lock,{sealed:true})
+  assert.ok(can(wall,[32]))
+  assert.equal(lead(wall,[32]).lock.sealed,true)
+})
