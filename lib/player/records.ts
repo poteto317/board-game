@@ -1,3 +1,4 @@
+import {practicePrefix,validPracticeEntry} from '../poker/practice.ts'
 import {validPokerEntry,validReplayEntry,replayPrefix,resultPrefix as pokerPrefix} from '../poker/records.ts'
 import {validDaifugoEntry,dfPrefix} from '../daifugo/records.ts'
 import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
@@ -25,6 +26,7 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(practicePrefix))return validPracticeEntry(item)
   if(key.startsWith(replayPrefix))return validReplayEntry(item)
   if(key.startsWith(pokerPrefix))return validPokerEntry(item)
   if(key.startsWith(dfPrefix))return validDaifugoEntry(item)
