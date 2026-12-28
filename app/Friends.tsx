@@ -37,7 +37,7 @@ function FriendList({t,friends:f,show,done}:Props&{show:(view:View)=>void;done:(
   }
   const regular=f.items.filter(i=>i.status==='friend'&&!i.invite)
   const active=f.items.filter(i=>i.invite&&i.invite.status!=='received')
-  const selected=t.panel==='mj-friend'?'麻雀':t.panel==='chooseFriend'?titles[t.selected]+(t.selected==='go'?' '+t.goSize+'路':''):''
+  const selected=t.panel==='df-friend'?'大富豪':t.panel==='mj-friend'?'麻雀':t.panel==='chooseFriend'?titles[t.selected]+(t.selected==='go'?' '+t.goSize+'路':''):''
   const invitation=(item:Contact)=>{
     const i=item.invite!
     const waiting=i.status==='sent',incoming=i.status==='received'
@@ -91,7 +91,7 @@ export function FriendDialog({t,friends:f}:Props){
   const [view,select]=useState<View>({page:t.panel==='notifications'?'notifications':'list'})
   const [message,notice]=useState('')
   const current='id' in view?f.items.find(c=>c.id===view.id):undefined
-  const choosing=t.panel==='chooseFriend'||t.panel==='mj-friend'
+  const choosing=t.panel==='chooseFriend'||t.panel==='mj-friend'||t.panel==='df-friend'
   const title=view.page==='notifications'?'通知設定':view.page==='add'?'フレンドを追加':view.page==='remove'?'フレンドを解除':
     view.page==='invite'||choosing?'フレンドを招待':'フレンド'
   const close=()=>{if(!f.busy)t.show(null)}
@@ -108,9 +108,9 @@ export function FriendDialog({t,friends:f}:Props){
     if(!current)return
     if((await f.action({op:'remove',id:current.id}))?.ok)done(labels.remove)
   }
-  async function choose(kind:GameKind,format?:import('../lib/mahjong/model').Format){
+  async function choose(kind:GameKind,format?:import('../lib/mahjong/model').Format,options?:import('../lib/daifugo/room').Options){
     if(!current||f.busy)return
-    await t.invite(current.id,kind,kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
+    await t.invite(current.id,kind,kind==='daifugo'?options:kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
     void f.refresh()
   }
   return <Modal className="friends-dialog" title={title} key={view.page} close={close} icon={view.page==='notifications'?<Bell size={22}/>:<UsersRound size={23}/>}
@@ -130,7 +130,7 @@ export function FriendDialog({t,friends:f}:Props){
         {view.page==='notifications'&&<PushSettings tag={f.profile.tag}/>}
         {view.page==='add'&&<><MyNumber tag={f.profile.tag}/><AddFriend t={t} friends={f} done={done}/></>}
         {view.page==='invite'&&(current?.status==='friend'&&!current.invite?
-          <InviteGame t={t} friends={f} entry={current} choose={choose} initial={t.panel==='mj-friend'?'mahjong':choosing?t.selected:undefined}/>:
+          <InviteGame t={t} friends={f} entry={current} choose={choose} initial={t.panel==='df-friend'?'daifugo':t.panel==='mj-friend'?'mahjong':choosing?t.selected:undefined}/>:
           <p>相手の状態が変わりました。一覧を確認してください。</p>)}
         {view.page==='remove'&&(current?<><Person player={current.player}/>
           <p>この人とのフレンド登録を解除しますか？ 参加前の招待は取り消されます。始まった対局や成績は残ります。</p>

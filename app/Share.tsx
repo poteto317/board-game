@@ -61,7 +61,7 @@ export function Install({install}:{install?:()=>void}){
 
 export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   const live=t.online!
-  const title=titles[live.game.kind]+(live.game.kind!=='mahjong'&&live.game.go?' '+live.game.go.n+'路':'')
+  const title=titles[live.game.kind]+('go' in live.game&&live.game.go?' '+live.game.go.n+'路':'')
   const url=location.origin+'/?room='+live.code
   const [copied,setCopied]=useState('')
   const [fallback,setFallback]=useState(false)
@@ -84,7 +84,7 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
     <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
     <div className="invitation">
       <section>
-        <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'table' in live&&'（'+live.names.length+'/'+live.people+'人）'}</div>
+        <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'table' in live&&'（'+live.names.length+'/'+('df' in live?live.options.people:live.people)+'人）'}</div>
         <p>部屋番号</p>
         <button className="room-code" onClick={()=>copy(live.code,'number')} aria-label={'部屋番号 '+live.code+' をコピー'}><b>{live.code}</b>{copied==='number'?<Check/>:<Copy/>}</button>
         <button className="primary" onClick={share}>{copied==='link'?<><Check size={19}/>リンクをコピーしました</>:canShare?<><Share2 size={19}/>招待リンクを共有</>:<><Copy size={19}/>招待リンクをコピー</>}</button>
@@ -96,6 +96,7 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
       </section>
     </div>
     <Notice text={t.error}/>
-    {(!t.mj.live||t.mj.live.seat===0)&&<button className="link cancel-room" disabled={t.busy} onClick={()=>t.mj.live?t.submitMahjong('cancel'):t.submit('cancel')}>部屋を閉じる</button>}
+    {t.df.live&&<button className="link" onClick={()=>t.show('df-rules')}>ローカルルールを確認</button>}
+    {(!('table' in live)||live.seat===0)&&<button className="link cancel-room" disabled={t.busy} onClick={()=>t.df.live?t.submitDaifugo('cancel'):t.mj.live?t.submitMahjong('cancel'):t.submit('cancel')}>部屋を閉じる</button>}
   </main>
 }

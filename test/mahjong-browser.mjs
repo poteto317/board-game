@@ -4,7 +4,7 @@ import {browser,wk,url,has,button,tap,bounds,device,leave,errors} from './mahjon
 try{
   const p=await device()
   await bounds(p,'home')
-  assert.equal(await p.locator('.covers .game-card').count(),7)
+  assert.equal(await p.locator('.covers .game-card').count(),8)
   assert.equal(await p.locator('.lobby>.join-section .join-form button').isVisible(),!url.startsWith('file:'))
   await tap(p,'麻雀')
   await bounds(p,'pick')

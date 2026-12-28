@@ -1,0 +1,112 @@
+@import "./rules.css";
+@import "./hand.css";
+
+main.df-table{width:min(100% - 22px,890px);margin-block:14px calc(24px + env(safe-area-inset-bottom))}
+.df-bar,.df-strength,.df-strength span,.df-alerts,.df-seat>div,.df-seat>span,.df-tools,.df-pile,.df-end .row{
+  display:flex;align-items:center;justify-content:center;gap:6px
+}
+.df-bar{justify-content:space-between;margin:0 4px 12px;flex-wrap:wrap}
+.df-bar>div{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.df-bar h1{font-size:1.58rem;line-height:1.3}
+.df-bar small,.df-history-label small{color:var(--quiet)}
+button.df-tag{padding:10px 13px;min-height:42px;font-size:.9rem;font-weight:650;gap:7px}
+.df-felt{
+  position:relative;isolation:isolate;padding:clamp(12px,2.4vw,21px);
+  border:1px solid #679784a3;border-radius:25px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 45%,#227d67,#0e554d 65%,#103732);
+  box-shadow:inset 0 0 35px #021c2240,0 10px 24px #05061742;color:#effffb
+}
+.df-felt::before{
+  content:"";position:absolute;z-index:-1;inset:5px;border:1px solid #e7d69a55;border-radius:20px;
+  background:repeating-linear-gradient(50deg,transparent 0 3px,#feffda06 3px 4px),repeating-linear-gradient(-50deg,transparent 0 3px,#feffda06 3px 4px)
+}
+.df-seats{display:flex;justify-content:center;flex-wrap:wrap;gap:7px}
+.df-seat{
+  min-width:0;flex:1 1 0;padding:8px 5px 7px;text-align:center;
+  border:1px solid #88e2cd35;border-radius:13px;background:#062d31b0
+}
+.df-seat>div{font-size:.93rem}
+.df-seat b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.df-seat>span{font-size:.85rem;font-variant-numeric:tabular-nums;color:#ddf7ef;min-height:1.6em;margin-top:2px;flex-wrap:wrap}
+.df-seat .df-back{width:11px;height:14px;border-radius:2px;border:1px solid #e4f7fd;background:repeating-linear-gradient(-55deg,#5b5faf 0 2px,#a5b2e8 2px 3px);transform:rotate(-8deg)}
+.df-seat strong{color:#c3e5dd;font-size:.82rem}
+.df-seat strong:empty{display:none}
+.df-seat small{display:block;font-size:.78rem;color:#bce4d6}
+.df-seat[data-done=true]{background:#17493c88}
+.df-seat[data-done=true] b{color:#bcded3}
+.df-seat[data-turn=true]{border-color:#ffdb82;background:#143f38;box-shadow:0 0 0 1px #ffe190ab,inset 0 0 20px #ffda6d22}
+.df-seat[data-turn=true] b,.df-seat[data-turn=true] strong,.df-seat[data-done=true] strong{color:#ffe39a}
+.df-strength{flex-wrap:wrap;font-size:.82rem;justify-content:space-between;margin:10px 2px 0;color:#c5eee1}
+.df-strength b{font-family:ui-monospace,monospace;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#f1fff9}
+.df-strength .flipped,.df-strength .flipped b{color:#ffe185}
+.df-alerts{flex-wrap:wrap;margin:8px auto 0}
+.df-alerts span{font-size:.86rem;font-weight:700;border-radius:12px;color:#ffeab0;background:#092d31b3;padding:3px 10px;overflow-wrap:anywhere}
+.df-center{
+  min-height:clamp(106px,19vh,150px);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:7px;padding-block:10px;color:#d4ede3
+}
+.df-center>svg{color:#ffdf88;filter:drop-shadow(0 2px 3px #16232244)}
+.df-center small,.df-last{text-align:center;color:#f3fff8;overflow-wrap:anywhere}
+.df-pile{flex-wrap:wrap;max-width:100%}
+.df-last{border-top:1px solid #9fdfc83b;padding:10px 4px 0;font-size:.92rem;font-weight:650;line-height:1.5}
+.df-tools{flex-wrap:wrap;gap:4px 22px;margin-top:7px}
+.df-tools .link{font-size:.87rem;color:#c4c5dc;gap:5px}
+.df-tools .link[aria-pressed=true]{color:#96f1d6}
+.df-end,.df-curtain,.df-commentary,.df-wait{
+  display:flex;flex-direction:column;align-items:center;gap:14px;padding:26px 14px;text-align:center;
+  border-radius:22px;border:1px solid var(--rim);background:var(--panel)
+}
+.df-curtain,.df-end{min-height:min(64vh,490px);justify-content:center;background:radial-gradient(ellipse at 50% -15%,#285454,var(--panel) 62%)}
+.df-curtain>svg{color:#8de6ca}
+.df-end>svg{color:#ffda82}
+.df-commentary,.df-wait{margin-top:12px;padding:18px;gap:9px}
+.df-commentary p{max-width:36em;color:#e2e0f0}
+.df-end .primary,.df-curtain .primary,.df-commentary .primary{min-width:min(100%,255px)}
+.df-standings{list-style:none;padding:0;width:min(100%,460px);margin:0}
+.df-standings li{padding:10px 12px;display:flex;align-items:center;gap:10px;background:#191b2899;border-radius:11px;margin:4px 0}
+.df-standings li span{margin-right:auto;overflow-wrap:anywhere;text-align:left}
+.df-standings li :is(strong,b,small){white-space:nowrap}
+.df-standings li:first-child :is(strong,b){color:#ffda82}
+.df-standings li[data-you=true]{box-shadow:inset 0 0 0 1px #9cd6c5;background:#234540}
+.df-end .row{width:min(368px,100%);gap:10px}
+.df-timeline{padding:0;list-style:none}
+.df-timeline li{border-top:1px solid var(--rim);padding-block:12px;display:grid;gap:5px}
+.df-timeline b{font-size:.87rem;color:#c8bbff}
+.df-timeline span{overflow-wrap:anywhere}
+.past-game.daifugo{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.df-history-label{display:grid;gap:3px;margin-right:auto;text-align:left}
+.df-history-label small{font-size:.8rem}
+.past-game.daifugo button.df-tag{font-size:.82rem;padding:8px}
+@media(max-width:660px){
+  main.df-table{margin-top:10px}
+  .df-bar>div{display:block}
+  .df-bar h1{font-size:1.32rem}
+  .df-bar small{font-size:.79rem}
+  .df-tag{font-size:.8rem}
+  .df-seats{gap:5px}
+  .df-seat{padding:6px 2px 5px;border-radius:10px;flex-basis:23%}
+  .df-seat:first-child:nth-last-child(n+5),.df-seat:first-child:nth-last-child(n+5)~.df-seat{flex-basis:30%}
+  .df-seat>div{font-size:.83rem;gap:3px}
+  .df-seat>span,.df-seat strong,.df-seat small{font-size:.75rem;gap:3px;margin:0}
+  .df-strength{justify-content:center;gap:4px 10px;font-size:.76rem;margin-top:8px}
+  .df-strength span{gap:3px}
+  .df-strength b{letter-spacing:0}
+  .df-center{min-height:103px;padding-block:7px;gap:4px}
+  .df-last,.df-center small{font-size:.82rem}
+  .df-last{padding-top:7px}
+  .df-tools{gap:3px 12px}
+  .df-tools .link{font-size:.8rem;gap:4px}
+}
+@media(max-width:394px){
+  .df-seat .df-back{display:none}
+  .df-bar{margin-inline:0;gap:4px}
+  .df-bar button.df-tag{padding-inline:8px;gap:4px;font-size:.8rem}
+  .df-standings li,.df-standings small{font-size:.8rem}
+}
+@media(max-height:726px){
+  .df-center{min-height:86px}
+  .df-felt{padding:12px}
+  .df-bar{margin-bottom:7px}
+  .df-last{padding-top:5px}
+  .df-center{padding-block:6px}
+}

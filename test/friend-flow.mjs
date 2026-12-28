@@ -86,6 +86,12 @@ async function send(a,kind,fromGame=false){
     if(!fromGame)await a.locator('.sizes').getByText('13路').click()
     await visible(a,'.send-invite','13路')
   }
+  if(kind==='daifugo'){
+    await a.getByRole('button',{name:'3人',exact:true}).click()
+    await click(a,'.df-picker')
+    await a.getByRole('button',{name:'定番',exact:true}).click()
+    await a.getByRole('button',{name:'適用する',exact:true}).click()
+  }
   await shot(a,'select-'+kind)
   await click(a,'.send-invite')
   await open(a,'.friend-wait')
@@ -161,6 +167,51 @@ async function flow(){
   await open(b,'.friend-empty')
   await both(async p=>assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k!=='banbiyori-player-mode')),[]))
   console.log('Removal affects both accounts, no friend data in guest storage PASS')
+}
+async function daifugo(){
+  const a=await device(alice,320),b=await device(bob,375)
+  const both=fn=>Promise.all([a,b].map(fn))
+  const tap=(p,name)=>p.getByRole('button',{name,exact:true}).first().click()
+  await pair(a,b)
+  await send(a,'daifugo',true)
+  await ready(b,'daifugo')
+  await click(b,'.accept-invite')
+  await both(async p=>{
+    await visible(p,'.df-bar','フレンド')
+    assert.equal(await p.locator('.qr,.room-code').count(),0)
+    assert.equal(await p.locator('.df-seat').count(),3)
+    await visible(p,'.df-tag','定番')
+    assert.equal(await p.locator('.df-help').count(),0)
+  })
+  await b.reload({waitUntil:'domcontentloaded'})
+  await open(b,'.df-hand')
+  // The first human seat depends on who received the diamond three.
+  let first
+  for(let n=0;n<2;n++){
+    const p=await Promise.any((n?[a,b].filter(page=>page!==first):[a,b]).map(async p=>{
+      await open(p,'.df-tools button:has-text("投了")')
+      return p
+    }))
+    if(!n)first=p
+    await tap(p,'投了')
+    await tap(p,'投了する')
+    await p.locator('.df-tools button:has-text("投了")').waitFor({state:'detached'})
+  }
+  await both(async p=>{
+    await open(p,'.df-standings')
+    await tap(p,'ホームに戻る')
+    await saved(p)
+    await p.reload({waitUntil:'domcontentloaded'})
+    await open(p,'.player-button.personal')
+    await tap(p,'対戦成績')
+    await click(p,'.result-game.daifugo')
+    await click(p,'[data-mode=online]')
+    await open(p,'.past-game.daifugo')
+    assert.equal(await p.locator('.past-game.daifugo').count(),1)
+    assert.deepEqual(await p.locator('.counters b').allTextContents(),['0','1','0'])
+    await visible(p,'.past-game.daifugo','定番')
+  })
+  console.log('Friend daifugo, private invitation, both seats, reconnect, result sync PASS')
 }
 async function mahjong(){
   const a=await device(alice),b=await device(bob,360)
@@ -342,7 +393,8 @@ async function layout(){
   console.log('Friends, waiting, invite and add layout from 320 to 1366 PASS')
 }
 try{
-  if(process.argv.includes('mahjong'))await mahjong()
+  if(process.argv.includes('daifugo'))await daifugo()
+  else if(process.argv.includes('mahjong'))await mahjong()
   else if(process.argv.includes('layout'))await layout()
   else if(process.argv.includes('exchange'))await exchange()
   else if(process.argv.includes('transfer'))await transfer()

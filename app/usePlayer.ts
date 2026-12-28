@@ -1,4 +1,4 @@
-import {useEffect,useState,useSyncExternalStore} from 'react'
+import {createContext,useEffect,useState,useSyncExternalStore} from 'react'
 import {changeName,loadBook,PlayerError,who} from '../lib/player/client'
 import {activeBook,openBook,playerState,watchPlayer} from '../lib/player/book'
 import type {Identity,Player} from '../lib/player/identity'
@@ -8,6 +8,7 @@ import {chatGPTSignInPath,chatGPTSignOutPath} from '../lib/player/paths'
 const preference='banbiyori-player-mode'
 const exitEvent='banbiyori-player-exit'
 const server=()=>undefined
+export const PlayerLocked=createContext(false)
 export const usePlayer=()=>useSyncExternalStore(watchPlayer,playerState,server)
 export const logoutPath=chatGPTSignOutPath('/?account=out')
 export function loginPath(room?:string,friends=false,notifications=false){
@@ -120,6 +121,7 @@ export function useSessionGuard(){
     function protect(){
       serial++
       html.dataset.playerHidden='true'
+      lock('checking')
       void account!.flush()
     }
     async function verify(block:boolean){

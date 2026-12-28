@@ -1,3 +1,4 @@
+import {CardArt} from './daifugo/Cards'
 import {MahjongArt} from './mahjong/Tile'
 import type {GameKind} from '../lib/game'
 
@@ -22,7 +23,7 @@ export function Chessman({piece}:{piece:string}){
 
 export function Art({kind}:{kind:GameKind}) {
   return <span className={'cover '+kind} aria-hidden="true">
-    {kind==='mahjong'?<MahjongArt/>:<img draggable="false" alt="" src={'/'+kind+'.webp'} width="900" height="675"/>}
+    {kind==='daifugo'?<CardArt/>:kind==='mahjong'?<MahjongArt/>:<img draggable="false" alt="" src={'/'+kind+'.webp'} width="900" height="675"/>}
     <svg className="glint" viewBox="0 0 89 78" fill="white">
       <path d="M29 7 Q30 33 51 34 Q31 36 29 61 Q27 36 7 34 Q27 33 29 7M60 34 Q60 47 72 48 Q60 49 60 62 Q58 50 48 48 Q59 47 60 34"/>
     </svg>

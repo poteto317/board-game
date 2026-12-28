@@ -1,5 +1,8 @@
 'use client'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import {useDaifugo,type DfPanel,type LiveDaifugo} from './daifugo/useDaifugo'
+import type {DaifugoSnapshot,Options as DfOptions} from '../lib/daifugo/room'
+import type {Move} from '../lib/daifugo/model'
 import {useMahjong,type MahjongPanel,type RoomOptions,type LiveMahjong} from './mahjong/useMahjong'
 import type {MahjongSnapshot} from '../lib/mahjong/room'
 import type {GoSize} from '../lib/go'
@@ -17,7 +20,8 @@ import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+type Connection=Live|LiveMahjong|LiveDaifugo
+export type Panel = DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }
@@ -25,7 +29,7 @@ export class RoomError extends Error{
   code:string
   constructor(code:string,message:string){super(message);this.code=code}
 }
-async function request(op:string,ticket:string,fields:Record<string,unknown>):Promise<Live|LiveMahjong>{
+async function request(op:string,ticket:string,fields:Record<string,unknown>):Promise<Connection>{
   const controller = new AbortController()
   const timeout=setTimeout(()=>controller.abort(),11500)
   try{
@@ -33,8 +37,8 @@ async function request(op:string,ticket:string,fields:Record<string,unknown>):Pr
     const headers=new Headers({'Content-Type':'application/json'})
     if(player)headers.set(profileHeader,player.state.profile.tag)
     const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
-      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1})})
-    const data=await res.json() as (Snapshot|MahjongSnapshot) & {error:string;message:string}
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1})})
+    const data=await res.json() as (Snapshot|MahjongSnapshot|DaifugoSnapshot) & {error:string;message:string}
     if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
       player.close()
       throw new RoomError('session','ログインを確認してください。')
@@ -79,7 +83,7 @@ function useRoomLifetime(){
   return {epoch,suspended,invalidate}
 }
 
-export function useTable() {
+export function useTable(externalDialog=false) {
   const results=useResults()
   const {record}=results
   const [selected,setSelected]=useState<Kind>('reversi')
@@ -100,23 +104,27 @@ export function useTable() {
   const [error,setError]=useState('')
   const lock=useRef(false)
   const {epoch,suspended,invalidate}=useRoomLifetime()
-  const previous=useRef<Live|LiveMahjong|null>(null)
-  const mj=useMahjong(!!panel||busy)
+  const previous=useRef<Connection|null>(null)
+  const dialogOpen=!!panel||externalDialog
+  const df=useDaifugo(dialogOpen||busy)
+  const {accept:acceptDaifugo,leave:leaveDaifugo}=df
+  const mj=useMahjong(dialogOpen||busy)
   const {accept:acceptMahjong,refresh:refreshMahjong,leave:leaveMahjong}=mj
   const pos=live?.game??local?.pos??null
   function show(p:Panel){if(lock.current)return;setPanel(p);setError('')}
   function open(kind:GameKind,solo=false){
+    if(kind==='daifugo'){setQuick(solo);show(solo?'df-cpu':'df');return}
     if(kind==='mahjong'){setQuick(solo);show(solo?'mj-cpu':'mj');return}
     setSelected(kind);setQuick(solo);show(solo?'cpu':'pick')
   }
   const home=useCallback(()=>{
     invalidate()
-    leaveMahjong();previous.current=null
+    leaveDaifugo();leaveMahjong();previous.current=null
     setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
     setCode('')
     setResume(roomSummary());setSavedLocal(savedShared())
     setSolos(savedSoloGames());setCpuFailed(false)
-  },[invalidate,leaveMahjong])
+  },[invalidate,leaveMahjong,leaveDaifugo])
   const saveLocal=useCallback((t:Local)=>{
     // A game resumed from a previous release may not have an ID yet.
     const next={...t,id:t.id??newResultId(),...(t.cpu?{updated:Date.now()}:{})}
@@ -151,31 +159,38 @@ export function useTable() {
   const thinking=cpuTurn(local)
   // Cancel before paint when the board changes or a dialog opens.
   useLayoutEffect(()=>{
-    if(!local||!thinking||panel||cpuFailed)return
+    if(!local||!thinking||dialogOpen||cpuFailed)return
     return startThinking(local,saveLocal,()=>{
       setCpuFailed(true)
       setError('CPUの手を計算できませんでした。もう一度お試しください。')
     })
-  },[local,thinking,panel,saveLocal,cpuFailed])
-  const accept=useCallback((next:Live|LiveMahjong)=>{
+  },[local,thinking,dialogOpen,saveLocal,cpuFailed])
+  const accept=useCallback((next:Connection)=>{
     const old=previous.current
     if(old?.token===next.token && old.code===next.code && old.version>next.version)return
     if(old?.token===next.token&&old.round!==next.round)setPanel(null)
+    // A resignation is confirmed for a specific position. Discard a stale
+    // confirmation if a recovered response or another device advanced it.
+    if(old&&'df' in old&&'df' in next&&(old.table!==next.table||old.seat!==next.seat||
+      old.round!==next.round||old.view?.ply!==next.view?.ply)){
+      setPanel(p=>p==='df-resign'?null:p)
+    }
     if(old!==next)previous.current=next
     setOffline(false)
     flagRoom(!rememberRoom(next))
+    if('df' in next){acceptDaifugo(next);return}
     if('table' in next){acceptMahjong(next);return}
     setLive(curr=>curr?.version===next.version && curr.code===next.code?curr:next)
     if(next.game.outcome)record(onlineResult(next))
-  },[record,acceptMahjong])
+  },[record,acceptMahjong,acceptDaifugo])
   const run=useCallback(async(task:()=>Promise<void>,target:RoomTarget)=>{
     if(lock.current||suspended.current)return
     const id=epoch.current
     lock.current=true;setError('');setBusy(true)
     try{await task()}catch(e){
       if(epoch.current!==id)return
-      // A mahjong move may have reached the room even if its reply was
-      // lost. A read started before this failure cannot confirm the rack.
+      // A table action may have reached the room even if its reply was
+      // lost. Ignore polls that started before this failure.
       if(target===previous.current&&target.table){
         invalidate()
         setOffline(true)
@@ -207,7 +222,7 @@ export function useTable() {
     }
     previous.current=null;accept(next);setPanel(null);setRoomURL(next.code,next.invitation?.id)
   },{...fields,token:key}),[accept,epoch,home,run])
-  function invite(friendId:string,kind:GameKind,options?:RoomOptions){
+  function invite(friendId:string,kind:GameKind,options?:RoomOptions|DfOptions){
     return connect('invite','',{friendId,kind,...options,size:kind==='go'?goSize:undefined})
   }
   function invited(op:FriendRoomAction,inviteId:string){
@@ -224,6 +239,7 @@ export function useTable() {
     show(null)
     if(!mj.resume(s))setError('中断した麻雀が変更されたため、一覧を更新しました。')
   }
+  function createDaifugo(options:DfOptions){void connect('create',token(),{kind:'daifugo',...options})}
   function createMahjong(options:RoomOptions){void connect('create',token(),{kind:'mahjong',...options})}
   function create(){void connect('create',token(),{kind:selected,size:selected==='go'?goSize:undefined})}
   useEffect(()=>{
@@ -242,14 +258,19 @@ export function useTable() {
     if(current.inviteId)void invited('openInvite',current.inviteId)
     else void connect('read',current.token??'',{code:current.code,table:current.table})
   }
+  function submitDaifugo(op:'move'|'cancel'|'resign'|'next',move?:Move){
+    return submitTable(df.live,op,{move})
+  }
   function submitMahjong(op:'move'|'cancel'|'resign'|'next'|'rematch',key?:string){
-    const now=mj.live
+    return submitTable(mj.live,op,{key})
+  }
+  function submitTable(now:LiveDaifugo|LiveMahjong|null,op:string,fields:{move?:Move;key?:string}){
     if(!now||now!==previous.current)return
     return run(async()=>{
       const id=epoch.current
       const next=op==='cancel'&&now.invitation?
         await request('cancelInvite',now.token,{inviteId:now.invitation.id}):
-        await request(op,now.token,{code:now.code,version:now.version,table:now.table,key})
+        await request(op,now.token,{code:now.code,version:now.version,table:now.table,...fields})
       if(epoch.current!==id)return
       setPanel(null)
       if(op==='cancel'){
@@ -323,8 +344,8 @@ export function useTable() {
     })
     return ()=>{active=false}
   },[connect,refreshMahjong])
-  const online=live??mj.live
-  const room=online?.code,key=online?.token,table=mj.live?.table
+  const online=live??mj.live??df.live
+  const room=online?.code,key=online?.token,table=mj.live?.table??df.live?.table
   useEffect(()=>{
     // A resumed member seat has no guest ticket. Poll it using the
     // platform identity just like a newly created signed-in seat.
@@ -359,7 +380,8 @@ export function useTable() {
       }finally{
         fetching=false
         const snapshot=previous.current
-        const delay=failures?Math.min(10000,failures*1800):snapshot&&'table' in snapshot?snapshot.tick?450:snapshot.view?.options.length?2400:1250:
+        const delay=failures?Math.min(10000,failures*1800):snapshot&&'table' in snapshot?snapshot.tick?450:
+          'df' in snapshot?snapshot.view?.turn===snapshot.seat?2400:950:snapshot.view?.options.length?2400:1250:
           snapshot?.paired&&snapshot.side===snapshot.game.turn&&!snapshot.game.outcome?3200:1450
         if(!disposed&&!suspended.current&&!document.hidden)timer=window.setTimeout(poll,delay)
       }
@@ -371,7 +393,7 @@ export function useTable() {
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept,table,home,epoch,suspended])
   function retryRoom(){if(online)flagRoom(!rememberRoom(online))}
-  return {pos,live,local,mj,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||mj.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
+  return {pos,live,local,mj,df,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||mj.active||df.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
     join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

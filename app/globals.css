@@ -21,6 +21,7 @@
 @import "./mahjong/yaku.css";
 @import "./mahjong/hand.css";
 @import "./jigsaw/jigsaw.css";
+@import "./daifugo/table.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

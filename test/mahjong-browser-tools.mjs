@@ -40,7 +40,10 @@ export const memberDevice=(width,height)=>device(width,height,true)
 export async function device(width=390,height=844,member=false){
   const ctx=await browser.newContext({viewport:{width,height},isMobile:width<770,hasTouch:width<770,
     locale:'ja-JP',serviceWorkers:has('offline')?'allow':'block'})
-  if(file)await ctx.setOffline(true)
+  // Windows WebKit blocks file: navigation under its offline flag.
+  // Deny actual network traffic while retaining local file access.
+  if(file&&wk)await ctx.route(/^https?:/,r=>r.abort())
+  else if(file)await ctx.setOffline(true)
   const page=await ctx.newPage()
   if(member)await (await import('./member-book.mjs')).memberBook(page)
   if(file)page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected network request')})
@@ -61,7 +64,7 @@ export async function device(width=390,height=844,member=false){
     }
   }
   await page.locator('.game-card').first().waitFor()
-  assert.equal(await page.locator('.game-card').count(),7)
+  assert.equal(await page.locator('.game-card').count(),8)
   if(member)assert.equal(await page.locator('.player-button.personal').count(),1)
   return page
 }
