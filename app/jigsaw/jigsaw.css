@@ -153,3 +153,39 @@ dialog.jig-playing{width:min(96vw,960px)}
   .jig-finished .row{align-self:start}
   .jig-finished .row button{font-size:.8rem;gap:4px}
 }
+
+.jig-login{margin-top:12px;text-align:center}
+.jig-login a,.jig-login .link,.jig-actions button,.jig-trash{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;color:#d6c8ff;font-weight:700;font-size:.87rem;text-decoration:none}
+.jig-login small{display:block;color:var(--quiet)}
+.jig-online{margin-top:12px}
+.jig-online>.sub{background:#302c47;border:1px solid #ba9bff60;color:#e3d9ff}
+.jig-studio .jig-steps{margin-top:14px}
+.jig-cap{background:#17373b;color:#b1f0e7;display:flex;gap:5px 12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:11px 13px;border-radius:12px}
+.jig-cap span{font-size:.81rem;font-weight:600}
+.jig-studio small{display:block;font-size:.82rem;color:var(--quiet);line-height:1.65;margin-top:10px}
+.jig-studio .jig-make{margin-top:16px;width:100%}
+.jig-saved,.jig-actions,.jig-browse{display:flex;align-items:center;justify-content:center;gap:8px}
+.jig-actions{flex-wrap:wrap;justify-content:space-evenly;margin-top:10px}
+.jig-saved{color:#9fe5db;text-align:center;font-weight:700;margin-bottom:12px}
+.jig-print{margin:0 auto;text-align:center;color:#e6e3fa}
+.jig-print img{margin:0 auto 10px;display:block;width:min(100%,46dvh,382px);aspect-ratio:1;border-radius:14px;box-shadow:0 6px 18px #0b0b1c4d}
+.jig-print figcaption{font-size:.9rem;font-weight:600}
+.jig-browse{margin:0 auto 12px;width:min(100%,420px);justify-content:space-between;text-align:center}
+.jig-browse small{margin-top:2px;font-size:.76rem}
+.jig-browse button{border:1px solid var(--rim);background:#ffffff08;min-width:44px;min-height:44px}
+.jig-browse button:disabled{opacity:.35}
+.jig-studio .jig-trash{display:flex;margin:8px auto 0;color:#f0b4bc}
+.jig-empty{color:var(--quiet);line-height:1.7}
+@media(max-height:675px){
+  .jig-online{margin-top:8px}
+  .jig-login{margin-top:4px}
+  .jig-studio .jig-steps{margin-top:10px}
+  .jig-studio .jig-options{margin-bottom:10px}
+  .jig-cap{padding:8px 11px}
+  .jig-studio small{font-size:.75rem}
+  .jig-browse{margin-bottom:8px}
+  .jig-print img{width:min(100%,40dvh)}
+}
+@media(max-height:450px){
+  .jig-print img{width:min(100%,57dvh)}
+}

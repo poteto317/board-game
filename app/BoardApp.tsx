@@ -127,7 +127,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const title=titles[kind]
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
-  if(p==='jigsaw')return <Jigsaw close={dismiss}/>
+  if(p==='jigsaw')return <Jigsaw key={player?.profile.tag} tag={player?.profile.tag} close={dismiss}/>
   if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend')return <FriendDialog t={t} friends={friends}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
   if(p==='mj-drill'||p==='mj-study'||p==='mj-daily')return <MahjongStudy key={p} t={t} close={dismiss}/>
