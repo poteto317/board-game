@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {BookOpen,ChevronDown,ListChecks,Play,Target} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
 import {emptyBatch,joinBatches,scan,scanIssue,type Batch} from '../../lib/poker/pack'
-import {handConflict,progress} from '../../lib/poker/practice'
+import {handConflict,practiceSets} from '../../lib/poker/practice'
 import {readResults,type PokerResult} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
 import {PokerRound} from './Drill'
@@ -49,16 +49,14 @@ function PracticeSets({batch,partial,filter,select,start}:PracticeProps){
   const items=lost.size?batch.items.filter(i=>!lost.has(i.record.id)):batch.items
   if(!items.length)return <p>{partial?'確認した範囲に問題はまだありません。':
     scanIssue(batch,lost.size)??'分析できた対戦に悪手候補はありません。'}</p>
-  const status=items.map(progress)
-  const sets={
-    todo:items.filter((_,i)=>status[i]!=='solved'),
-    review:items.filter((_,i)=>status[i]==='review'),
-    all:items
-  }
+  const sets=practiceSets(items)
+  const notice=sets.blocked?<p role="status">練習記録を読み込めないか競合したため、{sets.blocked}問を除外しました。</p>:null
+  if(!sets.all.length)return notice
   const selected=sets[filter]
-  const solved=items.length-sets.todo.length
+  const solved=sets.all.length-sets.todo.length
   const untouched=sets.todo.length-sets.review.length
   return <div className="pk-sets">
+    {notice}
     <p>未挑戦 <b>{untouched}問</b> ・ 正解済み <b>{solved}問</b></p>
     <div className="pk-filters" role="group" aria-label="問題を絞り込む">
       {(Object.keys(filters) as (keyof typeof filters)[]).map(key=>
