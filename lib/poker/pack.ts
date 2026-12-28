@@ -8,6 +8,16 @@ export type Batch={checked:number;missing:number;failed:number;analysisFailed:nu
 
 export const emptyBatch:Batch={checked:0,missing:0,failed:0,analysisFailed:0,conflicts:0,items:[],hands:[]}
 
+// Both views must distinguish an analysis failure from missing moves.
+// A conflict can also arrive after a valid hand has been emitted.
+export function scanIssue(b:Batch,lateConflicts=0){
+  const conflicts=b.conflicts+lateConflicts
+  if(!b.checked||b.failed+b.missing+b.analysisFailed+conflicts<b.checked)return
+  if(b.analysisFailed)return '分析を完了できませんでした。'
+  if(conflicts)return '同期の競合で'+conflicts+'ハンドを除外しました。画面を読み込み直してください。'
+  return '出題に使える手順がありません。'
+}
+
 export function joinBatches(base:Batch,page:Batch):Batch{
   return {
     checked:base.checked+page.checked,missing:base.missing+page.missing,

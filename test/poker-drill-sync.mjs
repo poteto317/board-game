@@ -113,13 +113,14 @@ async function lateConflict({ctx,tag}){
       {key:'banbiyori-poker-v1-replay-'+tape.result.id,value:JSON.stringify(tape),revision:1}
     ])
     activeBook().write('banbiyori-poker-v1-result-'+tape.result.id,JSON.stringify(tape.result))
-    createRoot(document.getElementById('root')).render(<><PokerPack focus/><HandDrill record={tape.result} close={()=>{}}/></>)
+    createRoot(document.getElementById('root')).render(<><PokerPack focus/><PokerPack/><HandDrill record={tape.result} close={()=>{}}/></>)
   `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',jsx:'automatic',
     define:{'process.env.NODE_ENV':'"production"'}})
   await p.addScriptTag({content:bundle.outputFiles[0].text})
   try{
     await p.locator('.pk-question').waitFor()
     await p.locator('.pk-focus-summary').waitFor()
+    await p.locator('.pk-sets').waitFor()
     assert.match(await p.locator('.pk-focus').innerText(),/同期中.*暫定/)
     assert.equal(await request.promise,409)
   }finally{resume.resolve()}
@@ -127,7 +128,8 @@ async function lateConflict({ctx,tag}){
   assert.match(await p.locator('.pk-drill').innerText(),/対戦記録の同期が競合/)
   assert.doesNotMatch(await p.locator('.pk-drill').innerText(),/悪手候補はありません/)
   assert.match(await p.locator('.pk-focus').innerText(),/同期の競合で1ハンド/)
-  assert.equal(await p.locator('.pk-category,.pk-focus-summary,.pk-question').count(),0)
+  assert.equal(await p.locator('.pk-category,.pk-focus-summary,.pk-question,.pk-sets').count(),0)
+  assert.match(await p.locator('.pk-pack').last().innerText(),/同期.*競合/)
   await p.close()
 }
 
