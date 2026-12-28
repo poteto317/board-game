@@ -174,3 +174,22 @@ test('強いCPUは手札が強くても大革命の即上がりを辞退しな�
   assert.match(reason,/上がれます/)
   assert.deepEqual(step(r,0,move).winners,[0])
 })
+
+test('革命で反則上がりになるとき全難度が選択可能な辞退を使う',()=>{
+  for(const choose of [true,false]){
+    const rules=['rev','fRev',...choose?['chooseRev']:[]]
+    const r=board(rules,[[0,1,2,3,8],[4,5,6,7],[9,10,11]])
+    r.rev=!choose
+    const turn=play(r,[0,1,2,3],choose?{decline:true}:{})
+    for(const level of ['easy','normal','hard']){
+      const {move,reason}=decide(view(turn,1),level)
+      if(!choose){
+        assert.equal(move.key,'pass')
+        continue
+      }
+      assert.equal(move.decline,true,level)
+      assert.match(reason,/革命/)
+      assert.deepEqual(step(turn,1,move).winners,[1])
+    }
+  }
+})

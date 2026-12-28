@@ -63,17 +63,14 @@ function response(v:View,q:Question,hard:boolean):Advice{
   }
 }
 
-function rate(v:View,x:Play,level:Level,urgent:boolean){
+function rate(v:View,x:Play,level:Level,urgent:boolean,fx:ReturnType<typeof preview>,decline=false){
   const hard=level==='hard'
   const length=x.cards.length
   const value=power(v,x)
-  const impact=preview(v,x)
-  const decline=impact.optional&&!impact.instant&&hard&&v.hand.reduce((a,c)=>a+cardPower(v,c),0)>v.hand.length*6
-  const fx=decline?preview(v,x,true):impact
   const move:Move={key:x.key,...decline?{decline}:{}}
   const {left,removed,foul}=forecast(v,x,fx)
   const out=fx.instant||left===0&&!foul
-  if(out)return {move,score:500,reason:'この手で上がれます。'}
+  if(out)return {move,score:500,reason:decline?'革命を見送れば、反則にならずに上がれます。':'この手で上がれます。'}
   if(!left)return {move,score:-500,reason:'反則になる最後の札です。ほかに出せる手がありません。'}
   if(level==='easy')return {move,score:-value+length*0.1,reason:'出せる中で弱い数字から使います。'}
   let score=length*10-value*.55
@@ -108,9 +105,15 @@ export function decide(v:View,level:Level):Advice{
   requireMove(!v.order&&v.turn===v.seat&&active(v,v.seat))
   if(v.ask)return response(v,v.ask,level==='hard')
   const urgent=v.counts.some((n,i)=>i!==v.seat&&active(v,i)&&n<=2)
+  const keepOrder=level==='hard'&&v.hand.reduce((a,c)=>a+cardPower(v,c),0)>v.hand.length*6
   let best:ReturnType<typeof rate>|undefined
   for(const x of legal(v,v.hand)){
-    const d=rate(v,x,level,urgent)
+    const fx=preview(v,x)
+    let d=rate(v,x,level,urgent,fx)
+    if(fx.optional){
+      const other=rate(v,x,level,urgent,preview(v,x,true),true)
+      if(other.score>d.score||other.score===d.score&&d.score<500&&keepOrder)d=other
+    }
     if(!best||d.score>best.score)best=d
   }
   if(!best)return {move:{key:'pass'},reason:'条件に合う札がないので、ここはパスです。'}
