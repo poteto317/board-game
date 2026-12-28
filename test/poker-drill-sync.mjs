@@ -48,8 +48,12 @@ async function account(){
   return {open,ctx,tag,load:async()=>(await send({op:'load'})).entries}
 }
 
-async function solve(p,index,move){
-  await tap(p.locator('.past-game.poker').nth(index),'次の一手')
+async function solve(p,index,move,single=false){
+  const past=p.locator('.past-game.poker').nth(index)
+  if(single){
+    await tap(past,'CPU分析')
+    await tap(p.locator('.pk-assessment[data-step="24"]'),'この手を解く')
+  }else await tap(past,'次の一手')
   const quiz=p.locator('.pk-drill')
   await quiz.locator('.pk-question').waitFor()
   assert.equal(await quiz.locator('.pk-seat').nth(1).getAttribute('data-you'),'true')
@@ -144,9 +148,17 @@ try{
   const a=await account(),b=await account()
   const first=await a.open(),second=await a.open()
   assert.equal(await solve(first,0,'call'),200)
-  assert.equal(await solve(second,0,'fold'),409)
+  assert.equal(await solve(second,0,'fold',true),409)
   await second.getByText(/練習結果を保存できません/).waitFor()
-  await tap(second.locator('.pk-drill'),'閉じる')
+  const quiz=second.locator('.pk-drill')
+  await tap(quiz,'まとめを見る')
+  await quiz.locator('.pk-round-result').waitFor()
+  assert.equal(await quiz.getByRole('button',{name:'要復習だけもう一度'}).count(),0)
+  assert.match(await quiz.innerText(),/初回正解\s*0\s*\/\s*1問/)
+  assert.match(await quiz.innerText(),/保存できません/)
+  assert.match(await quiz.innerText(),/再出題.*1問.*除外/)
+  await tap(quiz,'練習を終える')
+  await tap(second.locator('.pk-replay:not(.pk-drill)'),'閉じる')
   assert.equal(await solve(second,1),200)
   await tap(second.locator('.pk-drill'),'閉じる')
   await scoped(second,true)

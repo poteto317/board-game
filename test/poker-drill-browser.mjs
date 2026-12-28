@@ -49,22 +49,26 @@ function controls(p){
 }
 
 async function brokenProgress(p){
-  const {quiz,question,feedback}=controls(p)
+  const {quiz,close}=controls(p)
   const damaged=prefix+examples[7].result.id+'-0-1'
   await load(p,[...rows,{key:damaged,value:'broken'}])
   await tap(p,'対戦成績')
   await p.locator('.result-game.poker').click()
-  await tap(p.locator('.past-game.poker').last(),'次の一手')
-  await question(1)
-  await tap(quiz,'答えを見る')
-  await feedback('reveal')
-  assert.match(await quiz.innerText(),/練習結果を保存できません/)
-  await tap(quiz,'まとめを見る')
-  const summary=await quiz.locator('.pk-round-result').innerText()
-  assert.match(summary,/0.*1問/)
-  assert.match(summary,/練習結果を保存できません/)
-  assert.equal(await p.evaluate(k=>testBook.getItem(k),damaged),'broken')
-  await tap(quiz,'練習を終える')
+  const past=p.locator('.past-game.poker').last()
+  async function excluded(){
+    await quiz.locator('.pk-question,.pk-warning').first().waitFor()
+    assert.equal(await quiz.locator('.pk-question').count(),0)
+    assert.match(await quiz.innerText(),/練習記録.*1問.*除外/)
+    assert.equal(await p.evaluate(k=>testBook.getItem(k),damaged),'broken')
+    await close()
+  }
+  await tap(past,'次の一手')
+  await excluded()
+  await tap(past,'CPU分析')
+  const review=p.locator('.pk-replay:not(.pk-drill)')
+  await tap(review.locator('.pk-assessment[data-step="1"]'),'この手を解く')
+  await excluded()
+  await tap(review,'閉じる')
 }
 
 async function history(p){
@@ -260,6 +264,11 @@ async function history(p){
   await quiz.getByText(/練習結果を保存できません/).waitFor()
   await tap(quiz,'次の問題')
   await question(12)
+  await close()
+  await start(0)
+  await question(12)
+  assert.match(await quiz.innerText(),/1 \/ 3問/)
+  assert.match(await quiz.innerText(),/練習記録.*1問.*除外/)
   await close()
   assert.deepEqual(await records(p),before)
 }

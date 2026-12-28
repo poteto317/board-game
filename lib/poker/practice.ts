@@ -2,6 +2,7 @@ import {activeBook} from '../player/book.ts'
 import type {Entry} from '../player/identity.ts'
 import {parseTrack,repair,startTry,type Attempt,type Track} from '../training/track.ts'
 import type {Exercise} from './drill.ts'
+import type {Variant} from './model.ts'
 import {replayPrefix,resultPrefix} from './records.ts'
 
 export const practicePrefix='banbiyori-poker-v1-drill-'
@@ -69,6 +70,14 @@ export function practiceEvidence(item:Exercise):Track|'blocked'|undefined{
   if(!book||unsaved(item))return 'blocked'
   const raw=book.read(practiceKey(item))
   return raw===null?undefined:readTrack(raw)??'blocked'
+}
+
+// Every way into a *new* round checks the current book, including
+// a single question from a replay. The caller keeps this snapshot
+// unchanged throughout the round, even while the book is syncing.
+export function practiceRound<T extends Exercise|{example:Variant}>(items:T[],read=practiceEvidence){
+  const list=items.filter(item=>'example' in item||read(item)!=='blocked')
+  return {list,blocked:items.length-list.length}
 }
 
 export type Visit={answer:Attempt;at?:number}
