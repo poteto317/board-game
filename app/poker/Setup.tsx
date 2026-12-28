@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {ArrowLeft,BookOpen,Bot,Globe,GraduationCap,House,MessagesSquare,Play,Smartphone,UsersRound} from 'lucide-react'
+import {ArrowLeft,BookOpen,Bot,Globe,GraduationCap,House,MessagesSquare,Play,Puzzle,Smartphone,UsersRound} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
 import type {Options} from '../../lib/poker/room'
 import {usePlayer} from '../usePlayer'
@@ -10,6 +10,7 @@ import {Art} from '../Pieces'
 import {LevelPicker} from '../Solo'
 import type {useTable} from '../useTable'
 import {Guide,RoleButton,Roles,Timeline} from './Guide'
+import {PokerPack} from './Pack'
 import type {LocalMode} from './usePoker'
 
 export type PokerProps={t:ReturnType<typeof useTable>}
@@ -67,6 +68,9 @@ export function PokerPanels({t}:PokerProps){
   const {panel:p,pk}=t
   const close=()=>t.show(null)
   if(p==='pk-room'||p==='pk-cpu'||p==='pk-shared'||p==='pk-coach')return <Setup t={t} mode={p.slice(3) as Mode}/>
+  if(p==='pk-drill')return <Modal title="ポーカーの次の一手" icon={<Puzzle size={21}/>} close={()=>t.show('pk')}>
+    <PokerPack/>
+  </Modal>
   if(p==='pk-roles')return <Roles close={()=>t.show(pk.active?null:'pk')}/>
   if(p==='pk-guide'||p==='help')return <Guide close={()=>t.show(p==='help'?null:'pk')}/>
   if(p==='pk-log')return <Timeline names={pk.names} entries={pk.current?.log??[]} close={close}/>
@@ -89,6 +93,7 @@ export function PokerPanels({t}:PokerProps){
       <div className="mode-guides">
         <button className="link" onClick={()=>t.show('pk-learn')}><GraduationCap size={20}/>チュートリアル</button>
         <button className="link" onClick={()=>t.show('pk-guide')}><BookOpen size={18}/>遊び方</button>
+        <button className="link" onClick={()=>t.show('pk-drill')}><Puzzle size={18}/>次の一手</button>
         <RoleButton open={()=>t.show('pk-roles')}/>
       </div>
     </div>

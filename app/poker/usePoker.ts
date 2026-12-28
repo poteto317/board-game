@@ -10,7 +10,7 @@ import type {Options,PokerSnapshot} from '../../lib/poker/room'
 import {deal,nextHand,step} from '../../lib/poker/round'
 import {view} from '../../lib/poker/view'
 
-export type PokerPanel='pk'|'pk-room'|'pk-friend'|'pk-cpu'|'pk-coach'|'pk-shared'|'pk-learn'|'pk-guide'|'pk-leave'|'pk-roles'|'pk-log'
+export type PokerPanel='pk'|'pk-drill'|'pk-room'|'pk-friend'|'pk-cpu'|'pk-coach'|'pk-shared'|'pk-learn'|'pk-guide'|'pk-leave'|'pk-roles'|'pk-log'
 export type LivePoker=PokerSnapshot&{token:string}
 export type LocalMode='cpu'|'coach'|'shared'
 type Session={id:string;mode:LocalMode;options:Options;round:number;match:Round}
