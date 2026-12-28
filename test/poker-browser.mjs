@@ -83,7 +83,10 @@ async function solo(p,member){
   await stage(p,'bet')
   assert.equal(await countCards(p),5)
   await tap(table(p),'役一覧')
-  assert.equal(await modal(p).locator('.pk-example').count(),10)
+  const roles=modal(p).locator('.pk-example')
+  assert.equal(await roles.count(),10)
+  // A reference entry must stay distinct from a clickable sample question.
+  assert.equal(await roles.first().evaluate(el=>getComputedStyle(el).borderRightWidth),'0px')
   assert.equal(await modal(p).locator('.df-face').count(),50)
   await bounds(p,'pk-roles')
   await close(p)
