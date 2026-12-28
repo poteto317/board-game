@@ -41,7 +41,7 @@ dialog.result-book{
 }
 .result-modes button[aria-pressed=true]{background:#40395f;color:#f3eeff;box-shadow:inset 0 0 0 1px #bba2ff56}
 .result-modes button .bot{width:24px}
-.record-view .result-games{grid-template-columns:repeat(8,minmax(0,1fr))}
+.record-view .result-games{grid-template-columns:repeat(5,minmax(0,1fr))}
 .result-games{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:18px 0}
 .result-games .result-game{
   display:grid;grid-template-columns:100%;gap:0;min-width:0;padding:0;color:#d0d0e4;position:relative;
@@ -163,7 +163,7 @@ dialog.result-book{
   .past-info small,.past-level{font-size:.81rem}
 }
 @media(max-width:574px){
-  .record-view .result-games{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .record-view .result-game.hockey b span{display:none}
   .record-view .result-games .result-game{display:grid;grid-template-rows:1fr auto;justify-content:stretch;gap:0}
   .record-view .result-games .cover,.record-view .result-games .all-icon{width:100%;border-radius:9px 9px 0 0;height:37px}
   .record-view .result-games .all-icon{height:100%}
@@ -176,6 +176,8 @@ dialog.result-book{
   .solo-setup .personal-best{gap:5px;font-size:.8rem}
 }
 @media(max-width:365px){
+  .record-view .result-games{gap:4px}
+  .record-view .result-game b{font-size:.75rem;letter-spacing:-.055em}
   .top .top-inner{width:calc(100% - 24px)}
   .top .brand{font-size:1.12rem;gap:6px}
   .top .brand img{width:31px;height:31px}
