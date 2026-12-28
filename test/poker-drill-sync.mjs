@@ -91,7 +91,7 @@ async function scoped(p,blocked){
 // Render the two readers with one optimistic record. Hold its conflicting
 // response until both components are on screen, without exposing any
 // test entry point or accounts in the application build.
-async function lateConflict({ctx,tag},other=false){
+async function lateConflict({ctx,tag},other=false,earlier=false){
   const {build}=await import('esbuild')
   const p=await ctx.newPage()
   p.on('pageerror',e=>errors.push(e.message))
@@ -101,7 +101,11 @@ async function lateConflict({ctx,tag},other=false){
   await p.route(url+'focus-fixture',r=>r.fulfill({contentType:'text/html',body:'<div id="root"></div>'}))
   await p.goto(url+'focus-fixture')
   const request=Promise.withResolvers(),resume=Promise.withResolvers()
+  const priorKey='banbiyori-poker-v1-replay-'+examples[5].result.id
   await p.route(url+'api/player',async r=>{
+    if(earlier&&r.request().postDataJSON().entries[0].key===priorKey){
+      return r.fulfill({status:409,json:{saved:[false]}})
+    }
     const response=await r.fetch()
     request.resolve(response.status())
     await resume.promise
@@ -117,12 +121,19 @@ async function lateConflict({ctx,tag},other=false){
     openBook({tag:${JSON.stringify(tag)},name:'テスト'},[
       ...(${other}?[
         {key:'banbiyori-poker-v1-result-'+good.result.id,value:JSON.stringify(good.result),revision:1},
-        {key:'banbiyori-poker-v1-replay-'+good.result.id,value:JSON.stringify(good),revision:1}
+        ...(${earlier}?[]:[{key:'banbiyori-poker-v1-replay-'+good.result.id,value:JSON.stringify(good),revision:1}])
       ]:[]),
       {key:'banbiyori-poker-v1-replay-'+tape.result.id,value:JSON.stringify(tape),revision:1}
     ])
-    activeBook().write('banbiyori-poker-v1-result-'+tape.result.id,JSON.stringify(tape.result))
-    createRoot(document.getElementById('root')).render(<><PokerPack focus/><PokerPack/><HandDrill record={tape.result} close={()=>{}}/></>)
+    async function start(){
+      if(${earlier}){
+        activeBook().write('${priorKey}',JSON.stringify(good))
+        await activeBook().flush()
+      }
+      activeBook().write('banbiyori-poker-v1-result-'+tape.result.id,JSON.stringify(tape.result))
+      createRoot(document.getElementById('root')).render(<><PokerPack focus/><PokerPack/><HandDrill record={tape.result} close={()=>{}}/></>)
+    }
+    start()
   `,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',jsx:'automatic',
     define:{'process.env.NODE_ENV':'"production"'}})
   await p.addScriptTag({content:bundle.outputFiles[0].text})
@@ -137,10 +148,13 @@ async function lateConflict({ctx,tag},other=false){
   await p.locator('.pk-drill [role=alert]').waitFor()
   assert.match(await p.locator('.pk-drill').innerText(),/対戦記録の同期が競合/)
   assert.doesNotMatch(await p.locator('.pk-drill').innerText(),/悪手候補はありません/)
-  assert.match(await p.locator('.pk-focus').innerText(),/同期の競合で1ハンド/)
+  const count=earlier?2:1
+  assert.match(await p.locator('.pk-focus').innerText(),new RegExp('同期の競合で'+count+'ハンド'))
   assert.equal(await p.locator('.pk-category,.pk-question,.pk-sets').count(),0)
-  assert.equal(await p.locator('.pk-focus-summary').count(),other?1:0)
-  assert.match(await p.locator('.pk-pack').last().locator('.pk-scan').innerText(),/同期の競合 1件/)
+  assert.equal(await p.locator('.pk-focus-summary').count(),other&&!earlier?1:0)
+  for(const scan of await p.locator('.pk-pack .pk-scan').all()){
+    assert.match(await scan.innerText(),new RegExp('同期の競合 '+count+'件'))
+  }
   await p.close()
 }
 
@@ -214,8 +228,6 @@ try{
   const separate=await inspect(await b.open())
   assert.match(await separate.locator('.pk-focus-summary').innerText(),/未実施/)
   assert.equal(await separate.locator('[data-topic=pressure]').count(),1)
-  await lateConflict(a)
-  await lateConflict(a,true)
   const saved=await a.load()
   for(const row of rows)assert.equal(saved.find(e=>e.key===row.key).value,row.value)
   for(const [i,step] of [24,3].entries()){
@@ -225,6 +237,10 @@ try{
   assert.equal(saved.length,6)
   assert.equal((await b.load()).length,4)
   await duringRound(b)
+  await lateConflict(a,true,true)
+  await lateConflict(a)
+  await lateConflict(a,true)
+  assert.equal((await a.load()).length,6)
   assert.deepEqual(errors,[])
   console.log('オンライン2方式・本人2番席・実際の同期API・別タブ競合・同じハンドの別人・弱点の除外と復元 OK')
 }finally{await browser.close()}

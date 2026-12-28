@@ -1,8 +1,7 @@
 import {useId} from 'react'
 import {ChevronDown,Layers3,Lightbulb,ListChecks,Play,RotateCcw,Target} from 'lucide-react'
-import {focusReport,mix,practiceSet,rate,type FocusGroup,type FocusReport,type Pattern} from '../../lib/poker/focus'
+import {mix,practiceSet,rate,type FocusGroup,type FocusReport,type Pattern} from '../../lib/poker/focus'
 import type {Exercise} from '../../lib/poker/drill'
-import type {Variant} from '../../lib/poker/model'
 import {scanIssue,type Batch} from '../../lib/poker/pack'
 import type {Topic} from '../../lib/poker/topics'
 import {usePlayer} from '../usePlayer'
@@ -110,16 +109,16 @@ function Topics({report,choice,pick,begin}:Select&{report:FocusReport}){
     </div>}
   </>
 }
-type Props=Select&{batch:Batch;variant:Variant;partial:boolean}
-export function PokerFocus({batch,variant,partial,...select}:Props){
+type Props=Select&{batch:Batch;report:FocusReport;partial:boolean}
+export function PokerFocus({batch,report:r,partial,...select}:Props){
   const player=usePlayer()
   if(!player)return null
-  const r=focusReport(batch.hands,variant)
+  const conflicts=batch.conflicts+r.conflicts
   const issue=scanIssue(batch,r.conflicts)
   const pending=player.sync==='saving'||player.sync==='retry'
   return <section className="pk-focus" aria-label="判断の傾向と重点練習">
     {pending&&<p role="status">{player.sync==='retry'?'保存できていません。再試行します。':'同期中です。'}集計は暫定です。</p>}
-    {r.conflicts>0&&(!issue||partial||batch.analysisFailed>0)&&<p role="status">同期の競合で{r.conflicts}ハンドを除外しました。再読み込みで確認できます。</p>}
+    {conflicts>0&&(!issue||partial||batch.analysisFailed>0)&&<p role="status">同期の競合で{conflicts}ハンドを除外しました。再読み込みで確認できます。</p>}
     {r.blocked>0&&<p role="status">練習記録を読み込めないか競合したため、{r.blocked}問を練習とその集計から除外しました。実戦の判断は含みます。</p>}
     {r.hands>0?<div className="pk-focus-summary">
       <strong>{r.hands}ハンドを分析{partial?'（暫定）':''}</strong>
