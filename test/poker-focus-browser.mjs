@@ -77,8 +77,20 @@ async function report(p){
   await screen(p,'study')
   await tap(pack,'練習問題')
   assert.equal(await pack.locator('.pk-sets').count(),1)
+  await tap(pack,'要復習')
+  await p.evaluate(key=>{
+    const sample=testBook.getItem(key),parse=JSON.parse
+    let reads=0
+    JSON.parse=(s,revive)=>{if(s===sample)reads++;return parse(s,revive)}
+    window.endMeasure=()=>{JSON.parse=parse;return reads}
+  },progress(0,24).key)
   await tap(pack,'弱点分析')
   await ready(pack,'holdem',6)
+  await pressure.waitFor()
+  assert.equal(await p.evaluate(()=>window.endMeasure()),1,'only parse practice entries in the visible view')
+  await tap(pack,'練習問題')
+  assert.equal(await button(pack,'要復習').getAttribute('aria-pressed'),'true')
+  await tap(pack,'弱点分析')
   await middle.locator('.pk-topic').press('Enter')
   assert.match(await expanded(pack).innerText(),/途中で賭ける判断/)
   assert.match(await middle.innerText(),/参考/)

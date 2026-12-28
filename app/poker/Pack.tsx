@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react'
 import {BookOpen,ChevronDown,ListChecks,Play,Target} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
-import {emptyBatch,joinBatches,scan} from '../../lib/poker/pack'
+import {emptyBatch,joinBatches,scan,type Batch} from '../../lib/poker/pack'
 import {progress} from '../../lib/poker/practice'
 import {readResults,type PokerResult} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
@@ -40,13 +40,16 @@ function useBatch(rows:PokerResult[]){
   return {current,running,failed,more}
 }
 
-function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];focus:boolean}){
-  const [choice,pick]=useState<Choice>()
-  const player=usePlayer()
-  const {current,running,failed,more}=useBatch(rows)
-  const {items,checked,missing}=current
-  const [round,start]=useState<Source[]>()
-  const [filter,select]=useState<keyof typeof filters>('todo')
+type Filter=keyof typeof filters
+type PracticeProps={
+  batch:Batch;partial:boolean;filter:Filter;select:(filter:Filter)=>void;start:(items:Source[])=>void
+}
+function PracticeSets({batch,partial,filter,select,start}:PracticeProps){
+  const {items,checked,missing}=batch
+  if(!items.length)return <p>{partial?'確認した範囲に問題はまだありません。':
+    missing+batch.failed+batch.conflicts===checked?'出題に使える手順がありません。':
+    batch.analysisFailed+missing+batch.failed+batch.conflicts===checked?'分析を完了できませんでした。':
+    '分析できた対戦に悪手候補はありません。'}</p>
   const status=items.map(progress)
   const sets={
     todo:items.filter((_,i)=>status[i]!=='solved'),
@@ -54,9 +57,32 @@ function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];foc
     all:items
   }
   const selected=sets[filter]
-  const rest=rows.length-checked
   const solved=items.length-sets.todo.length
   const untouched=sets.todo.length-sets.review.length
+  return <div className="pk-sets">
+    <p>未挑戦 <b>{untouched}問</b> ・ 正解済み <b>{solved}問</b></p>
+    <div className="pk-filters" role="group" aria-label="問題を絞り込む">
+      {(Object.keys(filters) as (keyof typeof filters)[]).map(key=>
+        <button key={key} aria-label={filters[key]} aria-pressed={filter===key} onClick={()=>select(key)}>
+          {filters[key]}<b>{sets[key].length}問</b>
+        </button>)}
+    </div>
+    <button className="pk-gold" aria-label="練習を始める" disabled={!selected.length}
+      onClick={()=>start(selected)}><Play size={17} fill="currentColor"/>練習を始める ・ {selected.length}問</button>
+    <p>{filter==='review'?'間違えたか答えを見て、まだ正解していない問題です。':
+      filter==='todo'?'未挑戦と要復習の問題です。一度でも正解すると正解済みになります。':
+      '正解済みも含め、見つかった問題を新しい対戦から解きます。'}</p>
+  </div>
+}
+
+function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];focus:boolean}){
+  const [choice,pick]=useState<Choice>()
+  const player=usePlayer()
+  const {current,running,failed,more}=useBatch(rows)
+  const {checked,missing}=current
+  const [round,start]=useState<Source[]>()
+  const [filter,select]=useState<Filter>('todo')
+  const rest=rows.length-checked
   const done=!rest&&!failed
   return <div className="pk-collection" data-variant={variant} data-checked={checked}>
     {rows.length>0?<div className="pk-scan">
@@ -72,23 +98,8 @@ function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];foc
       {!running&&!failed&&rest>0&&<button onClick={()=>more()}>さらに調べる<ChevronDown size={17}/></button>}
       {!running&&!failed&&rest>pageSize&&<button onClick={()=>more(true)}>残りをすべて調べる</button>}
     </div>:<p>{player?'この遊び方の対戦履歴がありません。':'ログインすると、自分の対戦から練習できます。'}</p>}
-    {focus?<PokerFocus hands={current.hands} variant={variant} checked={checked} partial={!done}
-      choice={choice} pick={pick} begin={start}/>:items.length>0?<div className="pk-sets">
-      <p>未挑戦 <b>{untouched}問</b> ・ 正解済み <b>{solved}問</b></p>
-      <div className="pk-filters" role="group" aria-label="問題を絞り込む">
-        {(Object.keys(filters) as (keyof typeof filters)[]).map(key=>
-          <button key={key} aria-label={filters[key]} aria-pressed={filter===key} onClick={()=>select(key)}>
-            {filters[key]}<b>{sets[key].length}問</b>
-          </button>)}
-      </div>
-      <button className="pk-gold" aria-label="練習を始める" disabled={!selected.length}
-        onClick={()=>start(selected)}><Play size={17} fill="currentColor"/>練習を始める ・ {selected.length}問</button>
-      <p>{filter==='review'?'間違えたか答えを見て、まだ正解していない問題です。':
-        filter==='todo'?'未挑戦と要復習の問題です。一度でも正解すると正解済みになります。':
-        '正解済みも含め、見つかった問題を新しい対戦から解きます。'}</p>
-    </div>:rows.length>0&&<p>{done?missing+current.failed+current.conflicts===checked?'出題に使える手順がありません。':
-      current.analysisFailed+missing+current.failed+current.conflicts===checked?'分析を完了できませんでした。':
-      '分析できた対戦に悪手候補はありません。':'確認した範囲に問題はまだありません。'}</p>}
+    {focus?<PokerFocus hands={current.hands} checked={checked} variant={variant} partial={!done} choice={choice} pick={pick} begin={start}/>:
+      rows.length>0&&<PracticeSets batch={current} partial={!done} filter={filter} select={select} start={start}/>}
     <button className="pk-example" onClick={()=>start([{example:variant}])} aria-label="例題を解く">
       <BookOpen size={19}/>例題を解く<small>記録に残りません</small>
     </button>
