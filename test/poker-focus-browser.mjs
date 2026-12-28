@@ -345,6 +345,9 @@ async function guest(p){
   const dialog=p.locator('dialog[open]').last()
   const guide=await dialog.innerText()
   assert.match(guide,/ポーカーの弱点分析/)
+  const section=guide.split('ポーカーの弱点分析')[1].split('大富豪の始め方')[0]
+  assert.match(section,/ハンド数.*直近の練習結果.*おすすめ順/)
+  assert.match(guide,/ポーカー.*直近10局.*改善グラフ.*今日の練習.*対象外/)
   assert.match(guide,/重点練習.*5問/)
   await tap(dialog,'閉じる')
   const stored=()=>p.evaluate(()=>Object.keys(localStorage).filter(k=>/poker|drill|result|focus/.test(k)))
