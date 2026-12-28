@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {attempt,grade,restore,type Exercise,type Grade,type Problem} from '../../lib/poker/drill'
 import {example} from '../../lib/poker/examples'
 import {variants,type Move,type Variant} from '../../lib/poker/model'
-import {recordVisit,visitFailed,type Visit} from '../../lib/poker/practice'
+import {practiceEvidence,recordVisit,visitFailed,type Visit} from '../../lib/poker/practice'
 import {readReplay} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
 import {Feedback} from './Feedback'
@@ -15,14 +15,19 @@ type Props={item:Source;last:boolean;next:(answer:Outcome)=>void}
 
 export function Trial(props:Props){
   const {item,next}=props
-  const [problem,set]=useState<Problem|null|undefined>(()=>
-    'example' in item?undefined:restore(item,readReplay(item.record)))
+  // The question order is fixed, but a later save may have failed since
+  // the round began. Check only on entry so retries keep their feedback.
+  const [problem,set]=useState<Problem|null|'blocked'|undefined>(()=>{
+    if('example' in item)return
+    if(practiceEvidence(item)==='blocked')return 'blocked'
+    return restore(item,readReplay(item.record))
+  })
   useEffect(()=>{
     if('example' in item)return schedule(example(item.example),set,()=>set(null))
   },[item])
   if(problem===undefined)return <p className="pk-empty" role="status">例題を準備しています…</p>
-  if(!problem)return <div className="pk-empty">
-    <p role="alert">この問題を読み込めませんでした。</p>
+  if(!problem||problem==='blocked')return <div className="pk-empty">
+    <p role="alert">{problem==='blocked'?'練習記録を読み込めないか競合したため、この問題はスキップします。':'この問題を読み込めませんでした。'}</p>
     <button className="sub" onClick={()=>next('skip')}>{props.last?'まとめを見る':'次の問題'}</button>
   </div>
   return <Play {...props} problem={problem}/>
