@@ -13,9 +13,11 @@ const key='banbiyori-seat-v1'
 // Only a live seat (including a pending next hand) and one unconfirmed
 // join can be resumed here. No snapshot or guest ticket goes to disk.
 let guest:Resume|null=null
+let voting:{round:number;seat:number}|null=null
 let joining:{code:string;token:string;expires:number}|null=null
 export function clearGuestSeats(){
   guest=null
+  voting=null
   joining=null
 }
 
@@ -62,6 +64,7 @@ export function clearRoom(target:RoomTarget){
     (saved.token&&saved.token!==target.token))return true
   if(player)return player.write(key,null)
   guest=null
+  voting=null
   return true
 }
 export function cancelSeat(room:Live){clearRoom(room)}
@@ -82,14 +85,24 @@ export function pokerVotePending(room:Live){
 // Keep the seat while the vote is in flight in case the response is lost.
 // On resume the server must confirm the vote or a new live hand.
 export function keepPokerSeat(room:PokerSnapshot&{token:string}){
-  if(room.game.outcome&&!activeBook())guest=roomData(room,false)
+  if(room.game.outcome&&!activeBook()){
+    guest=roomData(room,false)
+    voting={round:room.round,seat:room.seat}
+  }
 }
 export function rememberRoom(room:Live){
   // Pending invitations can be reopened in Friends. Keep the previous game.
   if(room.invitation&&!room.paired)return true
   const player=activeBook()
   if(player)return player.write(key,JSON.stringify(roomData(room,true)))
-  if(room.game.outcome&&!pokerVotePending(room))return clearRoom(room)
+  if(room.game.outcome&&!pokerVotePending(room)){
+    // A poll can carry only another seat's vote while our conflicting
+    // vote is being retried. Its response may be the last one we see.
+    if('pk' in room&&voting&&voting.round===room.round&&voting.seat===room.seat&&
+      guest?.table===room.table&&guest?.code===room.code&&guest.token===room.token)return true
+    return clearRoom(room)
+  }
+  voting=null
   joining=null
   guest=roomData(room,false)
   return true

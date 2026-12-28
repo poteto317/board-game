@@ -92,14 +92,20 @@ async function loseResponse(p){
 // the first. Both clicks are intentional, even though the votes overlap.
 async function simultaneousVotes([first,second]){
   const send=Promise.withResolvers()
-  let held=false,version
+  const loseVote=has('lost-vote')
+  let held=false,version,retrying=false,applied=false
   await second.route('**/api/room',async r=>{
     const data=r.request().postDataJSON()
     if(!held&&data.op==='next'){
       held=true
       version=data.version
       await send.promise
-    }
+    }else if(loseVote&&data.op==='next'){
+      retrying=true
+      const reply=await r.fetch()
+      applied=reply.ok()&&(await reply.json()).round===2
+      return r.abort('failed')
+    }else if(retrying&&data.op==='read')return r.abort('failed')
     await r.continue()
   })
   const isVote=r=>r.url().endsWith('/api/room')&&r.request().postDataJSON().op==='next'
@@ -110,10 +116,22 @@ async function simultaneousVotes([first,second]){
     await firstSent
     await tap(first,'次のハンド')
     await button(first,'ほかの人を待っています').waitFor()
+    // A poll reveals the other person's vote before the retry is made.
+    if(loseVote)await second.getByText(/1 \/ 2人/).waitFor({timeout:6000})
   }finally{send.resolve()}
   const stale=await conflict
   assert.equal(stale.status(),409)
   assert.equal(stale.request().postDataJSON().version,version)
+  if(loseVote){
+    await second.getByText(/通信できません。接続/).last().waitFor({timeout:6000})
+    assert.ok(applied)
+    await tap(second,'ホームに戻る')
+    await second.locator('.lobby').waitFor()
+    await second.unroute('**/api/room')
+    const resume=second.getByRole('button',{name:/ポーカー・部屋/})
+    assert.equal(await resume.count(),1,'再送が成立したゲストが次のハンドに復帰できる')
+    await resume.click()
+  }
   for(const p of [first,second])await p.locator('main.pk-table[data-round="2"]').waitFor({timeout:9000})
 }
 
