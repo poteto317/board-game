@@ -130,3 +130,21 @@ test('パス履歴、非公開のジョーカー処分、不正な操作',()=>{
     assert.throws(()=>step(p,p.turn,invalid))
   }
 })
+
+test('追加手番でのパスも復帰ONのときだけ別の人が出すと解除する',()=>{
+  for(const [id,card] of [['quick',24],['point',28]])for(const rejoin of [true,false]){
+    const rules=[id,...rejoin?['rejoin']:[]]
+    let r=play(board(rules,[[card,40],[32,36],[4,8]]),[card])
+    if(id==='point')r=act(r,'point',{target:0})
+    assert.equal(r.turn,0)
+    r=pass(r)
+    assert.deepEqual(r.passed,[0])
+    assert.equal(r.turn,1)
+    const clear=pass(pass(r))
+    assert.equal(clear.turn,0)
+    assert.equal(clear.pile,undefined)
+    r=pass(play(r,[32]))
+    assert.equal(r.turn,rejoin?0:1)
+    assert.equal(!!r.pile,rejoin)
+  }
+})
