@@ -101,3 +101,22 @@ test('代用で数字が確定していれば数字縛り・山手線が働く',
     }
   }
 })
+
+test('代用階段のマークは前後どちらの手でも確定し、縛り解除だけは優先',()=>{
+  for(const current of [true,false]){
+    const a=current?[0,4,8]:[0,52,8]
+    const b=current?[24,52,32]:[24,28,32]
+    for(const extra of [[],['breakLock']]){
+      const p=lead(lead(pos('joker','wildRun','stairs','suit','color',...extra),a),b)
+      assert.ok(can(p,[36,40,44]))
+      const broken=current&&!!extra.length
+      assert.equal(can(p,[37,41,45]),broken)
+      assert.equal(p.lock.red,broken?undefined:0)
+      assert.deepEqual(p.lock.suits,broken?undefined:[0,0,0])
+    }
+  }
+  const hearts=lead(lead(pos('joker','stairs','wildRun','color'),[1,52,9]),[25,29,33])
+  assert.equal(hearts.lock.red,3)
+  assert.ok(can(hearts,[38,42,46]))
+  assert.ok(!can(hearts,[36,40,44]))
+})
