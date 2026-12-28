@@ -141,8 +141,31 @@ test('壁ぎわで斜めに当てても両方の円が重ならない',()=>{
     const sign=side?-1:1
     const f=shot(260+sign*240,441,sign*234,1430)
     Object.assign(f.pads[0],{x:260+sign*208,y:486})
-    integrate(f,[{x:260+sign*209,y:450},null],speeds)
-    assert.equal(f.puck.x,260+sign*241)
+    const hits=[]
+    integrate(f,[{x:260+sign*209,y:450},null],speeds,(_x,_y,_v,kind)=>hits.push(kind))
+    assert.deepEqual(hits,['pad','rail'])
+    // After both impacts the puck can already be on its way back.
+    assert.ok(Math.abs(f.puck.x-260)<=241&&f.puck.vx*sign<0)
+    const dx=(f.pads[0].x-260)*sign
+    assert.ok(dx>=208&&dx<=209)
     assert.ok(Math.hypot(f.puck.x-f.pads[0].x,f.puck.y-f.pads[0].y)>=54.999999)
+  }
+})
+
+test('自陣の限界で壁へ寄せても移動範囲を守り、重なりを次の刻みに持ち越さない',()=>{
+  for(const sx of [1,-1])for(const sy of [1,-1]){
+    const x=n=>sx===1?n:520-n,y=n=>sy===1?n:900-n
+    const f=shot(x(20),y(511),-1400*sx,340*sy)
+    const a=sy===1?0:1,pad=f.pads[a],input=[null,null]
+    Object.assign(pad,{x:x(69),y:y(486)})
+    input[a]={x:x(36),y:y(486)}
+    for(let i=0;i<18;i++){
+      const old=pad.x
+      integrate(f,input,speeds)
+      assert.equal(pad.y,y(486))
+      assert.ok((old-pad.x)*sx>=-1e-8&&Math.abs(old-pad.x)<=1600/240+1e-8)
+      assert.ok(Math.hypot(pad.x-f.puck.x,pad.y-f.puck.y)>=54.999999)
+      assert.ok(Math.abs((pad.x-old)*240-pad.vx)<1e-7)
+    }
   }
 })
