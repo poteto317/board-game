@@ -45,9 +45,9 @@ test('PC用の生成処理もパズル3枚とローカル画像に対応する',
   assert.throws(()=>standaloneFile('<manifest android:versionName="../test">'))
 })
 
-test('ヘルプには8ゲームとパズルの入口・進捗の扱いを案内する',async()=>{
+test('ヘルプには9ゲームとパズルの入口・進捗の扱いを案内する',async()=>{
   const guide=(await source('app/Guide.tsx')).split('export function Help()')[1]
-  for(const text of ['8ゲーム','ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
+  for(const text of ['9ゲーム','ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
     assert.ok(guide.includes(text),'Missing help for '+text)
   }
 })
