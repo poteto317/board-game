@@ -1,8 +1,8 @@
 import {levels,type Level} from '../cpu/level.ts'
-import {ongoing} from '../friends/store.ts'
+import {commitTable as commit} from '../roomTable.ts'
 import type {Player} from '../player/identity.ts'
 import {newResultId,type Finish} from '../results.ts'
-import {duration,failure,reply,type Command,type Row} from '../roomHttp.ts'
+import {failure,reply,type Command,type Row} from '../roomHttp.ts'
 import {actors} from './actions.ts'
 import {decide} from './cpu.ts'
 import {newMatch,nextRound,step,type Match} from './match.ts'
@@ -67,18 +67,6 @@ export function mahjongSnapshot(row:Row,r:MahjongRoom,id:string):MahjongSnapshot
     invitation:row.invitation&&r.invited?{id:row.invitation,to:r.invited}:undefined,
     opponent:row.invitation?(seat===0?r.guestPlayer:r.hostPlayer):undefined,
     view:match?view(match.round,seat):undefined}
-}
-
-// The same six-digit code can be reused after expiration. A room-specific ID
-// plus a compare-and-swap revision binds each write to this exact game.
-async function commit(db:D1Database,row:Row,r:MahjongRoom,now:number,privateReplay=false){
-  const guard=privateReplay?` AND EXISTS (SELECT 1 FROM friendships WHERE id=? AND accepted=1)
-    AND NOT EXISTS (SELECT 1 FROM rooms WHERE friendship=? AND code<>? AND expires>? AND ${ongoing})`:''
-  return db.prepare(`UPDATE rooms SET guest=?,state=?,revision=revision+1,expires=?
-    WHERE code=? AND host=? AND revision=? AND expires>? AND json_extract(state,'$.table')=?`+guard+' RETURNING *')
-    .bind(r.participants[1]?.id??null,JSON.stringify(r),now+duration,
-      row.code,row.host,row.revision,now,r.table,
-      ...privateReplay?[row.friendship,row.friendship,row.code,now]:[]).first<Row>()
 }
 
 export async function mahjongRequest(db:D1Database,row:Row,r:MahjongRoom,cmd:Command,id:string,profile:Player|undefined,now:number){
