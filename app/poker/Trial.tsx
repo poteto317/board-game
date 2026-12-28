@@ -38,6 +38,7 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
   const [result,show]=useState<Grade|'reveal'>()
   const [busy,wait]=useState(false)
   const [failed,fail]=useState(false)
+  const submitted=useRef(false)
   const task=useRef<(()=>void)|null>(null)
   const page=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>()=>task.current?.(),[])
@@ -51,8 +52,15 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
     visit(recordVisit(exercise,attempt(value,hint),first))
     show(value??'reveal')
   }
+  function retry(){
+    submitted.current=false
+    show(undefined)
+  }
   function submit(move:Move|undefined,hint:boolean){
-    if(task.current||result)return
+    // A reveal can be followed by another click before React renders.
+    // Commit to the first action even when no grading task is scheduled.
+    if(submitted.current)return
+    submitted.current=true
     fail(false)
     if(!move){finish(undefined,hint);return}
     wait(true)
@@ -62,6 +70,7 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
       finish(value,hint)
     },()=>{
       task.current=null
+      submitted.current=false
       wait(false)
       fail(true)
     })
@@ -75,7 +84,7 @@ function Play({item,problem,last,next}:Props&{problem:Problem}){
       exercise&&first&&player?.sync==='retry'&&<p className="pk-warning" role="status">保存を再試行しています。</p>}
     {failed&&<p className="pk-warning" role="alert">採点できませんでした。もう一度選んでください。</p>}
     {result&&first?<Feedback problem={problem} sample={!exercise} grade={result==='reveal'?undefined:result}
-      last={last} retry={()=>show(undefined)} next={()=>next(first)}/>:
+      last={last} retry={retry} next={()=>next(first)}/>:
       <Question v={v} step={finding.step} people={people} busy={busy} submit={submit}/>}
   </div>
 }
