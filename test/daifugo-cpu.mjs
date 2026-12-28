@@ -166,3 +166,11 @@ test('Qボンバーで複数の数字を同時に指定しても自爆失格を�
     assert.equal(move.cards.length,2)
   }
 })
+
+test('強いCPUは手札が強くても大革命の即上がりを辞退しない',()=>{
+  const r=board(['great','chooseRev'],[[48,49,50,51,40],[4,6],[11,12]])
+  const {move,reason}=decide(view(r,0),'hard')
+  assert.ok(!move.decline)
+  assert.match(reason,/上がれます/)
+  assert.deepEqual(step(r,0,move).winners,[0])
+})

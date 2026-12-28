@@ -258,3 +258,19 @@ test('ラッキーセブンは残り札があっても7渡しを省略する',()
   assert.equal(ask(b),'give')
   assert.doesNotMatch(b.log[0].text,/省略/)
 })
+
+test('大革命の即上がりは有効な革命に限る。辞退・封印では順位を付けない',()=>{
+  const cards=set(15,4)
+  for(const [decline,frozen] of [[false,false],[true,false],[false,true]]){
+    const r=start(['great','chooseRev'],cards,1,{frozen})
+    const x=pick(r,cards)
+    const effect=preview(r,x,decline)
+    const a=play(r,cards,decline?{decline:true}:{})
+    const yes=!decline&&!frozen
+    assert.equal(effect.instant,yes?'great':undefined)
+    assert.deepEqual(a.winners,yes?[0]:[])
+    assert.equal(a.rev,yes)
+    assert.equal(a.hands[0].length,1)
+    assert.equal(a.log.some(x=>x.text.includes('大革命')),yes)
+  }
+})
