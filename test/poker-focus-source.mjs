@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {activeBook,openBook} from '../lib/player/book.ts'
-import {scan,joinBatches} from '../lib/poker/pack.ts'
+import {scan,joinBatches,availableBatch} from '../lib/poker/pack.ts'
 import {handConflict,practiceEvidence,practiceKey,practiceSets,progress,remember} from '../lib/poker/practice.ts'
 import {replayPrefix,resultPrefix} from '../lib/poker/records.ts'
 import {examples,rows} from './poker-history-scenes.mjs'
@@ -69,6 +69,12 @@ test('the active player owns each sample; missing, unreadable and conflicting vi
   assert.equal(first.conflicts,1)
   assert.equal(second.conflicts,1)
   const all=joinBatches(first,second)
+  assert.equal(availableBatch(all,()=>false),all)
+  const reduced=availableBatch(all,id=>id===h.id)
+  assert.equal(reduced.checked,4)
+  assert.equal(reduced.conflicts,3)
+  assert.deepEqual(reduced.hands.map(x=>x.record.id),[d.id])
+  assert.ok(reduced.items.length&&reduced.items.every(x=>x.record.id===d.id))
   assert.equal(all.checked,4)
   assert.equal(all.conflicts,2)
   assert.equal(all.failed+all.missing+all.analysisFailed,0)

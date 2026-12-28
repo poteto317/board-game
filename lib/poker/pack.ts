@@ -18,6 +18,15 @@ export function scanIssue(b:Batch,lateConflicts=0){
   return '出題に使える手順がありません。'
 }
 
+// The ordinary list shares the scan's counts. If a later sync rejects
+// a hand, omit its items and count the rejection even in a mixed batch.
+export function availableBatch(batch:Batch,conflict=handConflict):Batch{
+  const hands=batch.hands.filter(h=>!conflict(h.record.id))
+  const rejected=batch.hands.length-hands.length
+  if(!rejected)return batch
+  return {...batch,hands,conflicts:batch.conflicts+rejected,items:hands.flatMap(h=>h.spots.map(s=>s.item))}
+}
+
 export function joinBatches(base:Batch,page:Batch):Batch{
   return {
     checked:base.checked+page.checked,missing:base.missing+page.missing,

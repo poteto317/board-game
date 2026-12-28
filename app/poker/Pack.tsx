@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useState} from 'react'
 import {BookOpen,ChevronDown,ListChecks,Play,Target} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
-import {emptyBatch,joinBatches,scan,scanIssue,type Batch} from '../../lib/poker/pack'
-import {handConflict,practiceSets} from '../../lib/poker/practice'
+import {availableBatch,emptyBatch,joinBatches,scan,scanIssue,type Batch} from '../../lib/poker/pack'
+import {practiceSets} from '../../lib/poker/practice'
 import {readResults,type PokerResult} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
 import {PokerRound} from './Drill'
@@ -45,10 +45,9 @@ type PracticeProps={
   batch:Batch;partial:boolean;filter:Filter;select:(filter:Filter)=>void;start:(items:Source[])=>void
 }
 function PracticeSets({batch,partial,filter,select,start}:PracticeProps){
-  const lost=new Set(batch.hands.filter(h=>handConflict(h.record.id)).map(h=>h.record.id))
-  const items=lost.size?batch.items.filter(i=>!lost.has(i.record.id)):batch.items
+  const {items}=batch
   if(!items.length)return <p>{partial?'確認した範囲に問題はまだありません。':
-    scanIssue(batch,lost.size)??'分析できた対戦に悪手候補はありません。'}</p>
+    scanIssue(batch)??'分析できた対戦に悪手候補はありません。'}</p>
   const sets=practiceSets(items)
   const notice=sets.blocked?<p role="status">練習記録を読み込めないか競合したため、{sets.blocked}問を除外しました。</p>:null
   if(!sets.all.length)return notice
@@ -75,7 +74,8 @@ function PracticeSets({batch,partial,filter,select,start}:PracticeProps){
 function Collection({variant,rows,focus}:{variant:Variant;rows:PokerResult[];focus:boolean}){
   const [choice,pick]=useState<Choice>()
   const player=usePlayer()
-  const {current,running,failed,more}=useBatch(rows)
+  const {current:scanned,running,failed,more}=useBatch(rows)
+  const current=focus?scanned:availableBatch(scanned)
   const {checked,missing}=current
   const [round,start]=useState<Source[]>()
   const [filter,select]=useState<Filter>('todo')
