@@ -25,13 +25,16 @@ export function shuffled(cards:number[],random:RandomIndex=secureIndex){
   return deck
 }
 
+type Stock={deck:number[];discard:number[]}
+export function refill(pool:Stock,random:RandomIndex){
+  pool.deck=shuffled(pool.deck.concat(pool.discard),random)
+  pool.discard=[]
+}
+
 // Mutate only the working draw pile, never the hand. A player cannot
 // receive their own discards in the same exchange.
-export function drawCards(pool:{deck:number[];discard:number[]},hand:number[],changes:number[],random:RandomIndex=secureIndex){
-  if(pool.deck.length<changes.length){
-    pool.deck=shuffled(pool.deck.concat(pool.discard),random)
-    pool.discard=[]
-  }
+export function drawCards(pool:Stock,hand:number[],changes:number[],random:RandomIndex=secureIndex){
+  if(pool.deck.length<changes.length)refill(pool,random)
   const next=hand.map(c=>changes.includes(c)?pool.deck.shift()!:c)
   pool.discard.push(...changes)
   return next
