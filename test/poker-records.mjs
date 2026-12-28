@@ -4,6 +4,20 @@ import {activeBook,openBook} from '../lib/player/book.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {recordResult,readResults,resultPrefix,summary} from '../lib/poker/records.ts'
 
+test('精算後の収支は人数に応じた利益と損失の限界で検証する',()=>{
+  const id='c'.repeat(32)
+  for(let count=2;count<=6;count++){
+    const valid=delta=>validEntry({key:resultPrefix+id,revision:0,value:JSON.stringify({
+      id,at:1234,mode:'online',level:'normal',variant:'holdem',count,delta
+    })})
+    const win=(count-1)*1000,loss=count*500
+    assert.ok(valid(win))
+    assert.ok(valid(-loss))
+    assert.equal(valid(win+1),false)
+    assert.equal(valid(-loss-1),false)
+  }
+})
+
 test('ログインした本人のハンド収支だけを重複なく記録',t=>{
   t.after(()=>activeBook()?.close())
   const row={id:'a'.repeat(32),at:Date.now(),mode:'cpu',variant:'draw',level:'hard',count:4,delta:12}
