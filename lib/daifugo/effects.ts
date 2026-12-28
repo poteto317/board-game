@@ -54,7 +54,7 @@ export function preview(p:Position,x:Play,decline=false){
   if(rev&&!effects.includes(rev))effects.push(rev)
   const instant:Rule|undefined=add('lucky',group&&x.cards.length===3&&x.cards.every(c=>rank(c)===7)&&!p.lock.sealed)?'lucky':
     add('missile',group&&x.cards.length===6)?'missile':
-    group&&x.cards.length===4&&x.cards.every(c=>rank(c)===15)&&on('great')?'great':undefined
+    rev==='great'?'great':undefined
   let cut:Rule|undefined
   if(x.special&&x.special!=='unlock')cut=x.special
   else if(add('cut',n(8)&&!(reversed(p)&&on('noCut'))))cut='cut'

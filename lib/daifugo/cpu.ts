@@ -68,7 +68,7 @@ function rate(v:View,x:Play,level:Level,urgent:boolean){
   const length=x.cards.length
   const value=power(v,x)
   const impact=preview(v,x)
-  const decline=impact.optional&&hard&&v.hand.reduce((a,c)=>a+cardPower(v,c),0)>v.hand.length*6
+  const decline=impact.optional&&!impact.instant&&hard&&v.hand.reduce((a,c)=>a+cardPower(v,c),0)>v.hand.length*6
   const fx=decline?preview(v,x,true):impact
   const move:Move={key:x.key,...decline?{decline}:{}}
   const {left,removed,foul}=forecast(v,x,fx)
