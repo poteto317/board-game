@@ -42,7 +42,7 @@ export function preview(p:Position,x:Play,decline=false){
   const on=(id:Rule)=>p.rules.includes(id)
   const group=x.shape==='group'
   const possible=revolution(p,x,n)
-  const optional=!!possible&&on('chooseRev')&&!['fusion','cross','skipRun'].includes(possible)
+  const optional=!!possible&&on('chooseRev')
   const rev=optional&&decline?undefined:possible
   const effects:Rules=[]
   function add(id:Rule,when:unknown){
@@ -51,6 +51,7 @@ export function preview(p:Position,x:Play,decline=false){
     return true
   }
   if(x.special)effects.push(x.special)
+  if(x.shape==='skipRun')effects.push('skipRun')
   if(rev&&!effects.includes(rev))effects.push(rev)
   const instant:Rule|undefined=add('lucky',group&&x.cards.length===3&&x.cards.every(c=>rank(c)===7)&&!p.lock.sealed)?'lucky':
     add('missile',group&&x.cards.length===6)?'missile':

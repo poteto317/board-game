@@ -45,7 +45,7 @@ export const catalog={
   runRev:entry('革命','階段革命','4枚以上の階段で革命します。'),
   empRev:entry('革命','エンペラー革命','エンペラーで革命します。'),
   noReturn:entry('革命','革命返し禁止','一度革命が起きると次のゲームまで別の革命は起きません。'),
-  chooseRev:entry('革命','革命選択','革命が起きる手を出すとき、革命するか選べます。'),
+  chooseRev:entry('革命','革命選択','革命が起きる手を出すとき、革命するか選べます。サザンクロスと融合は辞退しても場を流します。'),
   weakJoker:entry('革命','革命時ジョーカー最弱','革命中はジョーカーだけの手が最弱になります。'),
   jokerRev:entry('革命','ジョーカー革命','ジョーカー2枚だけのペアで革命します。'),
   omen:entry('革命','オーメン','6をちょうど3枚出すと革命します。','666'),
@@ -169,9 +169,17 @@ const extraChoices:Rules=['doom','give','sevenTrash','trash','bomb','zombie','bl
 export function description(id:Rule){
   return catalog[id].body+(extraChoices.includes(id)?'出し切りや即上がりでは追加の選択を省きます。':'')
 }
-export function effectNames({effects,instant}:{effects:Rules;instant?:Rule},out:boolean){
+export function cutName(id:Rule){
+  return id==='fusion'?'融合':ruleName(id)
+}
+export function effectNames({effects,instant,rev}:{effects:Rules;instant?:Rule;rev?:Rule},out:boolean){
   const skip=instant?'（即上がりで省略）':out?'（出し切りで省略）':''
-  return effects.map(id=>ruleName(id)+(extraChoices.includes(id)?skip:'')).join('・')
+  return effects.map(id=>{
+    if(!rev&&(id==='skipRun'||id==='cross'||id==='fusion')){
+      return id==='skipRun'?'飛び連番（革命なし）':cutName(id)+'（革命なし・場流し）'
+    }
+    return ruleName(id)+(extraChoices.includes(id)?skip:'')
+  }).join('・')
 }
 
 export function validRules(value:unknown):value is Rules{

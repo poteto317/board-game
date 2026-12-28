@@ -1,6 +1,6 @@
 import {question} from './choices.ts'
 import {note,type Round} from './model.ts'
-import {ruleName,type Rule} from './rules.ts'
+import {cutName,type Rule} from './rules.ts'
 import {active,around,others} from './ranks.ts'
 
 function drawQueue(r:Round){
@@ -19,7 +19,7 @@ function drawQueue(r:Round){
 function clear(r:Round,override?:number,cause?:Rule){
   const owner=r.owner!
   const leader=override??(r.ace!==undefined&&active(r,r.ace)?r.ace:owner)
-  note(r,override??owner,(cause?ruleName(cause)+'で':'')+'場が流れました')
+  note(r,override??owner,(cause?cutName(cause)+'で':'')+'場が流れました')
   r.discard.push(...r.pile!.cards)
   delete r.pile
   delete r.owner
