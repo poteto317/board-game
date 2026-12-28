@@ -181,6 +181,18 @@ async function exclusions(p){
     assert.equal(await button(pack,'例題を解く').count(),1)
   }
   assert.match(await packOf(p).locator('.pk-focus-summary').innerText(),/100%[\s\S]*1\s*\/\s*1[\s\S]*未実施/)
+  const pack=packOf(p)
+  await tap(pack,'練習問題')
+  assert.equal(await button(pack,'練習を始める').count(),0)
+  assert.match(await pack.innerText(),/練習記録.*1問.*除外/)
+  assert.doesNotMatch(await pack.innerText(),/悪手候補はありません|未挑戦 1問/)
+  await load(p,[...hand(1),...hand(7),{...progress(7,1),value:'bad'}])
+  await study(p)
+  await ready(pack,'draw',2)
+  await tap(pack,'練習問題')
+  await tap(pack,'全問')
+  assert.match(await button(pack,'練習を始める').innerText(),/3問/)
+  assert.match(await pack.innerText(),/練習記録.*1問.*除外/)
   await p.context().close()
 }
 

@@ -28,9 +28,28 @@ export function validPracticeEntry({key,value}:Entry){
   return !!match&&Number(match[1])<=1024&&!!readTrack(value)
 }
 
-export function progress(item:Exercise){
-  const track=readTrack(activeBook()?.read(practiceKey(item))??null)
+function status(track?:Track){
   if(track)return track.solo||track.hint||track.repaired?'solved':'review'
+}
+
+export function progress(item:Exercise){
+  const track=practiceEvidence(item)
+  if(track!=='blocked')return status(track)
+}
+
+// The ordinary filters keep their "ever solved" meaning. A damaged or
+// disputed entry cannot be treated as an unseen, writable exercise.
+export function practiceSets(items:Exercise[],read=practiceEvidence){
+  const all:Exercise[]=[],todo:Exercise[]=[],review:Exercise[]=[]
+  for(const item of items){
+    const track=read(item)
+    if(track==='blocked')continue
+    all.push(item)
+    const state=status(track)
+    if(state!=='solved')todo.push(item)
+    if(state==='review')review.push(item)
+  }
+  return {all,todo,review,blocked:items.length-all.length}
 }
 
 export function handConflict(id:string){
