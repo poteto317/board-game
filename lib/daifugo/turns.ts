@@ -49,7 +49,7 @@ function next(r:Round,actor:number,skip=0){
 }
 export function passTurn(r:Round){
   note(r,r.turn,'パス')
-  if(r.owner!==r.turn&&active(r,r.turn))r.passed.push(r.turn)
+  if(active(r,r.turn))r.passed.push(r.turn)
   next(r,r.turn)
 }
 export function proceed(r:Round){
