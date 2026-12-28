@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react'
 import {BookOpen,ChevronDown,Play} from 'lucide-react'
 import {variants,type Variant} from '../../lib/poker/model'
-import {scan,type Batch} from '../../lib/poker/pack'
+import {emptyBatch,joinBatches,scan} from '../../lib/poker/pack'
 import {progress} from '../../lib/poker/practice'
 import {readResults,type PokerResult} from '../../lib/poker/records'
 import {usePlayer} from '../usePlayer'
@@ -9,24 +9,19 @@ import {PokerRound} from './Drill'
 import {schedule} from './schedule'
 import type {Source} from './Trial'
 
-const empty:Batch={checked:0,missing:0,failed:0,analysisFailed:0,items:[]}
 const pageSize=8
 const filters={todo:'未正解',review:'要復習',all:'全問'}
 
 function useBatch(rows:PokerResult[]){
-  const [base,extend]=useState(empty)
-  const [current,show]=useState(empty)
+  const [base,extend]=useState(emptyBatch)
+  const [current,show]=useState(emptyBatch)
   const [failed,fail]=useState(false)
   const end=Math.min(base.checked+pageSize,rows.length)
   useEffect(()=>{
     if(base.checked===end)return
     // Analyze only the next group. The immutable base stays in place
     // while this group publishes individual finished hands.
-    const work=scan(rows.slice(base.checked,end),b=>show({
-      checked:base.checked+b.checked,missing:base.missing+b.missing,
-      failed:base.failed+b.failed,analysisFailed:base.analysisFailed+b.analysisFailed,
-      items:base.items.concat(b.items)
-    }))
+    const work=scan(rows.slice(base.checked,end),b=>show(joinBatches(base,b)))
     return schedule(work,()=>{},()=>fail(true))
   },[base,end,rows])
   return {current,running:!failed&&current.checked<end,failed,more:()=>extend(current)}

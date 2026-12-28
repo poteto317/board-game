@@ -4,7 +4,7 @@ import {activeBook,openBook} from '../lib/player/book.ts'
 import {grade} from '../lib/poker/drill.ts'
 import {example} from '../lib/poker/examples.ts'
 import {analyze} from '../lib/poker/review.ts'
-import {scan} from '../lib/poker/pack.ts'
+import {scan,joinBatches} from '../lib/poker/pack.ts'
 import {readResults,readReplay,recordResult} from '../lib/poker/records.ts'
 import {examples,rows} from './poker-history-scenes.mjs'
 
@@ -41,6 +41,16 @@ test('scan publishes stable snapshots per hand, recovers from damaged rows and c
     run(scan(list,b=>batches.push(b)))
     assert.equal(batches.length,list.length)
     assert.equal(batches[0].items.length,4)
+    assert.equal(batches[0].hands.length,1)
+    assert.equal(batches.at(-1).hands.length,list.length-2)
+    assert.deepEqual(batches.at(-1).hands.flatMap(h=>h.spots.map(s=>s.item)),batches.at(-1).items)
+    const first=batches[0]
+    const page=Array.from({length:7}).reduce(prev=>joinBatches(prev,first),first)
+    const next=joinBatches(page,first)
+    assert.equal(next.checked,9)
+    assert.equal(next.hands.length,9)
+    assert.equal(page.hands.length,8)
+    assert.equal(first.hands.length,1)
     assert.equal(batches[0].checked,1)
     const {checked,items,missing,failed}=batches.at(-1)
     assert.equal(checked,list.length)
@@ -59,6 +69,7 @@ test('scan publishes stable snapshots per hand, recovers from damaged rows and c
     run(scan([1,4,3,0].map(i=>examples[i].result),b=>mixed.push(b),interrupted))
     const last=mixed.at(-1)
     assert.equal(last.analysisFailed,1)
+    assert.deepEqual(last.hands.map(h=>h.record.id),[examples[0].result.id])
     assert.equal(last.failed,1)
     assert.equal(last.missing,1)
     assert.equal(last.checked,4)
