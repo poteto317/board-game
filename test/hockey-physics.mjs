@@ -169,3 +169,66 @@ test('自陣の限界で壁へ寄せても移動範囲を守り、重なりを�
     }
   }
 })
+
+test('壁際で挟んでも止めたマレットを動かさず、指示の範囲内で接触を解く',()=>{
+  for(const sx of [1,-1])for(const sy of [1,-1])for(const moving of [false,true]){
+    const x=n=>sx===1?n:520-n,y=n=>sy===1?n:900-n
+    const f=shot(x(19),y(432),1400*sx,100*sy)
+    const a=sy===1?0:1
+    Object.assign(f.pads[a],{x:x(36),y:y(486)})
+    Object.assign(f.pads[1-a],{x:x(71),y:y(414)})
+    const input=moving?[{x:x(36),y:450},{x:x(36),y:450}]:still
+    for(let i=0;i<24;i++){
+      const old=f.pads.map(p=>({...p}))
+      integrate(f,input,speeds)
+      for(const [j,pad] of f.pads.entries()){
+        const dx=pad.x-old[j].x,dy=pad.y-old[j].y
+        assert.ok(Math.hypot(dx,dy)<=(moving?1600/240:0)+1e-7)
+        assert.ok(Math.hypot(pad.vx/240-dx,pad.vy/240-dy)<1e-7)
+        assert.ok(Math.hypot(pad.x-f.puck.x,pad.y-f.puck.y)>=54.999999)
+      }
+      assert.ok(f.puck.x>=19&&f.puck.x<=501)
+    }
+  }
+})
+
+test('壁での反射後にもう片方が近づいても両方との距離を保つ',()=>{
+  for(const sy of [1,-1]){
+    const y=n=>sy===1?n:900-n
+    const f=shot(19,y(457.45),12,192*sy),a=sy===1?0:1
+    Object.assign(f.pads[a],{x:66.1,y:y(486)})
+    Object.assign(f.pads[1-a],{x:36,y:y(405.1)})
+    const input=[null,null]
+    input[1-a]={x:36,y:450}
+    for(let i=0;i<90;i++){
+      integrate(f,input,[120,120])
+      for(const pad of f.pads)assert.ok(Math.hypot(pad.x-f.puck.x,pad.y-f.puck.y)>=54.999999)
+    }
+  }
+})
+
+test('異なる速さで押し合うときも、浅くかすめる軌道の途中で両側の距離を保つ',()=>{
+  let seed=19803
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  for(let trial=0;trial<1200;trial++){
+    const wall=[19,501,260][trial%3]
+    const x=[36,484,260][trial%3]
+    const f=shot(wall,450,random()*380-190,random()*400-200)
+    const goals=f.pads.map(()=>x+60*(random()-.5))
+    const limits=[trial%2?1600:380,trial%3?1600:120]
+    Object.assign(f.pads[0],{x,y:510})
+    Object.assign(f.pads[1],{x,y:390})
+    for(let tick=1;tick<=95;tick++){
+      const targets=goals.map((goal,i)=>({x:goal+Math.sin(tick*(i+1)/8)*5,y:450}))
+      if(trial%5===0)targets[trial%2]=null
+      const before=f.pads.map(p=>({...p}))
+      integrate(f,targets,limits)
+      for(const [i,pad] of f.pads.entries()){
+        const distance=Math.hypot(pad.x-before[i].x,pad.y-before[i].y)
+        assert.ok(distance<=(targets[i]?limits[i]/240:0)+1e-6)
+        assert.ok(Math.hypot(pad.x-f.puck.x,pad.y-f.puck.y)>=54.999999,'trial '+trial+' step '+tick)
+      }
+      if(Math.abs(f.puck.y-450)>70)break
+    }
+  }
+})
