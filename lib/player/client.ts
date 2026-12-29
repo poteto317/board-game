@@ -8,9 +8,9 @@ export class PlayerError extends Error{
   }
 }
 
-async function call<T>(tag?:string,data?:object,conflicts=false):Promise<T>{
+async function call<T>(tag?:string,data?:object,conflicts=false,limit=15000):Promise<T>{
   const controller=new AbortController()
-  const timeout=setTimeout(()=>controller.abort(),15000)
+  const timeout=setTimeout(()=>controller.abort(),limit)
   const body=data?JSON.stringify(data):undefined
   try{
     const res=await fetch('/api/player',{
@@ -48,8 +48,13 @@ export async function loadBook(profile:Player){
   }
   return entries
 }
-export async function sendEntries(tag:string,entries:Entry[]){
-  const out=await call<{saved:boolean[]}>(tag,{op:'save',entries},true)
+export async function sendEntries(tag:string,entries:Entry[],large=false){
+  const out=await call<{saved:boolean[]}>(tag,{op:'save',entries},true,large?45000:undefined)
   if(!Array.isArray(out.saved)||out.saved.length!==entries.length)throw new PlayerError(502)
   return out.saved
+}
+export async function fetchHockeyFilm(tag:string,id:string){
+  const {value}=await call<{value:string|null}>(tag,{op:'hockeyFilm',id},false,45000)
+  if(value!==null&&typeof value!=='string')throw new PlayerError(502)
+  return value
 }

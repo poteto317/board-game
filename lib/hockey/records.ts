@@ -3,17 +3,32 @@ import {activeBook} from '../player/book.ts'
 import type {HockeySnapshot} from './room.ts'
 import type {Summary,Mode} from '../results.ts'
 import {winning} from './match.ts'
-import {hockeyPrefix,parse,valid,type HockeyResult} from './result.ts'
+import type {Side} from './physics.ts'
+import {filmPrefix,parseFilm} from './archive.ts'
+import {hockeyPrefix,parse,valid,sameResult,type HockeyResult} from './result.ts'
 
 export {hockeyPrefix,validHockeyEntry,type HockeyResult} from './result.ts'
 
-export function saveHockey(r:HockeyResult){
+export function saveHockey(r:HockeyResult,data?:string,side:Side=0){
   const book=activeBook()
   if(!book||!valid(r))return false
-  const key=hockeyPrefix+r.id,raw=JSON.stringify(r)
+  const key=hockeyPrefix+r.id
   if(book.hasConflict(key))return false
   const existing=book.read(key)
-  return existing===null?book.write(key,raw):existing===raw
+  if(existing===null?!book.write(key,JSON.stringify(r)):!sameResult(parse(existing),r))return false
+  // An old client, a failed trace or a detail conflict must not lose a score.
+  const detail=filmPrefix+r.id
+  if(data&&book.read(detail)===null&&!book.hasConflict(detail)){
+    const raw=JSON.stringify({v:1,result:r,side,data})
+    if(parseFilm(raw,r))book.write(detail,raw,'detail')
+  }
+  return true
+}
+
+export function hockeySaved(id:string){
+  const book=activeBook()
+  const has=(key:string)=>!!book?.read(key)&&!book.hasConflict(key)
+  return {score:has(hockeyPrefix+id),film:has(filmPrefix+id)}
 }
 
 export function onlineHockeyResult(s:HockeySnapshot):HockeyResult|undefined{
