@@ -104,6 +104,12 @@ async function send(a,kind,fromGame=false){
   if(kind==='poker')await verifyPokerLock(a,'invite')
   await shot(a,'select-'+kind)
   await click(a,'.send-invite')
+  if(kind==='tag'){
+    await open(a,'.tg-wait')
+    assert.equal(await a.locator('.tg-wait .room-code,.tg-wait .qr,.tg-share').count(),0)
+    assert.doesNotMatch(a.url(),/[?&](room|match)=/)
+    return
+  }
   await open(a,'.friend-wait')
   assert.equal(await a.locator('.qr,.room-code').count(),0)
   assert.match(a.url(),/\?match=[a-f0-9-]+$/)
@@ -253,6 +259,142 @@ async function hockeyRematch(){
     assert.equal(await p.locator('.past-game.hockey').count(),1)
   }
   console.log('Member room number rematch after a lost reply PASS')
+}
+
+async function tagCandidates(){
+  const [a,b,c]=await Promise.all([device(alice),device(bob,375),device('qa-'+randomUUID(),340)])
+  const [host,same]=await pair(a,b)
+  const other=await signup(c)
+  await click(c,'.friends-open')
+  await click(c,'.add-by-number')
+  await c.locator('#friend-tag').fill(host)
+  await click(c,'.friend-add button[type=submit]')
+  await click(c,'.request-friend')
+  await open(c,'.friend-row.outgoing')
+  await close(c)
+  await click(a,'.friends-open')
+  await click(a,'.accept-request')
+  await a.locator('.friend-row.friend').nth(1).waitFor()
+  await close(a)
+  await click(a,'.game-card.tag')
+  await click(a,'.tg-new')
+  const code=(await a.locator('.tg-wait .room-code').innerText()).replace(/\D/g,'')
+  await b.locator('.join-form input').fill(code)
+  await click(b,'.join-form button')
+  await a.locator('.tg-seat').nth(1).waitFor()
+  await click(a,'.tg-add')
+  const candidates=a.locator('.tg-invite .tg-person')
+  await visible(a,'.tg-invite .tg-person',other)
+  assert.equal(await candidates.count(),1)
+  assert.equal(await candidates.filter({hasText:same}).count(),0)
+  await click(b,'.tg-leave')
+  await click(b,'.tg-confirm .danger')
+  await visible(a,'.tg-invite .tg-person',same)
+  assert.equal(await candidates.count(),2)
+  await candidates.filter({hasText:same}).locator('button').click()
+  await visible(a,'.tg-pending',same)
+  await click(a,'.tg-pending .link')
+  await a.locator('.tg-pending').waitFor({state:'detached'})
+  await click(a,'.tg-leave')
+  await click(a,'.tg-confirm .danger')
+  await open(a,'.game-card.tag')
+  console.log('Same-name member by code excluded, still-eligible friend visible, departed friend invited and revoked PASS')
+}
+
+async function tag(){
+  const [a,b,c,d]=await Promise.all([device(alice),device(bob,375),device('qa-'+randomUUID(),320),device('qa-'+randomUUID(),486)])
+  const [host]=await pair(a,b)
+  await Promise.all([c,d].map(async p=>{
+    await signup(p)
+    await click(p,'.friends-open')
+    await click(p,'.add-by-number')
+    await p.locator('#friend-tag').fill(host)
+    await click(p,'.friend-add button[type=submit]')
+    await click(p,'.request-friend')
+    await open(p,'.friend-row.outgoing')
+    await close(p)
+  }))
+  await click(a,'.friends-open')
+  for(let i=0;i<2;i++)await click(a,'.accept-request')
+  await a.locator('.friend-row.friend').nth(2).waitFor()
+  await close(a)
+  let blockSave=true
+  await a.route('**/api/player',async route=>{
+    const cmd=route.request().method()==='POST'?route.request().postDataJSON():null
+    if(blockSave&&cmd?.op==='save'&&cmd.entries.some(e=>e.key==='banbiyori-seat-v1'))return route.abort()
+    return route.fallback()
+  })
+  await send(a,'tag',true)
+  const retry=a.locator('.tg-wait .tg-save-warning button')
+  await retry.waitFor({timeout:6500})
+  blockSave=false
+  await retry.click()
+  await retry.waitFor({state:'detached'})
+  await a.locator('.tg-save-warning').waitFor({state:'detached'})
+  for(let n=1;n<=2;n++){
+    await click(a,'.tg-add')
+    await click(a,'.tg-invite-friend:not(:disabled)')
+    await a.locator('.tg-wait .tg-pending').nth(n).waitFor()
+  }
+  await shot(a,'tag-wait')
+  await a.getByRole('button',{name:'30秒',exact:true}).click()
+  await a.locator('.tg-time [aria-pressed=true]').filter({hasText:'30秒'}).waitFor()
+  await Promise.all([b,c,d].map(p=>ready(p,'tag')))
+  const interrupted=new Set([b,c])
+  for(const p of [b,c])await p.route('**/api/room',async route=>{
+    if(route.request().postDataJSON().op!=='acceptInvite'||!interrupted.delete(p))return route.fallback()
+    // Fail before the write on one phone and after the commit on another.
+    if(p===b)return route.fulfill({status:503,contentType:'application/json',json:{error:'unavailable'}})
+    const response=await route.fetch()
+    assert.equal(response.status(),200)
+    return route.abort()
+  })
+  await Promise.all([b,c,d].map(p=>click(p,'.accept-invite')))
+  for(const p of [b,c,d]){
+    await open(p,'.tg-wait .tg-seat:nth-child(4)')
+    assert.equal(await p.locator('.tg-wait .room-code,.tg-share,.tg-add').count(),0)
+    assert.ok(!p.url().includes('room='))
+    await click(p,'.tg-ready')
+    await open(p,'.tg-ready[aria-pressed=true]')
+    await p.waitForTimeout(1150)
+  }
+  assert.equal(interrupted.size,0)
+  await click(a,'.tg-start')
+  const all=[a,b,c,d]
+  await Promise.all(all.map(p=>open(p,'.tag-arena')))
+  await shot(c,'tag-same-name')
+  await c.getByRole('button',{name:'退出メニュー'}).click()
+  await click(c,'.tg-pause .link')
+  await saved(c)
+  await c.reload({waitUntil:'domcontentloaded'})
+  await click(c,'.resumes .link')
+  await open(c,'.tag-arena')
+  // One player comes back only after time runs out. The first read must
+  // contain all information needed to save their result, even offline.
+  await d.getByRole('button',{name:'退出メニュー'}).click()
+  await click(d,'.tg-pause .link')
+  await saved(d)
+  await Promise.all([a,b,c].map(p=>p.locator('.tg-finish').waitFor({timeout:46000})))
+  let reads=0
+  await d.route('**/api/room',r=>++reads===1?r.fallback():r.abort())
+  await click(d,'.resumes .link')
+  await open(d,'.tg-finish')
+  assert.equal(reads,1)
+  assert.equal(new Set(await Promise.all(all.map(p=>p.locator('.tag-arena').getAttribute('data-it')))).size,1)
+  const flags=await Promise.all(all.map(p=>p.locator('.tg-medal').innerText()))
+  assert.equal(flags.filter(v=>v.includes('負け')).length,1)
+  for(const p of all){
+    await click(p,'.tg-finish .link')
+    await saved(p)
+    await click(p,'.results-open')
+    await click(p,'.result-game.tag')
+    await click(p,'.result-modes [data-mode=online]')
+    await open(p,'.past-game.tag')
+    assert.equal(await p.locator('.past-game.tag').count(),1)
+    assert.match(await p.locator('.past-game.tag').innerText(),/4人/)
+    await shot(p,'tag-history')
+  }
+  console.log('Four private friend seats, same names, member resume, one loss, personal records PASS')
 }
 
 async function hockey(){
@@ -586,7 +728,9 @@ async function layout(){
   console.log('Friends, waiting, invite and add layout from 320 to 1366 PASS')
 }
 try{
-  if(process.argv.includes('hockey-rematch'))await hockeyRematch()
+  if(process.argv.includes('tag-list'))await tagCandidates()
+  else if(process.argv.includes('tag'))await tag()
+  else if(process.argv.includes('hockey-rematch'))await hockeyRematch()
   else if(process.argv.includes('hockey-transfer'))await hockeyTransfer()
   else if(process.argv.includes('hockey'))await hockey()
   else if(process.argv.includes('poker'))await poker()

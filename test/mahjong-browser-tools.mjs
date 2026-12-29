@@ -37,23 +37,24 @@ async function offlineWebKit(page){
   await page.reload({waitUntil:'domcontentloaded'})
 }
 export const memberDevice=(width,height)=>device(width,height,true)
-export async function device(width=390,height=844,member=false){
-  const ctx=await browser.newContext({viewport:{width,height},isMobile:width<770,hasTouch:width<770,
+export async function device(width=390,height=844,member=false,engine=browser){
+  const onWebKit=engine.browserType().name()==='webkit'
+  const ctx=await engine.newContext({viewport:{width,height},isMobile:width<770,hasTouch:width<770,
     locale:'ja-JP',serviceWorkers:has('offline')?'allow':'block'})
   // Windows WebKit blocks file: navigation under its offline flag.
   // Deny actual network traffic while retaining local file access.
-  if(file&&wk)await ctx.route(/^https?:/,r=>r.abort())
+  if(file&&onWebKit)await ctx.route(/^https?:/,r=>r.abort())
   else if(file)await ctx.setOffline(true)
   const page=await ctx.newPage()
   if(member)await (await import('./member-book.mjs')).memberBook(page)
   if(file)page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected network request')})
   if(!remote&&has('shell'))await page.route(url+'**',r=>r.request().resourceType()==='document'?
     r.fulfill({path:'public/offline.html',contentType:'text/html;charset=utf-8'}):r.continue())
-  if(wk&&remote)await page.route(url+'**',async route=>route.fulfill({response:await route.fetch()}))
+  if(onWebKit&&remote)await page.route(url+'**',async route=>route.fulfill({response:await route.fetch()}))
   page.on('pageerror',e=>errors.push(e.message))
   page.setDefaultNavigationTimeout(50000)
   page.setDefaultTimeout(remote?22000:10500)
-  if(wk&&has('offline')&&!file&&!remote)await offlineWebKit(page)
+  if(onWebKit&&has('offline')&&!file&&!remote)await offlineWebKit(page)
   else{
     await page.goto(url,{waitUntil:'domcontentloaded'})
     if(has('offline')&&!file){

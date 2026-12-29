@@ -7,6 +7,7 @@ import {MahjongLesson} from './mahjong/Lessons'
 import {allCourses as courses} from '../lib/tutorial/courses'
 import {firstOpen,toSummary} from '../lib/tutorial/progress'
 import {completeLesson,progressConflict,readDone} from '../lib/tutorial/storage'
+import {TagArt} from './tag/Art'
 import {HockeyArt} from './hockey/Art'
 import {Art} from './Pieces'
 import {Modal} from './Modal'
@@ -34,7 +35,7 @@ function Meter({kind,count}:{kind:GameKind;count:number}){
   </span>
 }
 
-function Courses({all,choose,hockey}:{all:Progress;hockey:()=>void;choose:(kind:GameKind)=>void}){
+function Courses({all,choose,hockey,tag}:{all:Progress;tag:()=>void;hockey:()=>void;choose:(kind:GameKind)=>void}){
   return <div className="tutorial-courses">
     <p>ゲームを選んで、盤を動かしながら遊び方を覚えよう。</p>
     {allGames.map(kind=><button key={kind} data-course={kind} className="tutorial-course" onClick={()=>choose(kind)}>
@@ -45,6 +46,11 @@ function Courses({all,choose,hockey}:{all:Progress;hockey:()=>void;choose:(kind:
       </span>
       <ChevronRight size={20}/>
     </button>)}
+    <button data-course="tag" className="tutorial-course tag" onClick={tag}>
+      <TagArt/>
+      <span className="tutorial-course-label"><b>鬼ごっこ</b><small>走る・タッチ・罠を避ける</small></span>
+      <ChevronRight size={20}/>
+    </button>
     <button data-course="hockey" className="tutorial-course hockey" onClick={hockey}>
       <HockeyArt/>
       <span className="tutorial-course-label"><b>エアホッケー</b><small>動かす・打つ・ゴールを決める</small></span>
@@ -102,8 +108,8 @@ function loadProgress(){
   return Object.fromEntries(allGames.map(kind=>[kind,readDone(kind)])) as Progress
 }
 
-type Props={hockey:()=>void;initialKind?:GameKind;close:()=>void;open:(kind:GameKind)=>void}
-export function Tutorial({initialKind,close,open,hockey}:Props){
+type Props={tag:()=>void;hockey:()=>void;initialKind?:GameKind;close:()=>void;open:(kind:GameKind)=>void}
+export function Tutorial({initialKind,close,open,hockey,tag}:Props){
   const [kind,select]=useState(initialKind)
   const [all,update]=useState(loadProgress)
   const [page,setPage]=useState<Page>('index')
@@ -147,7 +153,7 @@ export function Tutorial({initialKind,close,open,hockey}:Props){
     <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
       aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
       <SyncNotice kind={kind} temporary={!!kind&&failed.includes(kind)}/>
-      {!kind?<Courses all={all} choose={select} hockey={hockey}/>:
+      {!kind?<Courses tag={tag} all={all} choose={select} hockey={hockey}/>:
         page==='index'?<Index kind={kind} done={done} go={go}/>:
         page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:
         <>
