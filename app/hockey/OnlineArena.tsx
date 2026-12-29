@@ -3,6 +3,7 @@ import {Check,Globe,House,Pause,Play,RotateCcw,Trophy,Volume2,VolumeX,WifiOff} f
 import {hockeyVotePending} from '../../lib/roomResume'
 import {winning} from '../../lib/hockey/match'
 import type {LiveHockey} from '../roomClient'
+import {usePlayer} from '../usePlayer'
 import {Modal} from '../Modal'
 import {HockeySave} from './History'
 import type {GameSound} from './useRink'
@@ -26,6 +27,7 @@ function Pair({room}:{room:LiveHockey}){
 
 export function OnlineArena({initial,close,sound,blocked}:Props){
   const {canvas,wide,display,link,submit,retrySeat}=useOnlineRink(initial,sound,blocked,close)
+  const player=usePlayer()
   const {room,connection,pending,error,saved}=link
   const offline=connection!=='connected',failed=connection==='failed'
   const {status,seat,rink,ready,votes}=room
@@ -98,6 +100,8 @@ export function OnlineArena({initial,close,sound,blocked}:Props){
           {over&&!returning&&<div className={'hk-badge '+(red>blue?'hk-red':'hk-blue')}><Trophy/></div>}
           <h2>{title}</h2>
           {status==='standby'&&!confirming&&!offline?<Pair room={room}/>:board}
+          {status==='standby'&&!player&&room.opponent&&!confirming&&!offline&&
+            <small className="hk-guest-note">相手のリプレイには、名前を含めず両者の動きが残ります。</small>}
           {over&&!returning&&saved!==undefined&&<HockeySave id={saved}/>}
           {link.roomFailed&&!error&&!offline&&<p role="alert">
             {closed||over&&!voted&&pending!=='again'?'部屋の情報を削除できませんでした。':'部屋を保存できませんでした。画面を閉じると戻れないことがあります。'}

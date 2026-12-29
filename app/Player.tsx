@@ -116,7 +116,7 @@ function SyncInfo(){
   </div>
 }
 
-const recordHelp='9つの対戦ゲームの成績を保存します。エアホッケーは最後まで遊んだCPU戦とオンライン対戦が対象です。'
+const recordHelp='9つの対戦ゲームの成績を保存します。エアホッケーは最後まで遊んだCPU戦とオンライン対戦の得点とリプレイを保存します。'
 
 export function PlayerDialog({close}:{close:()=>void}){
   const player=usePlayer()
