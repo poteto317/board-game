@@ -26,7 +26,7 @@ test('Background push displays requests, all game invites and tests without priv
   const {notifications:n,dispatch}=setup()
   const cases=[
     ['request',null,'フレンド申請'],['test',null,'テスト通知'],
-    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','オセロ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー'],['invite','hockey','エアホッケー']
+    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','オセロ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー'],['invite','hockey','エアホッケー'],['invite','tag','鬼ごっこ']
   ]
   for(const [type,game,text] of cases){
     await dispatch('push',{data:{json:()=>({type,game,title:'untrusted',name:'unknown',url:'https://example.net/',code:123456})}})

@@ -1,0 +1,7 @@
+# Keep the bytes used for the offline page and cache IDs stable across checkouts.
+/public/offline.html text eol=lf
+/public/*.js text eol=lf
+/public/app.webmanifest text eol=lf
+/public/favicon.svg text eol=lf
+/public/licenses.txt text eol=lf
+/scripts/service-worker.js text eol=lf
