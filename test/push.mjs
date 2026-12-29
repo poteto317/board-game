@@ -11,7 +11,7 @@ import {pushApi} from '../lib/push/api.ts'
 import {pushConfig,pushEndpoint,subscription,unseal} from '../lib/push/config.ts'
 import {targets} from '../lib/push/devices.ts'
 import {deliver,notifications} from '../lib/push/send.ts'
-import {allGames} from '../lib/game.ts'
+import {roomKinds} from '../lib/roomKinds.ts'
 
 const base='https://game.example'
 const token=n=>randomBytes(n).toString('base64url')
@@ -121,19 +121,22 @@ test('Only committed requests and private invitations dispatch, every game and n
   const id=(await send(b,{op:'list'},'friends',{},push)).contacts[0].id
   await send(c,{op:'accept',id},'friends',{},push)
   await send(b,{op:'accept',id},'friends',{},push)
-  const invite=(actor,kind)=>send(actor,{op:'invite',friendId:id,kind,edition:2,mj:1,df:1,pk:1,
+  const invite=(actor,kind)=>send(actor,{op:'invite',friendId:id,kind,edition:2,mj:1,df:1,pk:1,hk:1,
     ...kind==='poker'?{count:4,people:2,level:'normal',variant:'holdem'}:kind==='daifugo'?{count:4,people:2,level:'normal',rules:['cut']}:{} },'room',{},push)
   await invite(c,'chess')
   await send(a,{op:'create',kind:'chess',edition:2},'room',{},push)
   assert.equal(calls.length,1)
-  for(const game of allGames){
-    const first=await invite(a,game)
+  // Alternate hosts so both directions (including duplicate requests)
+  // are covered within the per-sender invitation budget.
+  for(const [i,game] of roomKinds.entries()){
+    const [from,to]=i%2?[b,a]:[a,b]
+    const first=await invite(from,game)
     assert.equal(first.http,200)
-    assert.deepEqual(calls.at(-1),[b.tag,a.tag,{type:'invite',game}])
-    await invite(a,game)
-    assert.equal((await send(b,{op:'declineInvite',inviteId:first.invitation.id,mj:1,df:1,pk:1},'room',{},push)).http,200)
+    assert.deepEqual(calls.at(-1),[to.tag,from.tag,{type:'invite',game}])
+    assert.equal((await invite(from,game)).error,'alreadyInvited')
+    assert.equal((await send(to,{op:'declineInvite',inviteId:first.invitation.id,mj:1,df:1,pk:1,hk:1},'room',{},push)).http,200)
   }
-  assert.equal(calls.length,allGames.length+1)
+  assert.equal(calls.length,roomKinds.length+1)
   const failed=async()=>{throw Error('Provider unavailable')}
   assert.equal((await send(b,{op:'invite',kind:'go',friendId:id,edition:2},'room',{},failed)).http,200)
   assert.equal((await send(b,{op:'request',tag:c.tag},'friends',{},failed)).http,200)

@@ -12,7 +12,7 @@ import {games} from '../lib/game.ts'
 const base='https://board.example'
 const guestToken='f'.repeat(48)
 async function setup(t){
-  const db=storage()
+  const db=storage(),alerts=[]
   t.after(()=>db.close())
   const users=await Promise.all([1,2,3,4].map(async n=>{
     const user={userId:'friend-qa-'+n,email:'test-'+n+'@example.invalid'}
@@ -22,7 +22,7 @@ async function setup(t){
     const headers={origin:base,'content-type':'application/json'}
     if(actor)headers[profileHeader]=actor.tag
     const request=new Request(base+'/api/'+where,{method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)})
-    const res=where==='room'?await roomApi(request,db,actor):where==='player'?
+    const res=where==='room'?await roomApi(request,db,actor,(...args)=>alerts.push(args)):where==='player'?
       await playerApi(request,db,actor?.user):await friendsApi(request,db,actor?.user)
     assert.match(res.headers.get('cache-control'),/no-store/)
     const text=await res.text()
@@ -39,7 +39,7 @@ async function setup(t){
     assert.equal((await send(b,{op:'accept',id})).http,200)
     return id
   }
-  return {a,b,c,unset,db,send,list,room,pair}
+  return {a,b,c,unset,db,send,list,room,pair,alerts}
 }
 
 test('Readable friend numbers accept the displayed form, raw, full-width and lower-case',()=>{
@@ -223,4 +223,59 @@ test('Lookup rate limit and body checks are scoped to the sender',async t=>{
   assert.equal((await send(c,{op:'find',tag:b.tag})).http,200)
   assert.equal((await send(a,{op:'request',tag:' '.repeat(1200)+b.tag})).http,400)
   assert.deepEqual(await list(a),[])
+})
+
+test('エアホッケーのフレンド招待は通知から本人のみ番号なしで参加。辞退・取消し・中断後の再招待もできる',async t=>{
+  const {a,b,c,room,pair,list,alerts}=await setup(t)
+  const friendId=await pair()
+  const invite=()=>room(a,'invite',{friendId,kind:'hockey',hk:1})
+  const first=await invite()
+  assert.equal(first.http,200)
+  assert.deepEqual(alerts,[[b.tag,a.tag,{type:'invite',game:'hockey'}]])
+  assert.equal((await list(b))[0].invite.kind,'hockey')
+  assert.equal((await room(b,'declineInvite',{inviteId:first.invitation.id,hk:1})).closed,true)
+  const second=await invite()
+  assert.equal((await room(a,'cancelInvite',{inviteId:second.invitation.id,hk:1})).closed,true)
+  const r=await invite()
+  const inviteId=r.invitation.id
+  assert.equal((await room(b,'acceptInvite',{inviteId})).error,'update')
+  assert.equal((await room(c,'acceptInvite',{inviteId,hk:1})).http,403)
+  for(const actor of [b,c,null]){
+    const join=await room(actor,'join',{hk:1,code:r.code,...actor?{}:{token:guestToken}})
+    assert.equal(join.http,403)
+  }
+  const seated=await room(b,'acceptInvite',{inviteId,hk:1})
+  assert.equal(seated.table,r.table)
+  assert.equal(seated.seat,1)
+  assert.equal(seated.opponent.tag,a.tag)
+  assert.equal((await room(a,'openInvite',{inviteId,hk:1})).opponent.tag,b.tag)
+  assert.equal((await list(b))[0].invite.status,'playing')
+  assert.equal((await invite()).error,'alreadyInvited')
+  const closed=await room(b,'rink',{hk:1,code:r.code,table:r.table,move:{type:'quit',run:r.run,round:1}})
+  assert.equal(closed.status,'closed')
+  assert.equal(closed.finished,undefined)
+  assert.equal((await list(a))[0].invite,undefined)
+  assert.equal((await invite()).http,200)
+})
+
+test('ホッケーの再戦は別の招待やフレンド解除と重ねられない',async t=>{
+  const {a,b,db,send,room,pair}=await setup(t)
+  const friendId=await pair()
+  const r=await room(a,'invite',{friendId,kind:'hockey',hk:1})
+  assert.ok(r.invitation)
+  await room(b,'acceptInvite',{hk:1,inviteId:r.invitation.id})
+  const state=JSON.parse((await db.prepare('SELECT state FROM rooms WHERE code=?').bind(r.code).first()).state)
+  state.status='over'
+  state.game.outcome={winner:0,reason:'5点先取'}
+  state.finished={id:'a'.repeat(32),at:Date.now()}
+  state.rink.phase='over'
+  state.rink.score=[5,4]
+  await db.prepare('UPDATE rooms SET state=? WHERE code=?').bind(JSON.stringify(state),r.code).run()
+  const again=who=>room(who,'rink',{hk:1,code:r.code,table:r.table,move:{round:r.round,run:r.run,type:'again'}})
+  assert.deepEqual((await again(a)).votes,[0])
+  const other=await room(a,'invite',{friendId,kind:'chess'})
+  assert.equal((await again(b)).error,'noRematch')
+  await room(a,'cancelInvite',{inviteId:other.invitation.id})
+  await send(b,{op:'remove',id:friendId})
+  assert.equal((await again(b)).error,'noRematch')
 })

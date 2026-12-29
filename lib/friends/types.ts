@@ -1,11 +1,11 @@
-import type {GameKind} from '../game.ts'
+import type {RoomKind} from '../roomKinds.ts'
 import type {GoSize} from '../go.ts'
 import type {Player} from '../player/identity.ts'
 
 export type Invitation={
   id:string
   status:'sent'|'received'|'playing'
-  kind:GameKind
+  kind:RoomKind
   size?:GoSize
   expires:number
 }
