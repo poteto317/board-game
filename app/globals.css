@@ -27,6 +27,9 @@
 @import "./poker/drill.css";
 @import "./poker/focus.css";
 @import "./hockey/hockey.css";
+@import "./tag/menu.css";
+@import "./tag/arena.css";
+@import "./tag/online.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

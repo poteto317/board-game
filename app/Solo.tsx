@@ -1,3 +1,4 @@
+import {TagArt} from './tag/Art'
 import {HockeyArt} from './hockey/Art'
 import {usePlayer} from './usePlayer'
 import {useState} from 'react'
@@ -51,6 +52,9 @@ export function SoloList({t}:Props){
       })}
       <button className="solo-game hockey" onClick={()=>t.show('hockey-cpu')}>
         <HockeyArt/><b>エアホッケー</b><Play size={18} fill="currentColor"/>
+      </button>
+      <button className="solo-game tag" onClick={()=>t.show('tag-cpu')}>
+        <TagArt/><b>鬼ごっこ</b><Play size={18} fill="currentColor"/>
       </button>
     </div>
   </Modal>

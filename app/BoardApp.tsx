@@ -33,6 +33,9 @@ import {PokerPanels} from './poker/Setup'
 import {PokerTable} from './poker/Table'
 import {DaifugoPanels} from './daifugo/Setup'
 import {DaifugoTable} from './daifugo/Table'
+import {TagOnline} from './tag/Online'
+import {TagCard} from './tag/Art'
+import {Tag} from './tag/Tag'
 import {HockeyCard} from './hockey/Art'
 import {Hockey} from './hockey/Hockey'
 import {OnlineArena} from './hockey/OnlineArena'
@@ -113,6 +116,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
         </span>
       </button>)}
       <HockeyCard disabled={t.busy} open={()=>t.show('hockey')}/>
+      <TagCard disabled={t.busy} open={()=>t.show('tag')}/>
       <JigsawCard disabled={t.busy} open={()=>t.show('jigsaw')}/>
     </section>
     <section className="join-section" aria-label="部屋に参加">
@@ -124,7 +128,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       {t.mj.saved.map(s=><button key={s.id} className="link solo-continue" disabled={t.busy} onClick={()=>t.resumeMahjong(s)}>
         <History size={18}/>麻雀・{modeName[s.mode]}を再開（{s.match.log.steps.length}手）</button>)}
       {t.solos.map(save=><button key={save.pos.kind+(save.coach?'coach':save.practice?'practice':'cpu')} className={'link solo-continue'+(save.coach?' coach-continue':save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.coach?'解説付き練習':save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
-      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{roomTitles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
+      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{roomTitles[t.resume.game.kind]}・{t.resume.game.kind==='tag'?'部屋に戻る':t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
   </main>
@@ -141,7 +145,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const lessons:Partial<Record<NonNullable<Table['panel']>,GameKind>>={
     learn:kind,'pk-learn':'poker','df-learn':'daifugo','mj-learn':'mahjong'
   }
-  if(p==='tutorial'||lessons[p])return <Tutorial initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
+  if(p==='tutorial'||lessons[p])return <Tutorial tag={()=>t.show('tag-learn')} initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
   if(p.startsWith('pk')||p==='help'&&t.pk.active)return <PokerPanels key={p} t={t}/>
   if(p.startsWith('df')||p==='help'&&t.df.active)return <DaifugoPanels key={p} t={t}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
@@ -266,14 +270,16 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
-    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.hockey?
+    {t.tag?<TagOnline key={t.tag.table} initial={t.tag} t={t} friends={friends} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.hockey?
       <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    {t.panel==='hockey'||t.panel==='hockey-cpu'||t.panel==='hockey-learn'?
+    {t.panel==='tag'||t.panel==='tag-cpu'||t.panel==='tag-learn'?
+      <Tag t={t} initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
+      t.panel==='hockey'||t.panel==='hockey-cpu'||t.panel==='hockey-learn'?
       <Hockey t={t} initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
       t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
       <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
-      <p>{t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{t.tag?'部屋を離れてフレンド一覧を開きますか？ 試合中は離れていても時間が進みます。':t.panel?.startsWith('tag')?'フレンド一覧を開くと鬼ごっこを終了します。':t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
     </Modal>}
