@@ -132,7 +132,8 @@ export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Conta
     {selected==='poker'&&<PokerFields disabled={f.busy} mode="friend" settings={poker} change={configurePoker}/>}
     {selected==='daifugo'&&<SetupFields mode="friend" t={t} settings={options} change={configure}/>}
     {selected==='go'&&<Sizes t={t}/>}
-    <small>招待は24時間有効です。{selected==='hockey'?'2人が準備完了を押すと試合が始まります。':'相手が参加すると対局が始まります。'}</small>
+    {selected==='tag'?<small>招待は10分間有効です。待機室でもフレンドを追加して、2〜4人で対戦できます。</small>:
+      <small>招待は24時間有効です。{selected==='hockey'?'2人が準備完了を押すと試合が始まります。':'相手が参加すると対局が始まります。'}</small>}
     <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,selected==='poker'?poker:{...options,rules:t.df.rules})}>
       <Send size={18}/>{selected?roomTitles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
     </button>

@@ -32,7 +32,7 @@ function FriendList({t,friends:f,show,done}:Props&{show:(view:View)=>void;done:(
   }
   async function reply(c:Contact,op:FriendRoomAction){
     if(!c.invite||f.busy)return
-    await t.invited(op,c.invite.id)
+    await t.invited(op,c.invite.id,c.invite.kind)
     void f.refresh()
   }
   const regular=f.items.filter(i=>i.status==='friend'&&!i.invite)
