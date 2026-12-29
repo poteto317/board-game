@@ -219,7 +219,10 @@ export function useTable(externalDialog=false) {
   },[epoch,suspended,invalidate])
   const connect=useCallback((op:'create'|'join'|'read'|'invite'|FriendRoomAction,key:string,fields:Record<string,unknown>&RoomTarget)=>run(async()=>{
     const current=epoch.current
-    const next=await request(op,key,fields)
+    // A completed hockey match may have a large replay. Open the room
+    // first on re-entry, then let its arena retrieve any missing detail.
+    const summary=activeBook()&&['read','join','acceptInvite','openInvite'].includes(op)
+    const next=await request(op,key,summary?{...fields,summary:true}:fields)
     if(epoch.current!==current)return
     if(op==='declineInvite'||op==='cancelInvite'){
       clearRoom(fields)
