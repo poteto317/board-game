@@ -3,8 +3,8 @@ import type {PokerSnapshot} from '../lib/poker/room'
 import type {DaifugoSnapshot} from '../lib/daifugo/room'
 import type {MahjongSnapshot} from '../lib/mahjong/room'
 import type {HockeySnapshot} from '../lib/hockey/room'
-import {activeBook} from '../lib/player/book'
-import {profileHeader} from '../lib/player/identity'
+import {activeBook} from '../lib/player/book.ts'
+import {profileHeader} from '../lib/player/identity.ts'
 
 type State=Snapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot
 export type Connection=State&{token:string}
