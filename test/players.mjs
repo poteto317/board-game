@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {recording} from './hockey-film-fixture.mjs'
 import {storage} from './room-db.mjs'
 import {playerApi} from '../lib/player/api.ts'
 import {actorFor} from '../lib/player/access.ts'
@@ -177,3 +178,40 @@ for(const kind of games){
     }
   })
 }
+
+test('only the authenticated owner can load a single film, lists stay small, and score insertion is atomic',async t=>{
+  const {start,load,save,send}=fixture(t)
+  await start(a)
+  await start(b)
+  const id='f'.repeat(32),result={id,level:'normal',blue:5,red:3,at:789}
+  const score={key:'banbiyori-hockey-v1-'+id,value:JSON.stringify(result),revision:0}
+  const data=recording({extra:72}).data
+  const film={key:'banbiyori-hk-film-v1-'+id,value:JSON.stringify({v:1,result,side:0,data}),revision:0}
+  assert.ok(film.value.length>100000&&film.value.length<200000)
+  const get={op:'hockeyFilm',id}
+  assert.deepEqual((await save(a,film)).saved,[false])
+  assert.deepEqual((await save(a,film,score)).saved,[true,true])
+  assert.deepEqual((await save(a,score,film)).saved,[true,true])
+  const list=await load(a)
+  assert.equal(list.entries.find(e=>e.key===film.key).value,'@')
+  assert.ok(JSON.stringify(list).length<750)
+  assert.deepEqual(list.entries.find(e=>e.key===score.key),{...score,revision:1})
+  assert.equal((await send(b,get)).value,null)
+  assert.equal((await send(a,get)).value,film.value)
+  assert.equal((await send(null,get)).status,401)
+  assert.equal((await send(c,get)).status,403)
+  assert.equal((await send(a,get,{headers:{[profileHeader]:await tag(b)}})).status,403)
+  assert.equal((await send(b,{...get,owner:await tag(a)})).status,400)
+  for(const x of ['','A'.repeat(32),score.key,'../',null,{},[id]]){
+    assert.equal((await send(a,{...get,id:x})).status,400)
+  }
+  const other={...score,value:JSON.stringify({...result,at:790})}
+  assert.deepEqual((await save(b,other)).saved,[true])
+  assert.deepEqual((await save(b,film)).saved,[false])
+  assert.deepEqual((await save(b,film,score)).saved,[false,false])
+  assert.equal((await send(b,get)).value,null)
+  const changed={...film,value:JSON.stringify({v:1,result,side:0,data:recording().data})}
+  assert.deepEqual((await save(a,changed,score)).saved,[false,true])
+  assert.equal((await send(a,get)).value,film.value)
+  assert.equal((await load(a)).entries.length,2)
+})

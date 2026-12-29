@@ -1,3 +1,4 @@
+import {filmPrefix,remoteFilm} from '../hockey/archive.ts'
 import {nameFor,profileHeader,type Entry} from './identity.ts'
 import {actorFor,allowedOrigin,privateReply,problem,readCard,readPayload,type Actor} from './access.ts'
 import {prerequisite,validEntry} from './records.ts'
@@ -16,8 +17,10 @@ async function parse(request:Request){
 
 async function readPage(db:D1Database,owner:string,after:string){
   if(typeof after!=='string'||after.length>96)return problem('invalid',400)
-  const rows=await db.prepare('SELECT key,value,revision FROM player_records WHERE owner=? AND key>? ORDER BY key LIMIT ?')
-    .bind(owner,after,readLimit+1).all<Entry>()
+  // Lists carry only the presence of a replay. Never load a book of full traces.
+  const rows=await db.prepare('SELECT key,CASE WHEN key GLOB ? THEN ? ELSE value END AS value,revision '+
+    'FROM player_records WHERE owner=? AND key>? ORDER BY key LIMIT ?')
+    .bind(filmPrefix+'*',remoteFilm,owner,after,readLimit+1).all<Entry>()
   const entries:Entry[]=[]
   let size=0
   for(const row of rows.results){
@@ -76,7 +79,8 @@ async function update(db:D1Database,actor:Actor,request:Request){
   // comes from the verified request even if the caller sends other IDs.
   if(request.headers.get(profileHeader)!==actor.tag)return problem('changed',403)
   const data=await parse(request)
-  if(!data||Object.keys(data).some(key=>!['op','name','after','entries'].includes(key)))return problem('invalid',400)
+  const fields=data?.op==='hockeyFilm'?['op','id']:['op','name','after','entries']
+  if(!data||Object.keys(data).some(key=>!fields.includes(key)))return problem('invalid',400)
   const {owner,tag}=actor
   if(data.op==='start'||data.op==='rename'){
     const name=nameFor(data.name)
@@ -88,6 +92,12 @@ async function update(db:D1Database,actor:Actor,request:Request){
     return privateReply({tag,profile:{tag,name}})
   }
   if(!await readCard(db,actor))return problem('no_profile',403)
+  if(data.op==='hockeyFilm'){
+    if(typeof data.id!=='string'||!/^[a-f0-9]{32}$/.test(data.id))return problem('invalid',400)
+    const row=await db.prepare('SELECT value FROM player_records WHERE owner=? AND key=?')
+      .bind(owner,filmPrefix+data.id).first<Entry>()
+    return privateReply({value:row?.value??null})
+  }
   if(data.op==='load')return readPage(db,owner,data.after??'')
   if(data.op==='save')return save(db,owner,data.entries)
   return problem('invalid',400)
