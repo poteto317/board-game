@@ -1,3 +1,4 @@
+import {recording} from './hockey-film-fixture.mjs'
 import {friendPanel} from '../app/friendPanel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -271,7 +272,14 @@ test('ホッケーの再戦は別の招待やフレンド解除と重ねられ�
   state.finished={id:'a'.repeat(32),at:Date.now()}
   state.rink.phase='over'
   state.rink.score=[5,4]
+  state.tape=recording({points:[0,1,0,1,0,1,0,1,0]}).tape
   await db.prepare('UPDATE rooms SET state=? WHERE code=?').bind(JSON.stringify(state),r.code).run()
+  for(const [who,op] of [[a,'openInvite'],[b,'acceptInvite']]){
+    const light=await room(who,op,{inviteId:r.invitation.id,hk:1,summary:true})
+    assert.equal(light.filmDeferred,true)
+    assert.equal(light.film,undefined)
+    assert.equal(light.finished.id,state.finished.id)
+  }
   const again=who=>room(who,'rink',{hk:1,code:r.code,table:r.table,move:{round:r.round,run:r.run,type:'again'}})
   assert.deepEqual((await again(a)).votes,[0])
   const other=await room(a,'invite',{friendId,kind:'chess'})
