@@ -133,6 +133,24 @@ async function expiredRoom(a,b){
   console.log('Expired room explains failure, stops retry and returns home PASS')
 }
 
+async function lostExit(a,b){
+  const trace=[]
+  await a.route(api,async route=>{
+    const q=route.request().postDataJSON()
+    if(q.move?.type==='quit'&&!trace.length){
+      const reply=await route.fetch()
+      trace.push([q.move.type,(await reply.json()).status])
+      return route.abort()
+    }
+    if(trace.length)trace.push([q.op])
+    return route.continue()
+  })
+  await quit(a,b)
+  await a.unroute(api)
+  assert.deepEqual(trace,[['quit','closed'],['read']])
+  console.log('Lost quit acknowledgement, recovered closure and returned home PASS')
+}
+
 const progress=new Map()
 function observe(p){
   const data={plays:0,moved:false,goals:0}
@@ -204,7 +222,8 @@ try{
   }
   await press(a,'一時停止')
   await state(b,'paused')
-  await quit(a,b)
+  if(has('exit')&&!remote)await lostExit(a,b)
+  else await quit(a,b)
   console.log('Number, rotation, mutual resume, pause and quit PASS')
   await a.setViewportSize({width:320,height:584})
   const next=await host(a)

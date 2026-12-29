@@ -2,7 +2,7 @@ import {timeout,type RinkMove} from '../../lib/hockey/session'
 import type {Prediction} from '../../lib/hockey/prediction'
 import {activeBook} from '../../lib/player/book'
 import {hockeySeat,type SeatState} from '../../lib/hockey/seat'
-import {afterReply,type Control,type Intent} from './intent'
+import {afterReply,confirmedExit,type Control,type Intent} from './intent'
 import {RoomError,request,type LiveHockey} from '../roomClient'
 
 export type Link=Partial<SeatState>&{
@@ -70,13 +70,13 @@ export function channel(initial:LiveHockey,prediction:Prediction,listener:Listen
       const data=await request(move?'rink':'read',token,{code,table,move},3600)
       if(!valid())return
       if(!('hk' in data))throw new RoomError('missing','対戦中の部屋が変わりました。')
-      const wasOver=!!room.finished
+      const leaving=confirmedExit(pending,room,data)
       pending=afterReply(pending,move,room,data)
       accept(data,performance.now()-start)
       recover=false
       backoff=0
       connection='connected'
-      if(room.status==='closed'&&move?.type==='quit'&&(wasOver||!room.finished)){
+      if(leaving){
         listener.home()
         return
       }

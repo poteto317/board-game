@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {afterReply} from '../app/hockey/intent.ts'
+import {afterReply,confirmedExit} from '../app/hockey/intent.ts'
 
 const before={seat:1,status:'playing',round:2,run:5}
 const command=type=>({type,round:2,run:5})
 const quit=command('quit'),pause=command('pause')
 const stopped={...before,status:'paused',run:6,pausedBy:1}
+
+test('退出を送った世代で終了を読み取れば、途中でも決着後でもホームへ戻る',()=>{
+  const closed={...before,status:'closed'}
+  const finished={id:'record',at:100}
+  assert.equal(confirmedExit(quit,before,closed),true)
+  assert.equal(confirmedExit(quit,{...before,status:'over',finished},{...closed,finished}),true)
+})
+
+test('相手の退出、新たな勝敗、別の試合・再開世代では結果画面を閉じない',()=>{
+  const closed={...before,status:'closed'}
+  assert.equal(confirmedExit(undefined,before,closed),false)
+  assert.equal(confirmedExit(pause,before,closed),false)
+  assert.equal(confirmedExit(quit,before,before),false)
+  assert.equal(confirmedExit(quit,before,{...closed,finished:{id:'new',at:101}}),false)
+  assert.equal(confirmedExit(quit,before,{...closed,round:3}),false)
+  assert.equal(confirmedExit(quit,before,{...closed,run:7}),false)
+})
 
 test('別画面で試合が進んだ後は古い終了要求を再送しない',()=>{
   assert.equal(afterReply(quit,undefined,before,stopped),undefined)
