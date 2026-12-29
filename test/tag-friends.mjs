@@ -191,6 +191,24 @@ test('未回答の期限ぴったりに空席を返し、承諾済みの席は�
   assert.equal((await act(a,host,{type:'start'})).match.runners.length,3)
 })
 
+test('満室でなくても期限で招待候補が戻り、部屋の更新番号が同じまま再招待できる',async t=>{
+  const {a,b,invite,send,info,wait,read,add}=await setup(t)
+  const host=await invite()
+  const query={op:'tagCandidates',code:host.code,table:host.table}
+  const eligible=async()=>(await send(a,query)).contacts.some(c=>c.player.tag===b.tag)
+  wait((await info(b)).expires-Date.now()-1)
+  const before=await read(a,host)
+  assert.equal(before.waiting,1)
+  assert.equal(before.roster.length,1)
+  assert.equal(await eligible(),false)
+  wait(1)
+  const after=await read(a,host)
+  assert.equal(after.version,before.version)
+  assert.equal(after.waiting,0)
+  assert.equal(await eligible(),true)
+  assert.equal((await add(after,0)).waiting,1)
+})
+
 test('別の画面に操作を移した後は元の待機室から招待を消せない',async t=>{
   const {a,b,c,room,invite,act,add,info,answer,read}=await setup(t)
   const first=await invite(),id=(await info(b)).id

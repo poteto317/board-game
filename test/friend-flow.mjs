@@ -293,12 +293,37 @@ async function tagCandidates(){
   assert.equal(await candidates.count(),2)
   await candidates.filter({hasText:same}).locator('button').click()
   await visible(a,'.tg-pending',same)
+  // A deadline frees the seat without changing the revision. Use the
+  // recipient's decline to advance the real Worker immediately and expose
+  // the post-decline revision for both reads (no ten-minute wall clock).
+  let before,after
+  const expiry=async route=>{
+    if(route.request().postDataJSON().op!=='read')return route.fallback()
+    const response=await route.fetch(),room=await response.json()
+    if(room.waiting===1){room.version++;before=room.version}
+    else after=room.version
+    await route.fulfill({response,json:room})
+  }
+  await a.route('**/api/room',expiry)
+  await a.waitForResponse(r=>r.url()===url+'api/room'&&before!==undefined)
+  await ready(b,'tag')
+  await click(a,'.tg-add')
+  await visible(a,'.tg-invite .tg-person',other)
+  assert.equal(await candidates.count(),1)
+  await click(b,'.decline-invite')
+  await a.locator('.tg-pending').waitFor({state:'detached'})
+  assert.equal(after,before)
+  await a.unroute('**/api/room',expiry)
+  const again=candidates.filter({hasText:same})
+  await again.waitFor({timeout:8000})
+  await again.locator('button').click()
+  await visible(a,'.tg-pending',same)
   await click(a,'.tg-pending .link')
   await a.locator('.tg-pending').waitFor({state:'detached'})
   await click(a,'.tg-leave')
   await click(a,'.tg-confirm .danger')
   await open(a,'.game-card.tag')
-  console.log('Same-name member by code excluded, still-eligible friend visible, departed friend invited and revoked PASS')
+  console.log('Same-name member by code excluded, still-eligible friend visible, re-invited at unchanged revision and revoked PASS')
 }
 
 async function tag(){
