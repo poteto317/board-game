@@ -116,7 +116,7 @@ export function painter(el:HTMLCanvasElement){
     }
     c.restore()
   }
-  function draw(f:Field,seconds:number,motion:boolean){
+  function draw(f:Field,seconds:number,motion:boolean,overlay?:(c:Pen)=>void){
     c.save();c.resetTransform();c.drawImage(surface,0,0);c.restore()
     const p=f.puck
     if(motion)effects(p,seconds)
@@ -124,6 +124,7 @@ export function painter(el:HTMLCanvasElement){
     mark(c,pads[0],f.pads[0],padR)
     if(!f.solo)mark(c,pads[1],f.pads[1],padR)
     mark(c,gold,p,puckR)
+    overlay?.(c)
   }
   return {resize,flash,draw,clear}
 }
