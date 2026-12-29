@@ -5,6 +5,7 @@ import type {Options as PkOptions} from '../lib/poker/room'
 import {SetupFields} from './daifugo/Setup'
 import type {Options} from '../lib/daifugo/room'
 import {formats,type Format} from '../lib/mahjong/model'
+import {roomTitles} from '../lib/roomKinds'
 import {allGames,titles,type GameKind} from '../lib/game'
 import {tagText,type Player} from '../lib/player/identity'
 import {normalizeTag,type Contact,type Invitation} from '../lib/friends/types'
@@ -22,7 +23,7 @@ export function FriendButton({t,friends}:{t:Table;friends:Friends}){
   </button>
 }
 
-export const gameLabel=(i:Invitation)=>titles[i.kind]+(i.size?' '+i.size+'路':'')
+export const gameLabel=(i:Invitation)=>roomTitles[i.kind]+(i.size?' '+i.size+'路':'')
 export function FriendNews({t,friends:f}:Props){
   const first=f.highlight
   if(!first||f.offline)return null

@@ -1,11 +1,12 @@
-import type {Action,GameKind} from './game.ts'
+import type {Action} from './game.ts'
+import type {RoomKind} from './roomKinds.ts'
 import type {GoSize} from './go.ts'
 import type {Level} from './cpu/level.ts'
 import type {Format} from './mahjong/model.ts'
 
 export type Row = {friendship:string|null,invitation:string|null,code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
-export type Command = { friendId?:string, inviteId?:string, op:string, code:string, token:string, kind:GameKind, version:number, action:Action, size?:GoSize, edition?:number,
-  pk?:number, variant?:unknown, df?:number, count?:number, rules?:unknown, move?:unknown, mj?:number, people?:number, level?:Level, format?:Format, key?:string, table?:string }
+export type Command = { friendId?:string, inviteId?:string, op:string, code:string, token:string, kind:RoomKind, version:number, action:Action, size?:GoSize, edition?:number,
+  hk?:number, pk?:number, variant?:unknown, df?:number, count?:number, rules?:unknown, move?:unknown, mj?:number, people?:number, level?:Level, format?:Format, key?:string, table?:string }
 export const duration=24*60*60*1000
 const messages={
   notFriends:'フレンド登録が必要です。一覧を更新してください。',

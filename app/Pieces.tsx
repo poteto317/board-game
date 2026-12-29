@@ -1,7 +1,8 @@
 import {PokerArt} from './poker/Art'
 import {CardArt} from './daifugo/Cards'
 import {MahjongArt} from './mahjong/Tile'
-import type {GameKind} from '../lib/game'
+import type {RoomKind} from '../lib/roomKinds'
+import {HockeyArt} from './hockey/Art'
 
 export {pieceNames} from '../lib/notation'
 
@@ -22,7 +23,8 @@ export function Chessman({piece}:{piece:string}){
   </svg>
 }
 
-export function Art({kind}:{kind:GameKind}) {
+export function Art({kind}:{kind:RoomKind}) {
+  if(kind==='hockey')return <HockeyArt/>
   return <span className={'cover '+kind} aria-hidden="true">
     {kind==='poker'?<PokerArt/>:kind==='daifugo'?<CardArt/>:kind==='mahjong'?<MahjongArt/>:<img draggable="false" alt="" src={'/'+kind+'.webp'} width="900" height="675"/>}
     <svg className="glint" viewBox="0 0 89 78" fill="white">
