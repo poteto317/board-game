@@ -3,6 +3,8 @@ import {isPlayer,type Player} from '../player/identity.ts'
 import {normalizeTag,validId} from './types.ts'
 import {addRequest,changeRelation,contacts,withinLimit} from './store.ts'
 
+import {tagCandidates} from '../tag/candidates.ts'
+import {validKey} from '../tag/session.ts'
 import type {Notify} from '../push/types.ts'
 
 const maxBytes=1024
@@ -19,6 +21,12 @@ export async function friendsApi(request:Request,db:D1Database|undefined,user:{u
     if(!data||typeof data!=='object'||Array.isArray(data))return problem('invalid',400)
     const {op,id}=data
     const {tag}=actor
+    if(op==='tagCandidates'){
+      if(Object.keys(data).some(k=>k!=='op'&&k!=='table'&&k!=='code')||
+        typeof data.code!=='string'||!/^\d{6}$/.test(data.code)||!validKey(data.table))return problem('invalid',400)
+      const list=await tagCandidates(db,actor,data.code,data.table,Date.now())
+      return list?privateReply({contacts:list}):problem('stale',409)
+    }
     if(Object.keys(data).some(k=>k!=='op'&&k!=='tag'&&k!=='id'))return problem('invalid',400)
     if(op==='list')return privateReply({contacts:await contacts(db,tag,Date.now())})
     if(op==='find'||op==='request'){

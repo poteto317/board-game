@@ -1,9 +1,13 @@
 import type {Notify} from './push/types.ts'
-import {friend,ongoing,withinLimit} from './friends/store.ts'
+import {available,pairArgs} from './friends/active.ts'
+import {friend,withinLimit} from './friends/store.ts'
 import {validId} from './friends/types.ts'
 import {authorize,type Actor} from './player/access.ts'
 import {profileHeader,type Player} from './player/identity.ts'
 import {duration,failure,reply,type Row,type Command} from './roomHttp.ts'
+import {answerOffer} from './tag/answers.ts'
+import {newTagRoom,tagRequest} from './tag/room.ts'
+import type {TagRoom} from './tag/session.ts'
 import {createHockey,hockeyRequest,hockeySnapshot,type HockeyRoom} from './hockey/room.ts'
 import {createPoker,joinPoker,pokerSnapshot,pokerRequest,type PokerRoom} from './poker/room.ts'
 import {createDaifugo,joinDaifugo,daifugoRequest,daifugoSnapshot,type DaifugoRoom} from './daifugo/room.ts'
@@ -40,7 +44,8 @@ function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
 async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Player,now:number){
   const row=await db.prepare('SELECT * FROM rooms WHERE invitation=? AND expires>?')
     .bind(cmd.inviteId,now).first<Row>()
-  if(!row||!row.friendship)return failure('inviteGone',404)
+  if(!row)return answerOffer(db,cmd,id,profile,now)
+  if(!row.friendship)return failure('inviteGone',404)
   const state:RoomState=JSON.parse(row.state)
   if('hk' in state?cmd.hk!==1:'pk' in state?cmd.pk!==1:'df' in state?cmd.df!==1:'participants' in state&&cmd.mj!==1)return failure('update',409)
   const host=row.host===id,recipient=state.invited?.tag===profile.tag
@@ -96,7 +101,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
   if(cmd.op==='create'||cmd.op==='invite'){
-    if(cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
+    if(cmd.kind!=='tag'&&cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
     if(cmd.kind==='hockey'&&cmd.hk!==1||cmd.kind==='poker'&&cmd.pk!==1||cmd.kind==='daifugo'&&cmd.df!==1||cmd.kind==='mahjong'&&cmd.mj!==1)return failure('update',409)
     let invited:Player|undefined
     if(cmd.op==='invite'){
@@ -109,6 +114,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
       db.prepare('DELETE FROM rooms WHERE expires <= ?').bind(now),
       db.prepare('DELETE FROM usage WHERE expires <= ?').bind(now)
     ])
+    if(cmd.kind==='tag')return newTagRoom(db,cmd,id,profile,now,invited,notify)
     const state:RoomState|null=cmd.kind==='hockey'?createHockey(profile,invited):
       cmd.kind==='poker'?createPoker(cmd,id,profile,invited):
       cmd.kind==='daifugo'?createDaifugo(cmd,id,profile,invited):
@@ -124,8 +130,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
         await db.prepare(`INSERT OR IGNORE INTO rooms (code,host,state,revision,expires,friendship,invitation)
           SELECT ?,?,?,0,?,id,? FROM friendships
           WHERE id=? AND accepted=1 AND (a=? OR b=?)
-          AND NOT EXISTS (SELECT 1 FROM rooms WHERE friendship=? AND expires>? AND ${ongoing}) RETURNING *`)
-          .bind(code,id,encoded,now+duration,crypto.randomUUID(),cmd.friendId,profile.tag,profile.tag,cmd.friendId,now).first<Row>():
+          AND ${available} RETURNING *`)
+          .bind(code,id,encoded,now+duration,crypto.randomUUID(),cmd.friendId,profile.tag,profile.tag,...pairArgs(cmd.friendId!,now)).first<Row>():
         await db.prepare('INSERT OR IGNORE INTO rooms (code,host,state,revision,expires) VALUES (?,?,?,0,?) RETURNING *')
           .bind(code,id,encoded,now+duration).first<Row>()
       if(row){
@@ -146,7 +152,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   if(typeof cmd.code!=='string'||!/^\d{6}$/.test(cmd.code))return failure('invalid')
   const row=await db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?').bind(cmd.code,now).first<Row>()
   if(!row)return failure('missing',404)
-  const state:RoomState=JSON.parse(row.state)
+  const state:RoomState|TagRoom=JSON.parse(row.state)
+  if('tg' in state)return tagRequest(db,row,state,cmd,id,profile,now,notify)
   if('hk' in state)return hockeyRequest(db,row,state,cmd,id,profile,now)
   if('pk' in state)return pokerRequest(db,row,state,cmd,id,profile,now)
   if('df' in state)return daifugoRequest(db,row,state,cmd,id,profile,now)
@@ -200,10 +207,10 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   // invitation is pending, or create another round after removal.
   const privateRematch=cmd.op==='rematch'&&row.friendship
   const guard=privateRematch?` AND EXISTS (SELECT 1 FROM friendships WHERE id=? AND accepted=1)
-    AND NOT EXISTS (SELECT 1 FROM rooms WHERE friendship=? AND code<>? AND expires>? AND ${ongoing})`:''
+    AND ${available}`:''
   const updated=await db.prepare('UPDATE rooms SET state=?,revision=revision+1,expires=? WHERE code=? AND host=? AND guest=? AND revision=?'+guard+' RETURNING *')
     .bind(JSON.stringify(state),now+duration,row.code,row.host,row.guest,row.revision,
-      ...privateRematch?[row.friendship,row.friendship,row.code,now]:[]).first<Row>()
+      ...privateRematch?[row.friendship,...pairArgs(row.friendship!,now,row.code)]:[]).first<Row>()
   if(!updated&&privateRematch&&await db.prepare('SELECT 1 FROM rooms WHERE code=? AND revision=?').bind(row.code,row.revision).first())
     return failure('noRematch',409)
   return updated?reply(snapshot(updated,state,id)):failure('conflict',409)
