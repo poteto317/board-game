@@ -8,25 +8,25 @@ import {tagCandidates} from '../useFriends'
 type Props={
   tag:string;room:LiveTag;disabled:boolean;send:(id:string)=>void;close:()=>void
 }
-type Result={version:number;items?:Contact[]}
+type Result={version:number;waiting:number;items?:Contact[]}
 
 export function Invite({tag,room,disabled,send,close}:Props){
-  const {code,table,version}=room
-  const full=room.waiting+room.roster.length>=4
+  const {code,table,version,waiting}=room
+  const full=waiting+room.roster.length>=4
   const [result,set]=useState<Result>()
   const [retry,refresh]=useState(0)
-  // Only the open dialog needs this filtered list. A simultaneous join or
-  // departure invalidates it, even when both players have the same name.
+  // Joins and departures change the revision. A pending invitation can
+  // expire just by the clock advancing, without a write to the room.
   useEffect(()=>{
     if(full)return
     let active=true
     tagCandidates(tag,code,table).then(items=>{
-      if(active)set({version,items})
-    }).catch(()=>{if(active)set({version})})
+      if(active)set({version,waiting,items})
+    }).catch(()=>{if(active)set({version,waiting})})
     return ()=>{active=false}
-  },[tag,code,table,version,full,retry])
+  },[tag,code,table,version,waiting,full,retry])
   return <Modal className="tg-invite" title="フレンドを招待" close={close}>
-    {full?<p>空きがありません。</p>:result?.version!==version?<p>一覧を確認中…</p>:
+    {full?<p>空きがありません。</p>:result?.version!==version||result.waiting!==waiting?<p>一覧を確認中…</p>:
       !result.items?<button className="sub" onClick={()=>{set(undefined);refresh(n=>n+1)}}>再読み込み</button>:
       !result.items.length?<p>今招待できるフレンドはいません。</p>:
       <><p>招待の有効時間は10分です。返事が届くまで1人分の空きを確保します。</p>
