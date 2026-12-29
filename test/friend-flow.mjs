@@ -210,6 +210,23 @@ async function hockeyTransfer(){
   console.log('Changed session hidden. Original participant rejoined same rink PASS')
 }
 
+async function replayHockey(p,score){
+  await click(p,'.past-game.hockey .hk-past-tools button')
+  const d=p.locator('dialog.hk-replay[open]')
+  const bar=d.getByRole('slider',{name:'再生位置'})
+  await bar.waitFor()
+  await bar.press('End')
+  const result=await d.locator('.hk-tally b').allTextContents()
+  assert.deepEqual(result,score.map(String))
+  const max=Number(await bar.getAttribute('max'))
+  await bar.press('ArrowLeft')
+  assert.equal(await bar.inputValue(),String(max-1))
+  await d.locator('.hk-scene').first().click()
+  assert.ok(Number(await bar.inputValue())<max)
+  await click(p,'.hk-replay [aria-label="閉じる"]')
+  assert.equal(await p.locator('.past-game.hockey').count(),1)
+}
+
 async function hockeyRematch(){
   const [a,b]=await Promise.all([device(alice),device(bob,375)])
   await Promise.all([signup(a),signup(b)])
@@ -220,7 +237,7 @@ async function hockeyRematch(){
   await b.locator('.join-form input').fill(number)
   await click(b,'.join-form button')
   await handshake(a,b)
-  await finishMatch(a,b)
+  const scores=await finishMatch(a,b)
   for(const p of [a,b])await visible(p,'.hk-save','成績とリプレイを保存しました')
   await press(b,'もう一度対戦')
   await visible(b,'.hk-actions','相手の返事を待っています')
@@ -232,6 +249,7 @@ async function hockeyRematch(){
     await click(p,'.result-game.hockey')
     await click(p,'.result-modes [data-mode=online]')
     await open(p,'.past-game.hockey')
+    await replayHockey(p,scores[p===a?0:1])
     assert.equal(await p.locator('.past-game.hockey').count(),1)
   }
   console.log('Member room number rematch after a lost reply PASS')
@@ -275,6 +293,7 @@ async function hockey(){
     assert.equal(await p.locator('.past-game.hockey').count(),0)
     await click(p,'.result-modes [data-mode=online]')
     await visible(p,'.past-game.hockey','あなた '+blue+' 対 '+red+' 相手')
+    await replayHockey(p,[blue,red])
     assert.equal(await p.locator('.past-game.hockey').count(),1)
   }
   console.log('Friend hockey, decline, cancel, join, reload and online results PASS')
