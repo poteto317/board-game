@@ -1,3 +1,4 @@
+import {liveOffers,ongoing} from './active.ts'
 import {isPlayer,type Player} from '../player/identity.ts'
 import type {Contact,Invitation} from './types.ts'
 
@@ -6,8 +7,6 @@ type Row={
   invitation:string|null; paired:number; inviter:string|null; kind:Invitation['kind']
   size:Invitation['size']|null; expires:number
 }
-
-export const ongoing="json_extract(state,'$.game.outcome') IS NULL"
 
 // Only a member sees the relationship, and only the other person's public
 // name and tag cross the network. Room codes are never used as invitations.
@@ -32,6 +31,20 @@ export async function contacts(db:D1Database,tag:string,now:number){
       status:row.paired?'playing':row.inviter===tag?'sent':'received',
     }
     result.set(row.id,item)
+  }
+  if(result.size){
+    const offers=await db.prepare(`SELECT json_extract(o.value,'$.friend') AS friend,
+      json_extract(o.value,'$.id') AS id,json_extract(o.value,'$.accepted') AS accepted,
+      json_extract(o.value,'$.to.tag') AS recipient,
+      json_extract(o.value,'$.expires') AS deadline,r.expires
+      FROM ${liveOffers} AND
+      (json_extract(o.value,'$.to.tag')=? OR json_extract(r.state,'$.members[0].profile.tag')=?)`)
+      .bind(now,now,now,tag,tag).all<{friend:string;id:string;accepted:number;recipient:string;deadline:number;expires:number}>()
+    for(const offer of offers.results){
+      const item=result.get(offer.friend)
+      if(item?.status==='friend')item.invite={id:offer.id,kind:'tag',expires:offer.accepted?offer.expires:offer.deadline,
+        status:offer.accepted?'playing':tag===offer.recipient?'received':'sent'}
+    }
   }
   return [...result.values()]
 }
@@ -71,13 +84,19 @@ export async function changeRelation(db:D1Database,tag:string,id:string,op:strin
   const member='id=? AND (a=? OR b=?)'
   if(op==='remove'){
     // Cancel outstanding invitations in the same D1 transaction. A match
-    // that already started remains playable by its original two players.
+    // that already started remains playable by its original players.
     const where=member+' AND accepted=1'
+    const pending=`SELECT o.key FROM json_each(rooms.state,'$.offers') o
+      WHERE json_extract(o.value,'$.friend')=? AND json_extract(o.value,'$.accepted')=0`
     const result=await db.batch([
+      db.prepare(`UPDATE rooms SET state=json_remove(state,'$.offers['||(${pending})||']'),revision=revision+1,
+          friendship=CASE WHEN json_array_length(state,'$.offers')=1 THEN 'tag-no-offers' ELSE 'tag' END
+        WHERE friendship='tag' AND EXISTS (${pending}) AND EXISTS (SELECT 1 FROM friendships WHERE ${where})`)
+        .bind(id,id,id,tag,tag),
       db.prepare('DELETE FROM rooms WHERE guest IS NULL AND friendship IN (SELECT id FROM friendships WHERE '+where+')').bind(id,tag,tag),
       db.prepare('DELETE FROM friendships WHERE '+where).bind(id,tag,tag),
     ])
-    return result[1].meta.changes===1
+    return result[2].meta.changes===1
   }
   const sql=(op==='accept'?'UPDATE friendships SET accepted=1':'DELETE FROM friendships')+
     ' WHERE '+member+' AND accepted=0 AND '+(op==='withdraw'?'sender=?':'sender<>?')

@@ -16,7 +16,7 @@ export type Contact={
   invite?:Invitation
 }
 export type FriendAction='accept'|'decline'|'withdraw'|'remove'
-export type FriendCommand={op:'list'}|{op:'find'|'request';tag:string}|{op:FriendAction;id:string}
+export type FriendCommand={op:'list'}|{op:'tagCandidates';code:string;table:string}|{op:'find'|'request';tag:string}|{op:FriendAction;id:string}
 export type FriendRoomAction='openInvite'|'acceptInvite'|'declineInvite'|'cancelInvite'
 
 export function normalizeTag(value:unknown){
