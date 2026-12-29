@@ -26,8 +26,8 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
     .bind(key,now+120000).first<{count:number}>()
   return result && result.count<=(op==='create'?16:48)
 }
-function snapshot(row:Row,state:RoomState,identity:string){
-  if('hk' in state)return hockeySnapshot(row,state,identity,Date.now())
+function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
+  if('hk' in state)return hockeySnapshot(row,state,identity,Date.now(),cmd)
   if('pk' in state)return pokerSnapshot(row,state,identity)
   if('df' in state)return daifugoSnapshot(row,state,identity)
   if('participants' in state)return mahjongSnapshot(row,state,identity)
@@ -45,11 +45,11 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
   if('hk' in state?cmd.hk!==1:'pk' in state?cmd.pk!==1:'df' in state?cmd.df!==1:'participants' in state&&cmd.mj!==1)return failure('update',409)
   const host=row.host===id,recipient=state.invited?.tag===profile.tag
   if(cmd.op==='openInvite'){
-    return host||row.guest===id?reply(snapshot(row,state,id)):failure('denied',403)
+    return host||row.guest===id?reply(snapshot(row,state,id,cmd)):failure('denied',403)
   }
   if(cmd.op==='cancelInvite'?!host:!recipient)return failure('denied',403)
   if(row.guest){
-    if(cmd.op==='acceptInvite'&&row.guest===id)return reply(snapshot(row,state,id))
+    if(cmd.op==='acceptInvite'&&row.guest===id)return reply(snapshot(row,state,id,cmd))
     return failure('conflict',409)
   }
   if(cmd.op!=='acceptInvite'){
@@ -69,7 +69,7 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
     AND EXISTS (SELECT 1 FROM friendships WHERE id=rooms.friendship AND accepted=1 AND a=? AND b=?)
     RETURNING *`)
     .bind(id,JSON.stringify(state),now+duration,row.invitation,row.revision,now,a,b).first<Row>()
-  return joined?reply(snapshot(joined,state,id)):failure('inviteGone',409)
+  return joined?reply(snapshot(joined,state,id,cmd)):failure('inviteGone',409)
 }
 
 async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Notify) {

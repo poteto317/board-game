@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {storage} from './room-db.mjs'
+import {createHockey,updateHockey} from '../lib/hockey/session.ts'
 import {roomApi} from '../lib/rooms.ts'
 
 function setup(t){
@@ -188,6 +189,7 @@ test('最終得点・時刻・結果IDは一度だけ確定。投票が揃うま
   const {start,play,move,read,elapse,db}=setup(t)
   const r=await start()
   const stored=JSON.parse((await db.prepare('SELECT state FROM rooms WHERE code=?').bind(r.code).first()).state)
+  assert.equal(stored.tape,undefined,'two guests must not record')
   Object.assign(stored.rink,{phase:'play',score:[3,4]})
   Object.assign(stored.rink.field.puck,{y:918,vy:900})
   await db.prepare('UPDATE rooms SET state=? WHERE code=?').bind(JSON.stringify(stored),r.code).run()
@@ -195,6 +197,7 @@ test('最終得点・時刻・結果IDは一度だけ確定。投票が揃うま
   await play(0,r,0,batch())
   const end=await play(1,r,0,batch())
   assert.equal(end.status,'over')
+  assert.equal(end.film,undefined)
   assert.deepEqual(end.rink.score,[3,5])
   assert.equal(end.game.outcome.winner,1)
   assert.match(end.finished.id,/^[0-9a-f]{32}$/)
@@ -248,4 +251,18 @@ test('入力が来ない席の空送信や重複だけではタイムアウト�
   assert.equal(paused.reason,'offline')
   assert.equal(paused.ack,6)
   assert.equal(paused.frame,6)
+})
+
+test('旧版で始めた試合の途中から偽のリプレイを作らない',()=>{
+  const game=createHockey({name:'会員',tag:'A'.repeat(10)})
+  Object.assign(game,{status:'paused',run:2,frame:201})
+  const move={type:'ready',round:1,run:2}
+  updateHockey(game,0,move,100)
+  updateHockey(game,1,move,150)
+  assert.equal(game.status,'playing')
+  assert.equal(game.tape,undefined)
+  const play={type:'play',round:1,run:game.run,start:201,samples:batch()}
+  for(const seat of [0,1])updateHockey(game,seat,play,500)
+  assert.equal(game.frame,207)
+  assert.equal(game.tape,undefined)
 })

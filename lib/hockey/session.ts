@@ -1,6 +1,7 @@
 import type {Player} from '../player/identity.ts'
 import {newResultId,type Finish} from '../results.ts'
 import {H,W,type Side} from './physics.ts'
+import {capture,newTape,type Tape} from './tape.ts'
 import {advance,fps,newRink,windowSize,type Rink,type Sample} from './sync.ts'
 
 export type RinkAction='watch'|'ready'|'pause'|'again'|'quit'
@@ -18,6 +19,7 @@ type Round={
   reason?:'manual'|'offline'
   pausedBy?:Side
   finished?:Finish
+  tape?:Tape
   rink:Rink
   frame:number
 }
@@ -84,6 +86,10 @@ function ready(r:HockeyRoom,seat:Side,now:number){
   r.seen[seat]=now
   if(!r.ready.includes(seat))r.ready.push(seat)
   if(r.ready.length<2)return
+  if(!r.run&&!r.frame&&(r.hostPlayer||r.guestPlayer)){
+    r.tape=newTape()
+    capture(r.tape,0,r.rink)
+  }
   // Give both players time to return to their pads after a manual pause.
   r.startAt=now+(r.rink.phase==='play'?1200:0)
   r.startFrame=r.frame
@@ -112,6 +118,7 @@ function play(r:HockeyRoom,seat:Side,now:number,start:number,samples:Sample[]){
   for(let i=0;i<count;i++){
     advance(r.rink,a[i],b[i])
     r.frame++
+    if(r.tape)capture(r.tape,r.frame,r.rink)
     if(r.rink.phase==='over'){
       r.game.outcome={winner:r.rink.scorer!,reason:'5点先取'}
       r.finished={id:newResultId(),at:now}
@@ -131,6 +138,7 @@ export function updateHockey(r:HockeyRoom,seat:Side,m:RinkMove,now:number):'writ
   if(m.type==='quit'){
     if(r.status==='closed')return 'read'
     r.status='closed'
+    if(!r.finished)delete r.tape
     r.game.outcome??={winner:null,reason:'途中終了'}
     r.votes=[]
     r.ready=[]
@@ -154,6 +162,7 @@ export function updateHockey(r:HockeyRoom,seat:Side,m:RinkMove,now:number):'writ
     if(r.votes.length===2){
       Object.assign(r,fresh(r.round+1))
       delete r.finished
+      delete r.tape
     }
     return 'write'
   }

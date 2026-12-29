@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {timeline} from '../lib/hockey/timeline.ts'
 import {recording} from './hockey-film-fixture.mjs'
 import {storage} from './room-db.mjs'
 import {playerApi} from '../lib/player/api.ts'
@@ -37,7 +38,7 @@ function fixture(t){
   const load=(u,after)=>send(u,{op:'load',after})
   const save=(u,...entries)=>send(u,{op:'save',entries})
   const room=(u,op,fields={},headers)=>send(u,{op,edition:2,...fields},{room:true,headers})
-  return {send,start,load,save,room}
+  return {send,start,load,save,room,db}
 }
 test('Rejected saves finish the request body without using its data or changing any record',async t=>{
   const db=storage()
@@ -215,3 +216,78 @@ test('only the authenticated owner can load a single film, lists stay small, and
   assert.equal((await send(a,get)).value,film.value)
   assert.equal((await load(a)).entries.length,2)
 })
+
+for(const mixed of [false,true]){
+  test('only members receive an authoritative completed hockey trace, mixed='+mixed,async t=>{
+    const {room,start,db}=fixture(t)
+    let now=1800000000000
+    t.mock.method(Date,'now',()=>now)
+    await start(a)
+    await start(b)
+    const host=await room(a,'create',{kind:'hockey',hk:1})
+    const {code,table}=host
+    const request=async(seat,op,extra={})=>{
+      const who=seat===0?a:mixed?null:b
+      const reply=await room(who,op,{code,table,hk:1,...(who?{}:{token:'2'.repeat(48)}),...extra})
+      assert.equal(reply.hk,1,JSON.stringify(reply.error))
+      assert.ok(!('tape' in reply))
+      return reply
+    }
+    const stored=async()=>JSON.parse((await db.prepare('SELECT state FROM rooms WHERE code=?').bind(code).first()).state)
+    let live=await request(1,'join')
+    const action=(seat,type,fields={})=>request(seat,'rink',{move:{type,round:live.round,run:live.run,...fields}})
+    const ready=async()=>{
+      await action(0,'ready')
+      live=await action(1,'ready')
+    }
+    await ready()
+    for(let i=0;i<240&&live.frame!==undefined&&live.finished===undefined;i++){
+      assert.equal(live.film,undefined)
+      const fields={start:live.frame,samples:Array(54).fill([58,790])}
+      now+=1800
+      await action(1,'play',fields)
+      if(i===1)await action(1,'play',fields)
+      live=await action(0,'play',fields)
+      if(i===2){
+        const tape=(await stored()).tape
+        assert.ok(tape?.data)
+        live=await action(1,'pause')
+        now+=10000
+        assert.deepEqual((await stored()).tape,tape)
+        await ready()
+      }
+    }
+    assert.ok(live.finished)
+    const blue=timeline(live.film,0)
+    assert.ok(blue)
+    assert.equal(blue.duration,live.frame)
+    assert.deepEqual(blue.frames.at(-1).score,live.rink.score)
+    assert.equal((await request(0,'read')).film,live.film)
+    assert.equal((await request(0,'read',{known:live.finished.id})).film,undefined)
+    const light=await request(0,'read',{summary:true})
+    assert.equal(light.film,undefined)
+    assert.equal(light.filmDeferred,true)
+    const joined=await request(0,'join',{summary:true})
+    assert.equal(joined.filmDeferred,true)
+    assert.equal(joined.film,undefined)
+    assert.deepEqual(light.finished,live.finished)
+    assert.equal((await request(1,'read',{summary:true})).filmDeferred,mixed?undefined:true)
+    const other=await request(1,'read')
+    if(mixed)assert.equal(other.film,undefined)
+    else{
+      assert.equal(other.film,live.film)
+      assert.deepEqual(timeline(other.film,1).frames.at(-1).score,live.rink.score.slice().reverse())
+    }
+    assert.equal((await room(null,'read',{code,table,hk:1,token:'3'.repeat(48)})).error,'denied')
+    await action(1,'again')
+    live=await action(0,'again')
+    assert.equal(live.frame,0)
+    assert.equal(live.film,undefined)
+    assert.equal((await stored()).tape,undefined)
+    await ready()
+    assert.equal((await stored()).tape.data.length,15)
+    live=await action(0,'quit')
+    assert.equal((await stored()).tape,undefined)
+    assert.equal(live.film,undefined)
+  })
+}

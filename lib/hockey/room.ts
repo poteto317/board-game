@@ -7,13 +7,19 @@ import {elapsed,interrupted,updateHockey,validMove,type HockeyRoom} from './sess
 export {createHockey,type HockeyRoom} from './session.ts'
 export type HockeySnapshot=ReturnType<typeof hockeySnapshot>
 
-export function hockeySnapshot(row:Row,r:HockeyRoom,id:string,now:number){
+export function hockeySnapshot(row:Row,r:HockeyRoom,id:string,now:number,cmd?:Pick<Command,'known'|'summary'>){
   const seat:Side=row.host===id?0:1
   const invitation=row.invitation&&r.invited?{id:row.invitation,to:r.invited}:undefined
   const {hk,table,game,round,run,status,reason,pausedBy,ready,votes,finished,rink,frame}=r
+  const owner=(row.host===id||row.guest===id)&&id.startsWith('member:')
+  const recording:{film?:string;filmDeferred?:boolean}={}
+  if(owner&&finished&&finished.id!==cmd?.known&&r.tape?.data){
+    if(cmd?.summary===true)recording.filmDeferred=true
+    else recording.film=r.tape.data
+  }
   return {hk,code:row.code,table,seat,version:row.revision,expires:row.expires,paired:!!row.guest,
     opponent:seat?r.hostPlayer:r.guestPlayer,invitation,game,round,run,status,reason,pausedBy,ready,votes,
-    finished,rink,frame,ack:frame+r.queue[seat].length,elapsed:elapsed(r,now)}
+    finished,...recording,rink,frame,ack:frame+r.queue[seat].length,elapsed:elapsed(r,now)}
 }
 
 async function cancel(db:D1Database,row:Row,table:string,now:number){
@@ -33,7 +39,7 @@ export async function hockeyRequest(db:D1Database,row:Row,r:HockeyRoom,cmd:Comma
     if(row.guest)return failure('full',409)
     r.guestPlayer=profile
     const joined=await commitRoom(db,row,r,id,now)
-    return joined?reply(hockeySnapshot(joined,r,id,now)):failure('full',409)
+    return joined?reply(hockeySnapshot(joined,r,id,now,cmd)):failure('full',409)
   }
   if(cmd.op==='cancel')return cancel(db,row,r.table,now)
   const read=cmd.op==='join'||cmd.op==='read'
@@ -43,17 +49,17 @@ export async function hockeyRequest(db:D1Database,row:Row,r:HockeyRoom,cmd:Comma
   for(let i=0;i<4;i++){
     let rematch=false
     if(read){
-      if(!interrupted(r,now))return reply(hockeySnapshot(row,r,id,now))
+      if(!interrupted(r,now))return reply(hockeySnapshot(row,r,id,now,cmd))
     }else{
       if(!row.guest)return failure('conflict',409)
       if(!validMove(move))return failure('invalid')
       const result=updateHockey(r,seat,move,now)
       if(result==='conflict')return failure('conflict',409)
-      if(result==='read')return reply(hockeySnapshot(row,r,id,now))
+      if(result==='read')return reply(hockeySnapshot(row,r,id,now,cmd))
       rematch=move.type==='again'&&!!row.friendship
     }
     const updated=await commitRoom(db,row,r,row.guest,now,rematch)
-    if(updated)return reply(hockeySnapshot(updated,r,id,now))
+    if(updated)return reply(hockeySnapshot(updated,r,id,now,cmd))
     // Simultaneous inputs legitimately race. Reapply to the latest checkpoint
     // only while both seat identities and the original table still match.
     now=Date.now()
