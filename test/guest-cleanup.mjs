@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {guestRecordKey,clearGuestRecords} from '../lib/player/guestCleanup.ts'
 
-const rows=['seat-000012','banbiyori-seat-v1','banbiyori-local-v1',
+const rows=['banbiyori-hockey-v1-old','banbiyori-hk-film-v1-old','seat-000012','banbiyori-seat-v1','banbiyori-local-v1',
   'banbiyori-result-v1-incomplete','banbiyori-drill-v1-invalid',
   'banbiyori-drill-stats-v1-1','banbiyori-drill-seat-v1-x','banbiyori-drill-daily-v1-last',
   ...['reversi','chess','gomoku','go','shogi'].flatMap(k=>
