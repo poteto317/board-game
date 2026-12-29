@@ -35,6 +35,7 @@ import {DaifugoPanels} from './daifugo/Setup'
 import {DaifugoTable} from './daifugo/Table'
 import {HockeyCard} from './hockey/Art'
 import {Hockey} from './hockey/Hockey'
+import {roomTitles} from '../lib/roomKinds'
 import {Jigsaw,JigsawCard} from './jigsaw/Jigsaw'
 
 type Table=ReturnType<typeof useTable>
@@ -122,7 +123,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       {t.mj.saved.map(s=><button key={s.id} className="link solo-continue" disabled={t.busy} onClick={()=>t.resumeMahjong(s)}>
         <History size={18}/>麻雀・{modeName[s.mode]}を再開（{s.match.log.steps.length}手）</button>)}
       {t.solos.map(save=><button key={save.pos.kind+(save.coach?'coach':save.practice?'practice':'cpu')} className={'link solo-continue'+(save.coach?' coach-continue':save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.coach?'解説付き練習':save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
-      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{titles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
+      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{roomTitles[t.resume.game.kind]}・{t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
   </main>
