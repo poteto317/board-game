@@ -2,14 +2,13 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import type {HockeyPanel} from './hockey/Hockey'
 import {usePoker,type PokerPanel,type LivePoker} from './poker/usePoker'
-import type {PokerSnapshot,Options as PkOptions} from '../lib/poker/room'
+import type {Options as PkOptions} from '../lib/poker/room'
 import type {Move as PokerMove} from '../lib/poker/model'
 import {useDaifugo,type DfPanel,type LiveDaifugo} from './daifugo/useDaifugo'
-import type {DaifugoSnapshot,Options as DfOptions} from '../lib/daifugo/room'
+import type {Options as DfOptions} from '../lib/daifugo/room'
 import type {Move} from '../lib/daifugo/model'
 import {canRenewVote} from '../lib/tableVote'
 import {useMahjong,type MahjongPanel,type RoomOptions,type LiveMahjong} from './mahjong/useMahjong'
-import type {MahjongSnapshot} from '../lib/mahjong/room'
 import type {GoSize} from '../lib/go'
 import { play, Illegal, type Kind, type GameKind, type Action, type Position } from '../lib/game'
 import {continueCoach,cpuTurn,localTurn,practice,restart,start,startCoach,surrender,takeBack,type Local} from '../lib/local'
@@ -17,44 +16,18 @@ import type {Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
 import {localResult,newResultId,onlineResult} from '../lib/results'
 import {activeBook} from '../lib/player/book'
-import {profileHeader} from '../lib/player/identity'
+import {RoomError,request,type LiveHockey,type Connection} from './roomClient'
+import type {RoomKind} from '../lib/roomKinds'
 import {rememberOpponent,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames'
 import {useResults} from './useResults'
-import {cancelSeat,clearRoom,keepPokerSeat,pokerVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,type RoomSummary,type RoomTarget} from '../lib/roomResume'
+import {cancelSeat,clearRoom,hockeyVotePending,keepPokerSeat,pokerVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,type RoomSummary,type RoomTarget} from '../lib/roomResume'
 import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-type Connection=Live|LiveMahjong|LiveDaifugo|LivePoker
-export type Panel = HockeyPanel|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = HockeyPanel|'hk-friend'|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
-}
-export class RoomError extends Error{
-  code:string
-  constructor(code:string,message:string){super(message);this.code=code}
-}
-async function request(op:string,ticket:string,fields:Record<string,unknown>):Promise<Connection>{
-  const controller = new AbortController()
-  const timeout=setTimeout(()=>controller.abort(),11500)
-  try{
-    const player=activeBook()
-    const headers=new Headers({'Content-Type':'application/json'})
-    if(player)headers.set(profileHeader,player.state.profile.tag)
-    const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
-      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1})})
-    const data=await res.json() as (Snapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot) & {error:string;message:string}
-    if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
-      player.close()
-      throw new RoomError('session','ログインを確認してください。')
-    }
-    if(!res.ok)throw new RoomError(data.error,data.message||'通信できませんでした。')
-    if(!['cancel','cancelInvite','declineInvite'].includes(op)&&!data.game)throw new Error()
-    return {...data,token:ticket}
-  }catch(e){
-    if(e instanceof RoomError)throw e
-    throw new RoomError('network','通信できません。接続を確認してもう一度お試しください。')
-  }finally{clearTimeout(timeout)}
 }
 async function agreeNext(now:LiveDaifugo|LivePoker,isCurrent:()=>boolean){
   const {code,table,token,seat}=now
@@ -112,6 +85,7 @@ export function useTable(externalDialog=false) {
   const {record}=results
   const [selected,setSelected]=useState<Kind>('reversi')
   const [goSize,setGoSize]=useState<GoSize>(9)
+  const [hockey,setHockey]=useState<LiveHockey|null>(null)
   const [live,setLive]=useState<Live|null>(null)
   const [local,setLocal]=useState<Local|null>(null)
   const [panel,setPanel]=useState<Panel>(null)
@@ -147,7 +121,7 @@ export function useTable(externalDialog=false) {
   const home=useCallback(()=>{
     invalidate()
     leavePoker();leaveDaifugo();leaveMahjong();previous.current=null
-    setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
+    setHockey(null);setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
     setCode('')
     setResume(roomSummary());setSavedLocal(savedShared())
     setSolos(savedSoloGames());setCpuFailed(false)
@@ -210,6 +184,12 @@ export function useTable(externalDialog=false) {
     }
     if(old!==next)previous.current=next
     setOffline(false)
+    if('hk' in next){
+      // The paired arena manages its own seat across rounds.
+      flagRoom(!next.paired&&!rememberRoom(next))
+      setHockey(next)
+      return
+    }
     flagRoom(!rememberRoom(next))
     if('pk' in next){acceptPoker(next);return}
     if('df' in next){acceptDaifugo(next);return}
@@ -248,7 +228,7 @@ export function useTable(externalDialog=false) {
     }
     // A guest may return to a game still in progress, but cannot retrieve
     // a record after leaving the table. Live polling still shows the finish.
-    if(!activeBook()&&(op==='join'||op==='read')&&next.game.outcome&&!pokerVotePending(next)){
+    if(!activeBook()&&(op==='join'||op==='read')&&next.game.outcome&&!pokerVotePending(next)&&!hockeyVotePending(next)){
       clearRoom(next)
       home()
       setError('この部屋の対局は終了しました。')
@@ -256,7 +236,7 @@ export function useTable(externalDialog=false) {
     }
     previous.current=null;accept(next);setPanel(null);setRoomURL(next.code,next.invitation?.id)
   },{...fields,token:key}),[accept,epoch,home,run])
-  function invite(friendId:string,kind:GameKind,options?:RoomOptions|DfOptions|PkOptions){
+  function invite(friendId:string,kind:RoomKind,options?:RoomOptions|DfOptions|PkOptions){
     return connect('invite','',{friendId,kind,...options,size:kind==='go'?goSize:undefined})
   }
   function invited(op:FriendRoomAction,inviteId:string){
@@ -273,6 +253,7 @@ export function useTable(externalDialog=false) {
     show(null)
     if(!mj.resume(s))setError('中断した麻雀が変更されたため、一覧を更新しました。')
   }
+  function createHockey(){void connect('create',token(),{kind:'hockey'})}
   function createPoker(options:PkOptions){void connect('create',token(),{kind:'poker',...options})}
   function createDaifugo(options:DfOptions){void connect('create',token(),{kind:'daifugo',...options})}
   function createMahjong(options:RoomOptions){void connect('create',token(),{kind:'mahjong',...options})}
@@ -302,7 +283,7 @@ export function useTable(externalDialog=false) {
   function submitMahjong(op:'move'|'cancel'|'resign'|'next'|'rematch',key?:string){
     return submitTable(mj.live,op,{key})
   }
-  function submitTable(now:LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove;key?:string}){
+  function submitTable(now:LiveHockey|LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove;key?:string}){
     if(!now||now!==previous.current)return
     return run(async()=>{
       const id=epoch.current
@@ -385,8 +366,9 @@ export function useTable(externalDialog=false) {
     })
     return ()=>{active=false}
   },[connect,refreshMahjong])
-  const online=live??mj.live??df.live??pk.live
-  const room=online?.code,key=online?.token,table=online&&'table' in online?online.table:undefined
+  const online=live??mj.live??df.live??pk.live??hockey
+  // Once everyone is seated the rink owns the only polling loop.
+  const room=hockey?.paired?undefined:online?.code,key=online?.token,table=online&&'table' in online?online.table:undefined
   useEffect(()=>{
     // A resumed member seat has no guest ticket. Poll it using the
     // platform identity just like a newly created signed-in seat.
@@ -400,7 +382,7 @@ export function useTable(externalDialog=false) {
         const prev=previous.current
         // Another participant may have advanced the CPUs, or our response
         // may be lost. Read the new revision before attempting another tick.
-        const tick=!!prev&&'table' in prev&&prev.tick&&!lock.current&&!readNext
+        const tick=!!prev&&'tick' in prev&&prev.tick&&!lock.current&&!readNext
         readNext=tick
         const next=await request(tick?'tick':'read',key,{code:room,table,version:prev?.version})
         readNext=false
@@ -421,7 +403,7 @@ export function useTable(externalDialog=false) {
       }finally{
         fetching=false
         const snapshot=previous.current
-        const delay=failures?Math.min(10000,failures*1800):snapshot&&'table' in snapshot?snapshot.tick?450:
+        const delay=failures?Math.min(10000,failures*1800):snapshot&&'hk' in snapshot?950:snapshot&&'table' in snapshot?snapshot.tick?450:
           'df' in snapshot||'pk' in snapshot?snapshot.view?.turn===snapshot.seat?2400:950:snapshot.view?.options.length?2400:1250:
           snapshot?.paired&&snapshot.side===snapshot.game.turn&&!snapshot.game.outcome?3200:1450
         if(!disposed&&!suspended.current&&!document.hidden)timer=window.setTimeout(poll,delay)
@@ -433,8 +415,12 @@ export function useTable(externalDialog=false) {
     window.addEventListener('online',wake)
     return ()=>{disposed=true;clearTimeout(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake)}
   },[room,key,accept,table,home,epoch,suspended])
+  function cancelWaiting(){
+    if(!online||online.paired)return
+    return 'table' in online?submitTable(online,'cancel',{}):submit('cancel')
+  }
   function retryRoom(){if(online)flagRoom(!rememberRoom(online))}
-  return {pos,live,local,mj,df,pk,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
+  return {pos,live,local,mj,df,pk,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
     join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

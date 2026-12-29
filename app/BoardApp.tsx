@@ -35,6 +35,7 @@ import {DaifugoPanels} from './daifugo/Setup'
 import {DaifugoTable} from './daifugo/Table'
 import {HockeyCard} from './hockey/Art'
 import {Hockey} from './hockey/Hockey'
+import {OnlineArena} from './hockey/OnlineArena'
 import {roomTitles} from '../lib/roomKinds'
 import {Jigsaw,JigsawCard} from './jigsaw/Jigsaw'
 
@@ -136,7 +137,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const dismiss=()=>{if(p==='join'&&!t.busy)t.home();else t.show(p==='rules'&&!t.pos?'pick':null)}
   if(!p)return null
   if(p==='jigsaw')return <Jigsaw key={player?.profile.tag} tag={player?.profile.tag} close={dismiss}/>
-  if(p==='friends'||p==='notifications'||p==='chooseFriend'||p==='mj-friend'||p==='df-friend'||p==='pk-friend')return <FriendDialog t={t} friends={friends}/>
+  if(friends.panel.open)return <FriendDialog t={t} friends={friends}/>
   const lessons:Partial<Record<NonNullable<Table['panel']>,GameKind>>={
     learn:kind,'pk-learn':'poker','df-learn':'daifugo','mj-learn':'mahjong'
   }
@@ -265,9 +266,10 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
-    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
+    {waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.hockey?
+      <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
     {t.panel==='hockey'||t.panel==='hockey-cpu'||t.panel==='hockey-learn'?
-      <Hockey initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
+      <Hockey t={t} initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
       t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
       <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
     {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>

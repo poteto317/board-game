@@ -32,6 +32,9 @@ try{
   await tutorialRoutes(p)
   await tap(p,'エアホッケー')
   await ui(p).locator('.modes.hockey').waitFor()
+  const modes=ui(p).locator('.modes.hockey .mode-list')
+  for(const label of ['部屋をつくる','フレンドを招待','部屋に参加'])
+    assert.equal(await modes.getByText(label,{exact:true}).count(),1)
   await capture(p,'menu')
   await ui(p).getByText('1台で遊ぶ',{exact:true}).click()
   await capture(p,'setup')
@@ -52,6 +55,9 @@ try{
   await capture(p,'duo-moved')
   await positioned(p)
   await p.setViewportSize({width:initial[1],height:initial[0]})
+  // The viewport callback runs on the browser clock. Advancing the
+  // emulated game clock alone cannot guarantee that delivery in WebKit.
+  await ui(p).getByRole('group',{name:'一時停止中'}).waitFor()
   await tick(p,130)
   assert.equal(await rink(p).getAttribute('data-paused'),'true')
   await capture(p,'paused')

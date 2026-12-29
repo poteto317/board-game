@@ -2,7 +2,9 @@ import {randomUUID} from 'node:crypto'
 import {verifyPokerLock} from './poker-controls.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit} from 'playwright-core'
-import {games,titles} from '../lib/game.ts'
+import {games} from '../lib/game.ts'
+import {roomTitles as titles} from '../lib/roomKinds.ts'
+import {state,press,handshake,finishMatch,lostRematch,quit} from './hockey-network.mjs'
 
 // Only a local Worker can receive these synthetic Sites identities.
 const url='http://127.0.0.1:8820/'
@@ -175,6 +177,107 @@ async function flow(){
   await open(b,'.friend-empty')
   await both(async p=>assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(k=>k!=='banbiyori-player-mode')),[]))
   console.log('Removal affects both accounts, no friend data in guest storage PASS')
+}
+async function hockeyTransfer(){
+  const [a,b]=await Promise.all([device(alice),device(bob)])
+  await pair(a,b)
+  await send(a,'hockey',true)
+  await ready(b,'hockey')
+  await click(b,'.accept-invite')
+  await Promise.all([a,b].map(p=>state(p,'standby')))
+  await handshake(a,b)
+  const memberURL=b.url()
+  // The next packet from a changed login cannot control the old seat. A
+  // pending response in that page must not restore the previous arena.
+  await b.context().setExtraHTTPHeaders(headers(alice))
+  await open(b,'.player-screen .player-login')
+  await state(a,'paused')
+  assert.equal(await b.locator('.hk-online,.friend-wait,.hk-save').count(),0)
+  await b.context().close()
+  const fresh=await device(bob)
+  await visible(fresh,'.friend-news','対戦中')
+  await click(fresh,'.friend-news button')
+  await state(fresh,'paused')
+  assert.equal(new URL(fresh.url()).searchParams.get('match'),new URL(memberURL).searchParams.get('match'))
+  await handshake(a,fresh,true)
+  await press(a,'一時停止')
+  await state(fresh,'paused')
+  await press(fresh,'試合を終了')
+  await press(fresh,'終了してホームへ')
+  await state(a,'closed')
+  await press(a,'ホームに戻る')
+  await open(a,'.game-card.hockey')
+  console.log('Changed session hidden. Original participant rejoined same rink PASS')
+}
+
+async function hockeyRematch(){
+  const [a,b]=await Promise.all([device(alice),device(bob,375)])
+  await Promise.all([signup(a),signup(b)])
+  await click(a,'.game-card.hockey')
+  await click(a,'.modes.hockey .mode.online')
+  const number=await a.locator('.room-code b').innerText()
+  assert.match(number,/^\d{6}$/)
+  await b.locator('.join-form input').fill(number)
+  await click(b,'.join-form button')
+  await handshake(a,b)
+  await finishMatch(a,b)
+  for(const p of [a,b])await visible(p,'.hk-save','保存しました')
+  await press(b,'もう一度対戦')
+  await visible(b,'.hk-actions','相手の返事を待っています')
+  await lostRematch(a)
+  await state(b,'standby')
+  await quit(a,b)
+  for(const p of [a,b]){
+    await click(p,'.results-open')
+    await click(p,'.result-game.hockey')
+    await click(p,'.result-modes [data-mode=online]')
+    await open(p,'.past-game.hockey')
+    assert.equal(await p.locator('.past-game.hockey').count(),1)
+  }
+  console.log('Member room number rematch after a lost reply PASS')
+}
+
+async function hockey(){
+  const [a,b]=await Promise.all([device(alice),device(bob,375)])
+  await pair(a,b)
+  await send(a,'hockey')
+  await ready(b,'hockey')
+  await click(b,'.decline-invite')
+  await open(a,'.game-card.hockey')
+  await close(b)
+  await send(a,'hockey',true)
+  await click(a,'.cancel-room')
+  await open(a,'.game-card.hockey')
+  await send(a,'hockey',true)
+  await ready(b,'hockey')
+  await click(b,'.accept-invite')
+  await Promise.all([a,b].map(p=>state(p,'standby')))
+  assert.equal(await b.locator('.join-form,.room-code,.qr').count(),0)
+  await shot(b,'hk-ready')
+  await b.reload({waitUntil:'domcontentloaded'})
+  await state(b,'standby')
+  await handshake(a,b)
+  await press(b,'一時停止')
+  await state(a,'paused')
+  await b.reload({waitUntil:'domcontentloaded'})
+  await state(b,'paused')
+  await handshake(a,b,true)
+  const scores=await finishMatch(a,b)
+  for(const p of [a,b])await visible(p,'.hk-save','保存しました')
+  await press(a,'ホームに戻る')
+  await state(b,'closed')
+  await press(b,'ホームに戻る')
+  for(const [p,[blue,red]] of [[a,scores[0]],[b,scores[1]]]){
+    await open(p,'.game-card.hockey')
+    await p.reload({waitUntil:'domcontentloaded'})
+    await click(p,'.results-open')
+    await click(p,'.result-game.hockey')
+    assert.equal(await p.locator('.past-game.hockey').count(),0)
+    await click(p,'.result-modes [data-mode=online]')
+    await visible(p,'.past-game.hockey','あなた '+blue+' 対 '+red+' 相手')
+    assert.equal(await p.locator('.past-game.hockey').count(),1)
+  }
+  console.log('Friend hockey, decline, cancel, join, reload and online results PASS')
 }
 async function poker(){
   const a=await device(alice,320),b=await device(bob,375)
@@ -464,7 +567,10 @@ async function layout(){
   console.log('Friends, waiting, invite and add layout from 320 to 1366 PASS')
 }
 try{
-  if(process.argv.includes('poker'))await poker()
+  if(process.argv.includes('hockey-rematch'))await hockeyRematch()
+  else if(process.argv.includes('hockey-transfer'))await hockeyTransfer()
+  else if(process.argv.includes('hockey'))await hockey()
+  else if(process.argv.includes('poker'))await poker()
   else if(process.argv.includes('daifugo'))await daifugo()
   else if(process.argv.includes('mahjong'))await mahjong()
   else if(process.argv.includes('layout'))await layout()

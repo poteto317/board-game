@@ -2,6 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import type {Contact,FriendCommand} from '../lib/friends/types'
 import {activeBook} from '../lib/player/book'
 import {profileHeader,type Player} from '../lib/player/identity'
+import {friendPanel} from './friendPanel'
 import {usePlayer} from './usePlayer'
 import type {useTable} from './useTable'
 
@@ -47,7 +48,8 @@ export function useFriends(t:Table){
   const [refreshing,loading]=useState(false)
   const sequence=useRef(0)
   const acting=useRef(false)
-  const open=t.panel==='friends'||t.panel==='notifications'||t.panel==='chooseFriend'||t.panel==='mj-friend'||t.panel==='df-friend'||t.panel==='pk-friend'
+  const panel=friendPanel(t)
+  const {open}=panel
   const enabled=!!tag&&!t.active&&(!t.panel||open)
   const invalidate=useCallback(()=>{sequence.current++},[])
   const refresh=useCallback(async()=>{
@@ -108,6 +110,6 @@ export function useFriends(t:Table){
   const invites=items.filter(c=>c.invite?.status==='received')
   const requests=items.filter(c=>c.status==='incoming')
   const highlight=invites[0]??requests[0]??items.find(c=>c.invite?.status==='playing')??items.find(c=>c.invite?.status==='sent')
-  return {profile,items,invites,requests,highlight,count:invites.length+requests.length,refresh,action,refreshing,
+  return {panel,profile,items,invites,requests,highlight,count:invites.length+requests.length,refresh,action,refreshing,
     offline,loading:!contacts&&!offline,busy:pending||t.busy}
 }
