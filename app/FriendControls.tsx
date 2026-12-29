@@ -5,8 +5,7 @@ import type {Options as PkOptions} from '../lib/poker/room'
 import {SetupFields} from './daifugo/Setup'
 import type {Options} from '../lib/daifugo/room'
 import {formats,type Format} from '../lib/mahjong/model'
-import {roomTitles} from '../lib/roomKinds'
-import {allGames,titles,type GameKind} from '../lib/game'
+import {roomKinds,roomTitles,type RoomKind} from '../lib/roomKinds'
 import {tagText,type Player} from '../lib/player/identity'
 import {normalizeTag,type Contact,type Invitation} from '../lib/friends/types'
 import {Sizes} from './Solo'
@@ -112,8 +111,8 @@ export function AddFriend({t,friends:f,done}:Props&{done:(s:string)=>void}){
   </section>
 }
 
-export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:GameKind,format?:Format,options?:Options|PkOptions)=>void;initial?:GameKind}){
-  const [selected,select]=useState<GameKind|undefined>(initial)
+export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:RoomKind,format?:Format,options?:Options|PkOptions)=>void;initial?:RoomKind}){
+  const [selected,select]=useState<RoomKind|undefined>(initial)
   const [format,setFormat]=useState<Format>('single')
   const [poker,configurePoker]=useState<PkOptions>({...initialOptions,people:2})
   const [options,configure]=useState<Options>({people:2,count:4,level:'normal',rules:t.df.rules})
@@ -121,9 +120,9 @@ export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Conta
     <Person player={entry.player}/>
     <b>対戦するゲームを選ぶ</b>
     <div className="friend-games" role="group" aria-label="対戦するゲーム">
-      {allGames.map(kind=><button key={kind} className={'friend-game '+kind} aria-pressed={selected===kind}
+      {roomKinds.map(kind=><button key={kind} className={'friend-game '+kind} aria-pressed={selected===kind}
         disabled={f.busy} onClick={()=>{t.setError('');select(kind)}}>
-        <Art kind={kind}/><b>{titles[kind]}</b>
+        <Art kind={kind}/><b>{roomTitles[kind]}</b>
         {selected===kind&&<Check size={18}/>}
       </button>)}
     </div>
@@ -133,9 +132,9 @@ export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Conta
     {selected==='poker'&&<PokerFields disabled={f.busy} mode="friend" settings={poker} change={configurePoker}/>}
     {selected==='daifugo'&&<SetupFields mode="friend" t={t} settings={options} change={configure}/>}
     {selected==='go'&&<Sizes t={t}/>}
-    <small>招待は24時間有効です。相手が参加すると対局が始まります。</small>
+    <small>招待は24時間有効です。{selected==='hockey'?'2人が準備完了を押すと試合が始まります。':'相手が参加すると対局が始まります。'}</small>
     <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,selected==='poker'?poker:{...options,rules:t.df.rules})}>
-      <Send size={18}/>{selected?titles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
+      <Send size={18}/>{selected?roomTitles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
     </button>
   </div>
 }

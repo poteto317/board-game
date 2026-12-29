@@ -1,3 +1,4 @@
+import {friendPanel} from '../app/friendPanel.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {storage} from './room-db.mjs'
@@ -278,4 +279,15 @@ test('ホッケーの再戦は別の招待やフレンド解除と重ねられ�
   await room(a,'cancelInvite',{inviteId:other.invitation.id})
   await send(b,{op:'remove',id:friendId})
   assert.equal((await again(b)).error,'noRematch')
+})
+
+test('フレンド画面は招待元のゲームを保持し、ホームや通知では初期選択を残さない',()=>{
+  const open=panel=>friendPanel({panel,selected:'go',goSize:13})
+  for(const [name,kind,label] of [
+    ['hk-friend','hockey','エアホッケー'],['pk-friend','poker','ポーカー'],['df-friend','daifugo','大富豪'],
+    ['mj-friend','mahjong','麻雀'],['chooseFriend','go','囲碁 13路']
+  ])assert.deepEqual(open(name),{open:true,kind,label})
+  assert.equal(friendPanel({panel:'chooseFriend',selected:'chess',goSize:19}).label,'チェス')
+  for(const name of ['friends','notifications'])assert.deepEqual(open(name),{open:true,kind:undefined,label:''})
+  for(const name of [null,'hockey','pick','join'])assert.deepEqual(open(name),{open:false,kind:undefined,label:''})
 })
