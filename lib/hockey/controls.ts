@@ -13,7 +13,7 @@ export class Controls{
   private duo:boolean
   private keys=new Set<string>()
   private drags:[Drag|null,Drag|null]=[null,null]
-  constructor(mode:Mode){this.duo=mode==='duo'}
+  constructor(mode:Mode|'online'){this.duo=mode==='duo'}
 
   start(id:number,p:Point,kind:string,button:number){
     const side=p.y>=H/2?0:1
@@ -51,7 +51,7 @@ export class Controls{
     this.drags=[null,null]
   }
 
-  private aim(side:Side,pad:Point,wide:boolean){
+  private aim(side:Side,pad:Point,wide:boolean,steps:number){
     const d=this.drags[side]
     if(d){
       const {x,y}=d.point
@@ -65,10 +65,10 @@ export class Controls{
       ((side===1||!this.duo)&&this.keys.has(letters[i])))
     const dx=active(1)-active(0),dy=active(3)-active(2)
     if(!dx&&!dy)return null
-    const amount=920*dt/Math.hypot(dx,dy)
+    const amount=920*dt*steps/Math.hypot(dx,dy)
     return {x:pad.x+(wide?dy:dx)*amount,y:pad.y+(wide?-dx:dy)*amount}
   }
-  targets(f:Field,wide:boolean):Targets{
-    return [this.aim(0,f.pads[0],wide),this.duo?this.aim(1,f.pads[1],wide):null]
+  targets(f:Field,wide:boolean,steps=1):Targets{
+    return [this.aim(0,f.pads[0],wide,steps),this.duo?this.aim(1,f.pads[1],wide,steps):null]
   }
 }
