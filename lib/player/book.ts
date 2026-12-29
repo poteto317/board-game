@@ -19,96 +19,128 @@ export function openBook(profile:Player,entries:Entry[]){
   book=new Book(profile,entries)
 }
 
+class Queue{
+  pending=new Map<string,string|null>()
+  working=false
+  failures=0
+  timer?:ReturnType<typeof setTimeout>
+  clear(){
+    clearTimeout(this.timer)
+    this.pending.clear()
+  }
+  batch(rows:Map<string,Entry>,single:boolean){
+    const changes:Entry[]=[]
+    let length=0
+    for(const [key,value] of this.pending){
+      const size=value?new TextEncoder().encode(JSON.stringify(value)).length:4
+      if(changes.length&&(changes.length>=12||length+size>600000))break
+      length+=size
+      changes.push({key,value,revision:rows.get(key)?.revision??0})
+      if(single)break
+    }
+    return changes
+  }
+}
+
 export class Book{
   state:PlayerState
   private rows=new Map<string,Entry>()
-  private pending=new Map<string,string|null>()
+  private records=new Queue()
+  private details=new Queue()
   private lost=new Set<string>()
-  private working=false
   private closed=false
-  private failures=0
-  private timer:ReturnType<typeof setTimeout>|undefined
   constructor(profile:Player,entries:Entry[]){
     this.state={profile,sync:'saved'}
     for(const e of entries)this.rows.set(e.key,e)
   }
-  private notify(sync:Sync,profile=this.state.profile){
-    if(this.state.sync===sync&&this.state.profile===profile)return
+  private notify(profile=this.state.profile,refresh=false){
+    const waiting=this.records.timer!==undefined||this.details.timer!==undefined
+    const sync:Sync=this.closed?'expired':waiting?'retry':this.changed()?'saving':this.lost.size?'conflict':'saved'
+    if(!refresh&&this.state.sync===sync&&this.state.profile===profile)return
     this.state={profile,sync}
     for(const emit of listeners)emit()
   }
   rename(p:Player){
-    if(p.tag===this.state.profile.tag&&!this.closed)this.notify(this.state.sync,p)
+    if(p.tag===this.state.profile.tag&&!this.closed)this.notify(p)
   }
   read(key:string){
-    return this.pending.has(key)?this.pending.get(key)!:this.rows.get(key)?.value??null
+    for(const q of [this.records,this.details])if(q.pending.has(key))return q.pending.get(key)!
+    return this.rows.get(key)?.value??null
   }
   values(prefix:string){
-    const keys=new Set([...this.rows.keys(),...this.pending.keys()])
+    const keys=new Set([...this.rows.keys(),...this.records.pending.keys(),...this.details.pending.keys()])
     return [...keys].flatMap(key=>key.startsWith(prefix)?[this.read(key)]:[])
   }
-  write(key:string,value:string|null){
+  write(key:string,value:string|null,mode:'record'|'detail'='record'){
     if(this.closed||this.lost.has(key))return false
     if(this.read(key)===value)return true
-    this.pending.set(key,value)
-    if(!this.working){
-      this.notify('saving')
-      queueMicrotask(()=>void this.flush())
+    const q=this.details.pending.has(key)||mode==='detail'&&!this.records.pending.has(key)?this.details:this.records
+    q.pending.set(key,value)
+    if(!q.working){
+      this.notify()
+      queueMicrotask(()=>void this.flush(false))
     }
     return true
   }
   hasConflict(key:string){
     return this.lost.has(key)
   }
-  changed(){
-    return this.pending.size!==0
+  changed(key?:string){
+    const a=this.records.pending,b=this.details.pending
+    return key===undefined?a.size+b.size!==0:a.has(key)||b.has(key)
   }
   close(){
-    clearTimeout(this.timer)
     this.closed=true
     this.rows.clear()
-    this.pending.clear()
-    this.notify('expired')
+    this.records.clear()
+    this.details.clear()
+    this.notify()
   }
-  async flush(){
-    if(this.working||this.closed||!this.pending.size)return
-    clearTimeout(this.timer)
-    this.working=true
-    this.notify('saving')
+  // A replay must follow its score. Once its upload starts, a new score or
+  // room change can still be committed without waiting for the large body.
+  async flush(force=true){
+    await this.drain(this.records,force)
+    if(!this.records.pending.size)await this.drain(this.details,force)
+  }
+  private async drain(q:Queue,force:boolean){
+    if(q.working||this.closed||!q.pending.size||(!force&&q.timer!==undefined))return
+    clearTimeout(q.timer)
+    q.timer=undefined
+    q.working=true
+    this.notify()
+    const single=q===this.details
     try{
-      while(this.pending.size&&!this.closed){
-        const changes:Entry[]=[]
-        let length=0
-        for(const [key,value] of this.pending){
-          const size=value?new TextEncoder().encode(JSON.stringify(value)).length:4
-          if(changes.length&&(changes.length>=12||length+size>600000))break
-          length+=size
-          changes.push({key,value,revision:this.rows.get(key)?.revision??0})
-        }
-        const saved=await sendEntries(this.state.profile.tag,changes)
+      while(q.pending.size&&!this.closed&&(!single||!this.records.pending.size)){
+        const changes=q.batch(this.rows,single)
+        const saved=await sendEntries(this.state.profile.tag,changes,single)
         if(this.closed)return
         for(const [index,e] of changes.entries()){
           if(!saved[index]){
             // Do not let a conflicting resumable board prevent a
             // different game or completed record from being saved.
             this.lost.add(e.key)
-            this.pending.delete(e.key)
+            q.pending.delete(e.key)
             continue
           }
           this.rows.set(e.key,{...e,revision:e.revision+1})
-          if(this.pending.get(e.key)===e.value)this.pending.delete(e.key)
+          if(q.pending.get(e.key)===e.value)q.pending.delete(e.key)
         }
-        this.failures=0
+        q.failures=0
       }
-      if(!this.closed)this.notify(this.lost.size?'conflict':'saved')
     }catch(error){
       if(this.closed)return
       if(error instanceof PlayerError&&(error.status===401||error.status===403)){
         this.close()
         return
       }
-      this.notify('retry')
-      this.timer=setTimeout(()=>void this.flush(),Math.min(60000,2000*2**this.failures++))
-    }finally{this.working=false}
+      q.timer=setTimeout(()=>{
+        q.timer=undefined
+        void this.flush(false)
+      },Math.min(60000,2000*2**q.failures++))
+    }finally{
+      q.working=false
+      // One row may have finished even if a different row is still saving.
+      if(!this.closed)this.notify(this.state.profile,true)
+    }
   }
 }

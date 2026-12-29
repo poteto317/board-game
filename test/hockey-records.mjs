@@ -4,7 +4,7 @@ import {recording} from './hockey-film-fixture.mjs'
 import {filmPrefix,parseFilm} from '../lib/hockey/archive.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
-import {saveHockey,readHockey,onlineHockeyResult,hockeySummary,hockeyPrefix} from '../lib/hockey/records.ts'
+import {hockeySaved,saveHockey,readHockey,onlineHockeyResult,hockeySummary,hockeyPrefix} from '../lib/hockey/records.ts'
 
 const win={id:'a'.repeat(32),level:'easy',at:100,blue:5,red:0}
 const loss={...win,id:'b'.repeat(32),level:'hard',at:200,blue:4,red:5}
@@ -41,8 +41,20 @@ test('ゲストで記録せず、ログイン後は同一IDを二重に保存し
     assert.equal(saveHockey({...win,red:3}),false)
     assert.deepEqual(readHockey(),[loss,win])
     assert.equal(book.read(entry(loss).key),entry(loss).value)
-    assert.ok(saveHockey(final))
-    assert.ok(saveHockey(final))
+    assert.deepEqual(hockeySaved(win.id),{score:true,film:false})
+    assert.equal(saveHockey(win,'_'.repeat(200001)),true)
+    assert.deepEqual(hockeySaved(win.id),{score:true,film:false})
+    const data=recording({points:[0,0,1,1,1,1,1]}).data
+    assert.ok(saveHockey(final,data,1))
+    assert.ok(saveHockey(final,data,1))
+    assert.deepEqual(hockeySaved(final.id),{score:true,film:true})
+    const raw=book.read(filmPrefix+final.id)
+    assert.equal(JSON.parse(raw).side,1)
+    assert.ok(parseFilm(raw,final))
+    assert.equal(parseFilm(raw,{...final,at:final.at+1}),null)
+    assert.equal(parseFilm(raw,{...final,level:'normal'}),null)
+    assert.equal(parseFilm(raw,{...final,red:1}),null)
+    assert.equal(parseFilm(raw,{...final,id:win.id}),null)
     assert.deepEqual(readHockey('online'),[final])
     assert.deepEqual(readHockey('cpu'),[loss,win])
     assert.equal(hockeySummary(readHockey('cpu')).wins,1)

@@ -24,7 +24,9 @@ export async function memberBook(page){
       if(path!=='/api/player')return original(input,options)
       if(!options?.body)return reply({tag,profile})
       const cmd=JSON.parse(options.body)
-      if(cmd.op==='load')return reply({entries:Object.entries(rows).map(([key,value])=>({key,value,revision:1})),next:null})
+      if(cmd.op==='load')return reply({entries:Object.entries(rows).map(([key,value])=>
+        ({key,value:key.startsWith('banbiyori-hk-film-v1-')?'@':value,revision:1})),next:null})
+      if(cmd.op==='hockeyFilm')return reply({value:rows['banbiyori-hk-film-v1-'+cmd.id]??null})
       if(cmd.op!=='save')throw Error('Unexpected account request')
       if(window.failTestSave)return new Response(null,{status:503})
       const saved=cmd.entries.map(({key,value})=>{
