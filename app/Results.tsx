@@ -74,6 +74,7 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
 type Listing={rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[];poker:PokerResult[];hockey:HockeyResult[]}
 function Breakdown({rows,extra,cards,poker,hockey,mode,kind}:Listing&{mode:Mode;kind:Scope}){
   const cpu=mode==='cpu'||mode==='practice'
+  if(kind==='hockey'&&!cpu)return null
   return <table className={'result-table '+mode}>
     <caption>{cpu?'CPUの強さ別':kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
     <thead><tr><th scope="col">{cpu?'強さ':kind==='daifugo'||kind==='poker'?'人数':kind==='mahjong'?'席':'手番'}</th>
@@ -92,6 +93,7 @@ function Breakdown({rows,extra,cards,poker,hockey,mode,kind}:Listing&{mode:Mode;
           const seat=mode==='shared'?summarize(rows,side):summarize(rows.filter(r=>r.side===side))
           return <StatRow id={String(side)} key={side} label={seats[side]} s={seat}/>
         })}
+      {!cpu&&kind==='all'&&hockey.length>0&&<StatRow id="hockey" label="エアホッケー" s={hockeySummary(hockey)}/>}
       {!cpu&&kind==='all'&&poker.length>0&&<StatRow id="poker" label="ポーカー" s={pokerSummary(poker)}/>}
       {!cpu&&kind==='all'&&cards.length>0&&<StatRow id="daifugo" label="大富豪" s={cardSummary(cards)}/>}
       {!cpu&&kind==='all'&&extra.length>0&&<StatRow id="mahjong" label="麻雀" s={mahjongSummary(extra,mode)}/>}
@@ -183,7 +185,7 @@ export function ResultBook({t}:{t:Table}){
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
   const cards=useMemo(()=>kind==='daifugo'||kind==='all'?readCards().filter(r=>r.mode===mode):[],[kind,mode,t.df.current,player?.sync])
   const poker=kind==='poker'||kind==='all'?readPoker().filter(r=>r.mode===mode):[]
-  const hockey=mode==='cpu'&&(kind==='hockey'||kind==='all')?readHockey():[]
+  const hockey=kind==='hockey'||kind==='all'?readHockey(mode):[]
   const summary=merge(summarize(rows),mahjongSummary(extra,mode),cardSummary(cards),pokerSummary(poker),hockeySummary(hockey))
   const showPractice=mode==='practice'||mahjong.some(r=>inGroup(r,'practice'))||results.rows.some(r=>r.mode==='practice')
   if(!player)return <Modal className="guest-results" title="対戦成績" icon={<Trophy size={23}/>} close={()=>t.show(null)}>
@@ -195,13 +197,13 @@ export function ResultBook({t}:{t:Table}){
     <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
     <div className={'record-view '+kind}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">
-        {modes.filter(m=>kind==='hockey'?m==='cpu':kind==='daifugo'||kind==='poker'?m==='online'||m==='cpu':m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
+        {modes.filter(m=>kind==='hockey'||kind==='daifugo'||kind==='poker'?m==='online'||m==='cpu':m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
           {m==='practice'?<GitBranch size={18}/>:m==='cpu'?<Bot/>:m==='online'?<Globe size={18}/>:<Smartphone size={18}/>}{labels[m]}
         </button>)}
       </div>
       <div className="result-games" role="group" aria-label="ゲームを絞り込む">
         {(['all',...allGames,'hockey'] as Scope[]).map(k=><button key={k} className={'result-game '+k}
-          aria-label={name(k)} aria-pressed={kind===k} onClick={()=>{if(k==='hockey'||(k==='daifugo'||k==='poker')&&mode!=='online')setMode('cpu');setKind(k)}}>
+          aria-label={name(k)} aria-pressed={kind===k} onClick={()=>{if((k==='hockey'||k==='daifugo'||k==='poker')&&mode!=='online')setMode('cpu');setKind(k)}}>
           {k==='all'?<span className="all-icon"><LayoutGrid size={27}/></span>:k==='hockey'?<HockeyArt/>:<Art kind={k}/>}
           <b>{k==='all'?'全体':k==='hockey'?<><span>エア</span>ホッケー</>:name(k)}</b>
           {kind===k&&<span className="result-tick"><Check size={13} strokeWidth={3}/></span>}
@@ -213,7 +215,7 @@ export function ResultBook({t}:{t:Table}){
         <Totals kind={kind} s={summary} shared={mode==='shared'&&kind!=='mahjong'&&!extra.length}/>
         <Breakdown hockey={hockey} poker={poker} rows={rows} cards={cards} extra={extra} mode={mode} kind={kind}/>
         <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'&&kind!=='mahjong'?'2人対戦は先手から見た結果です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}
-          {(kind==='hockey'||hockey.length>0)&&'エアホッケーは5点先取のCPU対戦だけを記録します。'}
+          {(kind==='hockey'||hockey.length>0)&&'エアホッケーはCPU戦とオンライン対戦で、5点先取した試合を記録します。'}
           {(kind==='poker'||poker.length>0)&&'ポーカーは1ハンドの収支がプラスなら勝ち、0なら引き分けです。'}
           {(kind==='daifugo'||cards.length>0)&&'大富豪は1位が勝ちです。CPU対戦とオンラインの順位・ルールを記録します。'}
           {(kind==='mahjong'||extra.length>0)&&<>麻雀は1位が勝ち、同点首位は引き分けです。{mode==='shared'?'合計と分析には、履歴で選んだ自分の席を使います。':''}</>}</p>

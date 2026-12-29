@@ -46,7 +46,7 @@ export function validEntry(item:Entry){
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
-    if(key==='banbiyori-seat-v1'&&(data?.game?.kind==='mahjong'||data?.game?.kind==='daifugo'||data?.game?.kind==='poker'))return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
+    if(key==='banbiyori-seat-v1'&&(data?.game?.kind==='mahjong'||data?.game?.kind==='daifugo'||data?.game?.kind==='poker'||data?.game?.kind==='hockey'))return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
       typeof data.table==='string'&&/^[a-f0-9]{32}$/.test(data.table)&&Number.isSafeInteger(data.expires)&&
       Object.keys(data.game).length===1&&Object.keys(data).every(k=>['game','table','code','expires','inviteId'].includes(k))&&
       (data.inviteId===undefined||validId(data.inviteId))
