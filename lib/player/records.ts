@@ -1,4 +1,4 @@
-import {hockeyPrefix,validHockeyEntry} from '../hockey/records.ts'
+import {hockeyPrefix,validHockeyEntry} from '../hockey/result.ts'
 import {practicePrefix,validPracticeEntry} from '../poker/practice.ts'
 import {validPokerEntry,validReplayEntry,replayPrefix,resultPrefix as pokerPrefix} from '../poker/records.ts'
 import {validDaifugoEntry,dfPrefix} from '../daifugo/records.ts'
