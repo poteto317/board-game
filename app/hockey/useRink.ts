@@ -1,4 +1,7 @@
 import {useLayoutEffect,useRef,useState} from 'react'
+import {activeBook} from '../../lib/player/book'
+import {newTape,capture} from '../../lib/hockey/tape'
+import {ticks} from '../../lib/hockey/sync'
 import {Clock} from '../../lib/hockey/clock'
 import {surface} from './surface'
 import {createMatch,step,type Match,type Mode} from '../../lib/hockey/match'
@@ -12,9 +15,22 @@ function read(m:Match){
 type Runtime={pause:()=>void;resume:()=>void}
 export type GameSound={enabled:boolean;toggle:()=>void;tap:(low:boolean,gain?:number)=>void}
 
-export function useRink(mode:Mode,blocked:boolean,sound:GameSound,finish:(match:Match)=>void){
+function recording(game:Match){
+  if(game.mode==='duo'||game.mode==='lesson'||!activeBook())return
+  const tape=newTape()
+  capture(tape,0,game)
+  let steps=0
+  function record(){
+    steps++
+    if(steps%ticks===0||game.phase==='over')capture(tape,Math.ceil(steps/ticks),game)
+  }
+  return {tape,record}
+}
+
+export function useRink(mode:Mode,blocked:boolean,sound:GameSound,finish:(match:Match,data?:string)=>void){
   const canvas=useRef<HTMLCanvasElement>(null)
   const [game]=useState(()=>createMatch(mode))
+  const [trace]=useState(()=>recording(game))
   const [state,publish]=useState(()=>read(game))
   const [paused,setPaused]=useState(false)
   const [wide,setWide]=useState(false)
@@ -49,6 +65,7 @@ export function useRink(mode:Mode,blocked:boolean,sound:GameSound,finish:(match:
       clock.advance(now,()=>{
         elapsed+=dt;sinceSound+=dt
         step(game,controls.targets(game.field,wide()),impact)
+        trace?.record()
       })
       if(previous.phase!==game.phase||previous.lesson!==game.lesson||
           (game.phase==='ready'&&previous.count!==Math.ceil(game.wait))){
@@ -60,7 +77,7 @@ export function useRink(mode:Mode,blocked:boolean,sound:GameSound,finish:(match:
           if(game.phase==='over')input.clear()
           if(audio.current.enabled)audio.current.tap(true)
         }
-        if(game.phase==='over')finish(game)
+        if(game.phase==='over')finish(game,trace?.tape.data)
         previous=read(game)
         publish(previous)
       }
@@ -83,7 +100,7 @@ export function useRink(mode:Mode,blocked:boolean,sound:GameSound,finish:(match:
       cancelAnimationFrame(frame)
       dispose()
     }
-  },[game,finish])
+  },[game,finish,trace])
 
   useLayoutEffect(()=>{
     if(blocked)runtime.current?.pause()

@@ -221,7 +221,7 @@ async function hockeyRematch(){
   await click(b,'.join-form button')
   await handshake(a,b)
   await finishMatch(a,b)
-  for(const p of [a,b])await visible(p,'.hk-save','保存しました')
+  for(const p of [a,b])await visible(p,'.hk-save','成績とリプレイを保存しました')
   await press(b,'もう一度対戦')
   await visible(b,'.hk-actions','相手の返事を待っています')
   await lostRematch(a)

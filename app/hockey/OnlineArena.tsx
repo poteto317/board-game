@@ -102,7 +102,7 @@ export function OnlineArena({initial,close,sound,blocked}:Props){
           {status==='standby'&&!confirming&&!offline?<Pair room={room}/>:board}
           {status==='standby'&&!player&&room.opponent&&!confirming&&!offline&&
             <small className="hk-guest-note">相手のリプレイには、名前を含めず両者の動きが残ります。</small>}
-          {over&&!returning&&saved!==undefined&&<HockeySave id={saved}/>}
+          {over&&!returning&&saved!==undefined&&<HockeySave id={saved} fetching={link.fetchingFilm}/>}
           {link.roomFailed&&!error&&!offline&&<p role="alert">
             {closed||over&&!voted&&pending!=='again'?'部屋の情報を削除できませんでした。':'部屋を保存できませんでした。画面を閉じると戻れないことがあります。'}
             <button className="link" onClick={retrySeat}>再試行</button>
