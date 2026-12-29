@@ -11,7 +11,7 @@
 - 「1台で遊ぶ」ではエアホッケーは2人で同時に、ほかのゲームは交互に操作します。オフラインでも利用できます。Webアプリはオンラインでの初回読み込みが必要です。
 - チェスの昇格先は4種類です。同一局面3回と50手ルールは自動で引き分けとします。五目並べは禁じ手なし、5個以上をつないだ側が勝ちです。
 
-### エアホッケー（1.28）
+### エアホッケー（1.29）
 
 1. 「エアホッケー」を選びます。初めてのときは「チュートリアル」で青いマレットの移動、金色のパックを打つ動き、無人のゴールへのシュートを順に試せます。
 2. 1人なら「CPUと対戦」で「やさしい」「ふつう」「強い」から選びます。2人なら「1台で遊ぶ」で同じ画面の両側に分かれます。どちらも「試合開始」でカウントダウンが始まります。
@@ -26,6 +26,17 @@
 - オンラインでは両方の画面で自分が青、相手が赤です。2人が「準備完了」を押すとカウントダウンが始まります。自陣のドラッグ、矢印キーで動かします。決着後、両者が「もう一度対戦」を選ぶと同じ台で次の試合を準備できます。
 - サーバーが両者の操作を受け取って得点を確定します。端末では自分の操作を先に描くため、回線によって動きに遅れや位置の補正が生じます。画面の回転、別画面への切り替え、長い通信断では一時停止します。対戦を続けるときは2人で「再開する」を押します。中止するときは「試合を終了」を選びます。端末が接続できないままホームに戻ると相手に終了を伝えられないことがあります。
 - ログインして5点先取で決着した試合は「対戦成績」の「エアホッケー」でCPU戦とオンライン対戦に分けて確認できます。ゲスト、1台での2人対戦、操作練習、途中で終了した試合は記録しません。Androidアプリでログインやフレンド機能を使うときはブラウザのアカウント版が開きます。
+
+#### 試合を巻き戻して動きを見直す
+
+1. ログインして試合を最後まで遊びます。「対戦成績」から「エアホッケー」を選び、CPU戦かオンライン対戦の履歴で「リプレイ」を押します。どちらの席で遊んでも、自分の青いマレットが下に来ます。
+2. 時間バーを押すか、つまみを左右に動かすと、その位置で止まります。再生ボタンの両側で前後に1コマ（1/30秒）、外側のボタンで5秒ずつ移動できます。キーボードでは時間バーにフォーカスして矢印キーで微調整、HomeとEndで先頭と最後に移動できます。速度は0.25倍から2倍まで選べます。
+3. 履歴の「動きの分析」から最初の失点（無失点なら最初の得点）に移れます。他の場面は得点ごとのボタンで選びます。「図で確認」で直前の動きとパックの軌道を見比べ、「この場面を再生」で得点まで繰り返し見直せます。失点時は守りに戻る方向や位置の例も示します。記録した動きに基づく提案のため、必ず防げるとは限りません。
+
+- 1.29以降に記録された試合が対象です。位置の記録がない過去の成績は引き続き確認できます。巻き戻しで対戦結果は変わりません。
+- 記録するのは試合中の両者のマレット、パックの位置と得点などです。オンライン対戦ではサーバーで確定した動きを使います。ゲスト自身の履歴には残りませんが、ログインした対戦相手のリプレイには両者の動きが入ります。
+- 成績の後にリプレイを別に保存します。「保存待ち」と出た場合は接続を確認し、保存が終わるまで画面を閉じずにお待ちください。取得や保存ができなかった場合も、成績は独立して残ります。
+- 一時停止中は時間が進みません。長い試合では各得点の直前1.4秒を細かく残して他の記録を間引き、間の位置を補間します。履歴を別の端末で開く場合は、リプレイの読み込みに通信が必要です。
 
 ### ポーカー（1.26）
 
@@ -321,7 +332,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 1. npm ci で依存関係を導入します。
 2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦・分析・ヒントのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
-3. npm run build でWeb版を生成します。PC単体版は手順2の後で `node scripts/standalone.mjs` を実行し、`outputs/board-game-1-28-0.html` をブラウザで開きます。
+3. npm run build でWeb版を生成します。PC単体版は手順2の後で `node scripts/standalone.mjs` を実行し、`outputs/board-game-1-29-0.html` をブラウザで開きます。
 4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行し、続けて同じコマンドのファイルを drizzle/0001_lively_captain_flint.sql、drizzle/0002_superb_garia.sql、drizzle/0003_chemical_star_brand.sql、drizzle/0004_jigsaw_art.sql、drizzle/0005_jigsaw_cleanup.sql の順に替えて実行します。すでに適用したファイルは再実行しません。画像生成はビルド後に `node test/jigsaw-worker.mjs` で確認できます。このテストは一時DBと外部APIの模擬応答だけを使います。
 5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
@@ -335,8 +346,9 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 ## 確認方法
 
-- `node --experimental-strip-types --test test/hockey-physics.mjs test/hockey-cpu.mjs test/hockey-match.mjs test/hockey-controls.mjs test/hockey-clock.mjs test/hockey-records.mjs test/hockey-sync.mjs test/hockey-prediction.mjs test/hockey-rooms.mjs` でエアホッケーの衝突・得点・CPU・入力・中断・保存条件を確認します。
-- 8820番でWeb版を起動し、`node --experimental-strip-types test/hockey-online-browser.mjs loss` で独立したゲストの番号参加、リンク、応答喪失、回転、得点と再戦を確認します。`node --experimental-strip-types test/friend-flow.mjs hockey` はローカルのテスト会員で招待、見送り、取消し、再入室と成績を確認します。
+- `node --experimental-strip-types --test test/hockey-physics.mjs test/hockey-cpu.mjs test/hockey-match.mjs test/hockey-controls.mjs test/hockey-clock.mjs test/hockey-records.mjs test/hockey-sync.mjs test/hockey-prediction.mjs test/hockey-rooms.mjs test/hockey-tape.mjs test/hockey-analysis.mjs test/hockey-channel.mjs test/hockey-uploads.mjs` でエアホッケーの衝突・得点・CPU・入力・中断・保存条件・記録の復元・動きの分析・結果の取得が遅れた場合の復旧を確認します。
+- 8820番でWeb版を起動し、`node --experimental-strip-types test/hockey-online-browser.mjs loss` で独立したゲストの番号参加、リンク、応答喪失、回転、得点と再戦を確認します。`node --experimental-strip-types test/friend-flow.mjs hockey` はローカルのテスト会員で招待、見送り、取消し、再入室、成績と両席のリプレイを確認します。
+- 同じ環境で `node --experimental-strip-types test/hockey-replay-browser.mjs` を実行すると、時間バーのドラッグ、コマ送り、速度変更、得点直前の図と区間再生、旧履歴や読み込み失敗時の表示を確認できます。引数に `narrow`、`wide`、`webkit` を指定できます。
 - 8820番でWeb版を起動し、`node --experimental-strip-types test/hockey-browser.mjs` でエアホッケーの対戦、停止と再開、再戦、操作練習を確認します。引数に `narrow`、`wide`、`webkit`、`offline`、`reduce` を指定できます。同じ方法で `test/hockey-input-browser.mjs` はChromeの複数指・マウス・キーボード操作、`test/hockey-results.mjs` はローカルのテスト用アカウントとゲストの成績・保存待ち・競合を確認します。
 
 - `node --experimental-strip-types --test test/poker-hand.mjs test/poker-payout.mjs test/poker-round.mjs test/poker-bet.mjs test/poker-cpu.mjs test/poker-records.mjs test/poker-rooms.mjs test/poker-replay.mjs test/poker-sync.mjs test/poker-review.mjs` で全5枚の組み合わせ、精算、ターン、CPU、席別の応答と保存、再生と分析を確認します。
