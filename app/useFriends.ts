@@ -34,6 +34,12 @@ async function send(tag:string,command:FriendCommand):Promise<Result>{
   }finally{clearTimeout(timeout)}
 }
 
+export async function tagCandidates(tag:string,code:string,table:string){
+  const data=await send(tag,{op:'tagCandidates',code,table})
+  if(!data.contacts)throw Error(interrupted)
+  return data.contacts
+}
+
 export type Friends=ReturnType<typeof useFriends>
 export type Table=ReturnType<typeof useTable>
 
