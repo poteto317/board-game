@@ -1,15 +1,17 @@
 import type {RoomKind} from './roomKinds.ts'
+import type {TagSnapshot} from './tag/room.ts'
 import type {HockeySnapshot} from './hockey/room.ts'
 import type {Snapshot} from './rooms.ts'
 import type {PokerSnapshot} from './poker/room.ts'
 import type {DaifugoSnapshot} from './daifugo/room.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
 import {activeBook} from './player/book.ts'
+import {resultFor,saveTag} from './tag/records.ts'
 
 export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
-const key='banbiyori-seat-v1'
+type Live=(Snapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+export const seatKey='banbiyori-seat-v1'
 
 // Only a live seat (including a pending next hand) and one unconfirmed
 // join can be resumed here. No snapshot or guest ticket goes to disk.
@@ -23,7 +25,8 @@ export function clearGuestSeats(){
 }
 
 export function roomData(room:Live,signed:boolean):Resume{
-  const {code,expires,game,invitation}=room
+  const {code,expires,game}=room
+  const invitation='invitation' in room?room.invitation:undefined
   return {code,expires,game:{kind:game.kind},
     ...('table' in room?{table:room.table}:{}),
     ...(signed?invitation?{inviteId:invitation.id}:{}:{token:room.token})}
@@ -33,9 +36,20 @@ function lastRoom():Resume|null{
   const player=activeBook()
   if(!player)return guest
   try{
-    const saved=JSON.parse(player.read(key)??'null')
+    const saved=JSON.parse(player.read(seatKey)??'null')
     return saved?.game?.kind&&/^\d{6}$/.test(saved.code)?saved:null
   }catch{return null}
+}
+// Only extend an existing seat. A late checkpoint must not restore a
+// cleared guest ticket or overwrite a different room with the same code.
+export function refreshTagSeat(room:TagSnapshot&{token:string}){
+  const saved=lastRoom()
+  if(!saved||saved.game.kind!=='tag'||saved.code!==room.code||saved.table!==room.table||
+    (saved.token&&saved.token!==room.token)||room.game.outcome||room.expires<=saved.expires)return
+  const updated={...saved,expires:room.expires}
+  const player=activeBook()
+  if(player)player.write(seatKey,JSON.stringify(updated))
+  else guest=updated
 }
 export function loadRoom(){
   const resume=lastRoom()
@@ -63,7 +77,7 @@ export function clearRoom(target:RoomTarget){
     if(saved.inviteId!==target.inviteId)return true
   }else if(!target.code||saved.code!==target.code||saved.table!==target.table||
     (saved.token&&saved.token!==target.token))return true
-  if(player)return player.write(key,null)
+  if(player)return player.write(seatKey,null)
   guest=null
   voting=null
   return true
@@ -99,18 +113,27 @@ export function keepPokerSeat(room:PokerSnapshot&{token:string}){
 export function keepHockeySeat(room:HockeySnapshot&{token:string}){
   if(room.status!=='over')return true
   const player=activeBook()
-  if(player)return player.write(key,JSON.stringify(roomData(room,true)))
+  if(player)return player.write(seatKey,JSON.stringify(roomData(room,true)))
   guest=roomData(room,false)
   voting=null
   joining=null
   return true
 }
 export function rememberRoom(room:Live){
+  // A confirmed match can arrive while the page is hidden, or in the
+  // initial read on re-entry. Queue the score before releasing its seat.
+  if('tg' in room&&room.game.outcome){
+    if(activeBook()&&room.match&&room.finished){
+      const result=resultFor(room.match,room.seat,'online',room.finished)
+      if(!result||!saveTag(result))return false
+    }
+    return clearRoom(room)
+  }
   // Pending invitations can be reopened in Friends. Keep the previous game.
-  if(room.invitation&&!room.paired)return true
+  if('invitation' in room&&room.invitation&&!room.paired)return true
   if('hk' in room&&room.game.outcome)return hockeyVotePending(room)?keepHockeySeat(room):clearRoom(room)
   const player=activeBook()
-  if(player)return player.write(key,JSON.stringify(roomData(room,true)))
+  if(player)return player.write(seatKey,JSON.stringify(roomData(room,true)))
   if(room.game.outcome&&!pokerVotePending(room)){
     // A poll can carry only another seat's vote while our conflicting
     // vote is being retried. Its response may be the last one we see.

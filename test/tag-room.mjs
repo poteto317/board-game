@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {storage} from './room-db.mjs'
 import {roomApi} from '../lib/rooms.ts'
 import {newResultId} from '../lib/results.ts'
+import {rememberRoom,loadRoom,refreshTagSeat,clearGuestSeats} from '../lib/roomResume.ts'
 import {duration} from '../lib/roomHttp.ts'
 
 function setup(t){
@@ -180,6 +181,32 @@ test('同時の準備は他の席に影響せず、マップ変更をまたい�
   assert.deepEqual(waiting.roster.slice(1).map(p=>p.ready),[true,true,true])
   await update(0,r,{type:'options',course:'woods',seconds:30})
   assert.equal((await apply(1,seats[0],ready,{settings:seats[0].settings})).http,409)
+})
+
+test('部屋の期限が延びたら同じ席だけ復帰可能にし、別の部屋や別の参加券を変更しない',async t=>{
+  const {create,join,wait,update,read}=setup(t)
+  t.after(clearGuestSeats)
+  const first=await create(),token='1'.repeat(48)
+  assert.ok(rememberRoom({...first,token}))
+  wait(3600000)
+  await join(1,first)
+  await update(1,first,ready)
+  const live=await update(0,first,{type:'start'})
+  assert.equal(live.expires-first.expires,3600000)
+  for(const bad of [{token:'2'.repeat(48)},{code:'000000'},{table:'a'.repeat(32)}]){
+    refreshTagSeat({...live,token,...bad})
+    assert.equal(loadRoom().resume.expires,first.expires)
+  }
+  refreshTagSeat({...live,token})
+  refreshTagSeat({...first,token})
+  wait(duration-50*60000)
+  assert.equal(loadRoom().resume?.expires,live.expires)
+  const result=await read(0,live)
+  assert.ok(result.finished)
+  rememberRoom({...result,token})
+  assert.equal(loadRoom().resume,null)
+  refreshTagSeat({...live,token})
+  assert.equal(loadRoom().resume,null)
 })
 
 test('作成応答の再取得も既存の卓を現在時刻まで進めてから返す',async t=>{
