@@ -9,6 +9,7 @@ async function accountHelp(p){
   const count=await p.locator('.covers .game-card:not(.jigsaw)').count()
   assert.ok(description.includes(count+'つの対戦ゲームの成績'))
   assert.match(description,/エアホッケーは最後まで遊んだCPU戦とオンライン対戦/)
+  assert.match(description,/リプレイ/)
   await choose(p,'閉じる')
 }
 const notice=p=>p.locator('.hk-save')
@@ -34,7 +35,7 @@ async function guest(){
   await choose(p,'ホームに戻る')
   await p.locator('.results-open').first().click()
   await p.locator('.guest-results').waitFor()
-  assert.deepEqual(await p.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)].filter(k=>/hockey|result-v/.test(k))),[])
+  assert.deepEqual(await p.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)].filter(k=>/hockey|hk-film|result-v/.test(k))),[])
   await p.close()
 }
 async function results(p,n){
