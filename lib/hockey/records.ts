@@ -1,34 +1,12 @@
-import {levels,type Level} from '../cpu/level.ts'
+import type {Level} from '../cpu/level.ts'
 import {activeBook} from '../player/book.ts'
-import type {Entry} from '../player/identity.ts'
 import type {HockeySnapshot} from './room.ts'
-import type {Finish,Summary,Mode} from '../results.ts'
+import type {Summary,Mode} from '../results.ts'
 import {winning} from './match.ts'
+import {hockeyPrefix,parse,valid,type HockeyResult} from './result.ts'
 
-export type HockeyResult=Finish&{level:Level|'online';blue:number;red:number}
-export const hockeyPrefix='banbiyori-hockey-v1-'
+export {hockeyPrefix,validHockeyEntry,type HockeyResult} from './result.ts'
 
-function valid(r:HockeyResult){
-  return !!r&&typeof r.id==='string'&&/^[a-f0-9]{32}$/.test(r.id)&&
-    Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&(r.level==='online'||levels.includes(r.level))&&
-    Number.isInteger(r.blue)&&Number.isInteger(r.red)&&Math.min(r.blue,r.red)>=0&&
-    Math.max(r.blue,r.red)===winning&&r.blue!==r.red&&
-    Object.keys(r).every(k=>['id','at','level','blue','red'].includes(k))
-}
-
-function parse(raw:string|null){
-  if(!raw||raw.length>512)return
-  try{
-    const r:HockeyResult=JSON.parse(raw)
-    if(valid(r))return r
-  }catch{}
-}
-
-export function validHockeyEntry(e:Entry){
-  if(e.revision!==0||typeof e.value!=='string')return false
-  const r=parse(e.value)
-  return !!r&&e.key===hockeyPrefix+r.id
-}
 export function saveHockey(r:HockeyResult){
   const book=activeBook()
   if(!book||!valid(r))return false
