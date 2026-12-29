@@ -24,10 +24,11 @@ function setup(pages=[]){
 
 test('Background push displays requests, all game invites and tests without private details',async()=>{
   const {notifications:n,dispatch}=setup()
-  for(const [type,game,text] of [
+  const cases=[
     ['request',null,'フレンド申請'],['test',null,'テスト通知'],
-    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','オセロ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー']
-  ]){
+    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','オセロ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー'],['invite','hockey','エアホッケー']
+  ]
+  for(const [type,game,text] of cases){
     await dispatch('push',{data:{json:()=>({type,game,title:'untrusted',name:'unknown',url:'https://example.net/',code:123456})}})
     const message=n.at(-1)
     assert.ok(message.title.includes(text))
@@ -37,7 +38,7 @@ test('Background push displays requests, all game invites and tests without priv
     assert.equal(message.data.kind,type)
     assert.doesNotMatch(JSON.stringify(message),/untrusted|unknown|example.net|123456/)
   }
-  assert.equal(n.length,10)
+  assert.equal(n.length,cases.length)
 })
 
 test('Missing or malformed messages still give a visible, neutral notification',async()=>{
