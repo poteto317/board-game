@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {recording} from './hockey-film-fixture.mjs'
+import {filmPrefix,parseFilm} from '../lib/hockey/archive.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
 import {saveHockey,readHockey,onlineHockeyResult,hockeySummary,hockeyPrefix} from '../lib/hockey/records.ts'
@@ -73,4 +75,21 @@ test('会員の台の再開情報には台IDが必須で、ゲストのチケッ
   assert.equal(valid({...saved,table:undefined}),false)
   assert.equal(valid({...saved,token:'a'.repeat(48)}),false)
   assert.equal(valid({...saved,score:[3,2]}),false)
+})
+
+test('replay records require matching keys, perspective, metadata, scores and a complete trace',()=>{
+  const key=filmPrefix+win.id,data=recording({points:[0,0,0,0,0]}).data
+  const pack={v:1,result:win,side:0,data}
+  const e={key,value:JSON.stringify(pack),revision:0}
+  assert.ok(validEntry(e))
+  assert.ok(parseFilm(e.value))
+  for(const bad of [{v:2},{side:1},{side:'0'},{data:null},{data:data.slice(15)},{result:{...win,red:1}},
+    {result:{...win,level:'lesson'}},{result:{...win,name:'x'}},{token:'private'},{result:null}]){
+    const value=JSON.stringify({...pack,...bad})
+    assert.equal(validEntry({...e,value}),false)
+    assert.equal(parseFilm(value),null)
+  }
+  for(const bad of [{revision:1},{key:filmPrefix+loss.id},{value:'@'},{value:null},{value:' '.repeat(200000)+e.value}]){
+    assert.equal(validEntry({...e,...bad}),false)
+  }
 })
