@@ -28,7 +28,7 @@ export function hockeySeat(){
       retry(room)
       if(room.finished&&state.saved===undefined&&activeBook()){
         const result=onlineHockeyResult(room)
-        if(result)state.saved=saveHockey(result)?result.id:null
+        if(result)state.saved=saveHockey(result,room.film,room.seat)?result.id:null
       }
     }
     round=room.round
