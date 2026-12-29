@@ -1,6 +1,7 @@
 import {hockeyPrefix,validHockeyEntry} from '../hockey/result.ts'
+import {filmPrefix,filmRequirement,validFilmEntry} from '../hockey/archive.ts'
 import {practicePrefix,validPracticeEntry} from '../poker/practice.ts'
-import {validPokerEntry,validReplayEntry,replayPrefix,resultPrefix as pokerPrefix} from '../poker/records.ts'
+import {replayRequirement,validPokerEntry,validReplayEntry,replayPrefix,resultPrefix as pokerPrefix} from '../poker/records.ts'
 import {validDaifugoEntry,dfPrefix} from '../daifugo/records.ts'
 import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
 import {validId} from '../friends/types.ts'
@@ -13,7 +14,9 @@ import {parseJournal} from '../training/daily.ts'
 import {suspendedKey,validSave} from './suspended.ts'
 import type {Entry} from './identity.ts'
 
-export {replayRequirement as prerequisite} from '../poker/records.ts'
+export function prerequisite(e:Entry){
+  return e.key.startsWith(filmPrefix)?filmRequirement(e):replayRequirement(e)
+}
 export const resultPrefix='banbiyori-result-v1-'
 const question=/^banbiyori-drill-(stats-)?v1-[a-f0-9]{32}-[01]-\d{1,9}$/
 const kinds='(?:reversi|chess|gomoku|go|shogi)'
@@ -27,6 +30,7 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(filmPrefix))return validFilmEntry(item)
   if(key.startsWith(hockeyPrefix))return validHockeyEntry(item)
   if(key.startsWith(practicePrefix))return validPracticeEntry(item)
   if(key.startsWith(replayPrefix))return validReplayEntry(item)
