@@ -1,7 +1,8 @@
 import {useCallback,useState} from 'react'
+import {filmPrefix} from '../../lib/hockey/archive'
 import {levelNames} from '../../lib/cpu/level'
 import type {Match} from '../../lib/hockey/match'
-import {saveHockey,hockeyPrefix,type HockeyResult} from '../../lib/hockey/records'
+import {hockeyPrefix,saveHockey,hockeySaved,type HockeyResult} from '../../lib/hockey/records'
 import {activeBook} from '../../lib/player/book'
 import {newResultId} from '../../lib/results'
 import {usePlayer} from '../usePlayer'
@@ -10,22 +11,25 @@ import {usePlayer} from '../usePlayer'
 // dialog must never enqueue another copy of a completed match.
 export function useHockeyResult(){
   const [id,identify]=useState<string|null>()
-  const finish=useCallback(({mode,score:[blue,red]}:Match)=>{
-    if(mode==='lesson'||mode==='duo'||!activeBook())return
+  const [owner]=useState(()=>activeBook())
+  const finish=useCallback(({mode,score:[blue,red]}:Match,data?:string)=>{
+    if(mode==='lesson'||mode==='duo'||!owner||owner!==activeBook()||owner.state.sync==='expired')return
     const id=newResultId()
-    identify(saveHockey({id,at:Date.now(),level:mode,blue,red})?id:null)
-  },[])
+    identify(saveHockey({id,at:Date.now(),level:mode,blue,red},data)?id:null)
+  },[owner])
   return {id,finish}
 }
 
-export function HockeySave({id}:{id:string|null}){
+export function HockeySave({id,fetching=false}:{id:string|null;fetching?:boolean}){
   const owner=usePlayer()
-  const key=hockeyPrefix+id
+  const saved=id&&hockeySaved(id)
   const book=activeBook()
-  const error=!id||!owner||owner.sync==='expired'||!book?.read(key)||book.hasConflict(key)
+  const error=!saved||!owner||owner.sync==='expired'||!saved.score
   const text=error?'この試合の結果を保存できませんでした。':
-    owner.sync==='retry'?'保存待ちです。接続を確認し、画面を閉じずにお待ちください。':
-    owner.sync==='saving'?'成績を保存中…':'成績を保存しました'
+    book?.changed(hockeyPrefix+id)?(owner.sync==='retry'?'保存待ちです。接続を確認し、画面を閉じずにお待ちください。':'成績を保存中…'):
+    fetching?'成績を保存しました。リプレイを取得中…':
+    book?.changed(filmPrefix+id)?(owner.sync==='retry'?'成績を保存しました。リプレイは保存待ちです。':'成績を保存しました。リプレイを保存中…'):
+    saved.film?'成績とリプレイを保存しました':'成績を保存しました。リプレイは保存できませんでした。'
   return <small className="hk-save" role="status">{text}</small>
 }
 

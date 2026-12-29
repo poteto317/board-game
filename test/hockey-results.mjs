@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {parseFilm} from '../lib/hockey/archive.ts'
 import {browser,device,memberDevice,errors,tap} from './mahjong-browser-tools.mjs'
 import {initial,selectMode,choose,ui,begin,finish,freeze,tick,training,scores,capture} from './hockey-play.mjs'
 
@@ -12,6 +13,7 @@ async function accountHelp(p){
   assert.match(description,/リプレイ/)
   await choose(p,'閉じる')
 }
+const films=p=>p.evaluate(()=>Object.entries(testBook).filter(([k])=>k.startsWith('banbiyori-hk-film-v1-')).map(([,v])=>v))
 const notice=p=>p.locator('.hk-save')
 const count=async(p,n)=>assert.equal((await records(p)).length,n)
 async function enter(p){
@@ -92,6 +94,10 @@ async function member(){
   assert.match(await notice(p).innerText(),/保存しました/)
   await capture(p,'saved')
   const [r]=await records(p)
+  const film=parseFilm((await films(p))[0],r)
+  assert.ok(film,'CPU match was not recorded')
+  assert.equal(film.goals.length,5)
+  assert.match(await notice(p).innerText(),/リプレイ/)
   assert.deepEqual([r.level,r.blue,r.red],['hard',0,5])
   await choose(p,'ホームに戻る')
   await results(p,1)
@@ -111,6 +117,7 @@ async function member(){
   assert.equal(await notice(p).count(),0)
   await choose(p,'対戦方法を変える')
   await count(p,1)
+  assert.equal((await films(p)).length,1)
   await ui(p).getByText('CPUと対戦',{exact:true}).click()
   await choose(p,'強い')
   await begin(p)
@@ -129,6 +136,7 @@ async function member(){
   assert.equal(new Set((await records(p)).map(r=>r.id)).size,3)
   await choose(p,'ホームに戻る')
   await results(p,3)
+  assert.equal((await films(p)).length,3)
   // A rejected row is different from a transient transport failure.
   await p.evaluate(()=>{
     const send=window.fetch.bind(window)
@@ -146,9 +154,68 @@ async function member(){
   assert.match(await notice(p).innerText(),/保存できませんでした/)
   await p.close()
 }
+
+async function otherLevels(){
+  const p=await memberDevice(...initial)
+  await freeze(p)
+  await p.evaluate(()=>{Math.random=()=>0})
+  for(const [i,label] of ['やさしい','ふつう'].entries()){
+    await selectMode(p,'CPUと対戦')
+    await choose(p,label)
+    await begin(p)
+    if(!i)await p.evaluate(()=>{
+      const send=window.fetch.bind(window)
+      window.holdFilm=true
+      window.fetch=(url,init)=>{
+        if(window.holdFilm&&init?.body&&new URL(url,location.href).pathname==='/api/player'){
+          const cmd=JSON.parse(init.body)
+          if(cmd.op==='save'&&cmd.entries.some(e=>e.key.startsWith('banbiyori-hk-film-'))){
+            return Promise.resolve(new Response(null,{status:503}))
+          }
+        }
+        return send(url,init)
+      }
+    })
+    if(i===1)await p.evaluate(()=>{
+      const send=window.fetch.bind(window)
+      window.fetch=(url,init)=>{
+        if(init?.body&&new URL(url,location.href).pathname==='/api/player'){
+          const cmd=JSON.parse(init.body)
+          if(cmd.op==='save'){
+            const saved=cmd.entries.map(({key,value})=>{
+              if(key.startsWith('banbiyori-hk-film-'))return false
+              testBook.setItem(key,value)
+              return true
+            })
+            return Promise.resolve(new Response(JSON.stringify({saved}),{status:409}))
+          }
+        }
+        return send(url,init)
+      }
+    })
+    await finish(p)
+    await tick(p,300)
+    await count(p,i+1)
+    const score=(await records(p))[i]
+    assert.equal(score.level,i?'normal':'easy')
+    if(!i){
+      assert.equal((await films(p)).length,0)
+      assert.match(await notice(p).innerText(),/成績を保存しました。リプレイは保存待ち/)
+      await p.evaluate(()=>{window.holdFilm=false})
+      await tick(p,9000)
+      assert.ok(parseFilm((await films(p))[0],score))
+      assert.match(await notice(p).innerText(),/成績とリプレイを保存しました/)
+    }
+    else assert.match(await notice(p).innerText(),/成績を保存しました[\s\S]*リプレイ.*保存できません/)
+    await choose(p,'ホームに戻る')
+  }
+  assert.equal((await films(p)).length,1)
+  await p.close()
+}
 try{
   await member()
   await guest()
+  await otherLevels()
   assert.deepEqual(errors,[])
   console.log('OK hockey results, modes, totals, levels, retry and privacy',initial)
 }finally{await browser.close()}
