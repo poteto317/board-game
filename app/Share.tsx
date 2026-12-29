@@ -63,7 +63,19 @@ export function Install({install}:{install?:()=>void}){
 export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   const live=t.online!
   const title=roomTitles[live.game.kind]+('pk' in live?'・'+variants[live.options.variant]:'')+('go' in live.game&&live.game.go?' '+live.game.go.n+'路':'')
-  const url=location.origin+'/?room='+live.code
+  return <main className="waiting">
+    <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
+    <RoomLinks code={live.code} title={title} status={
+      <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live?live.options.people:live.people)+'人）'}</div>
+    }/>
+    <Notice text={t.error}/>
+    {t.df.live&&<button className="link" onClick={()=>t.show('df-rules')}>ローカルルールを確認</button>}
+    {(!('table' in live)||live.seat===0)&&<button className="link cancel-room" disabled={t.busy} onClick={t.cancelWaiting}>部屋を閉じる</button>}
+  </main>
+}
+
+export function RoomLinks({code,title,status}:{code:string;title:string;status?:React.ReactNode}){
+  const url=location.origin+'/?room='+code
   const [copied,setCopied]=useState('')
   const [fallback,setFallback]=useState(false)
   async function copy(value:string,key:string){
@@ -73,31 +85,25 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
     }catch{setFallback(true)}
   }
   async function share(){
-    if(window.Banbiyori){window.Banbiyori.shareInvite(live.code);return}
+    if(window.Banbiyori){window.Banbiyori.shareInvite(code);return}
     if(navigator.share)try{
-      await navigator.share({title:'ボードゲーム',text:title+'で対戦しよう！ 部屋番号 '+live.code,url})
+      await navigator.share({title:'ボードゲーム',text:title+'で対戦しよう！ 部屋番号 '+code,url})
       return
     }catch(e){if((e as Error)?.name==='AbortError')return}
     await copy(url,'link')
   }
   const canShare=!!window.Banbiyori||typeof navigator.share==='function'
-  return <main className="waiting">
-    <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
-    <div className="invitation">
+  return <div className="invitation">
       <section>
-        <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live?live.options.people:live.people)+'人）'}</div>
+        {status}
         <p>部屋番号</p>
-        <button className="room-code" onClick={()=>copy(live.code,'number')} aria-label={'部屋番号 '+live.code+' をコピー'}><b>{live.code}</b>{copied==='number'?<Check/>:<Copy/>}</button>
+        <button className="room-code" onClick={()=>copy(code,'number')} aria-label={'部屋番号 '+code+' をコピー'}><b>{code}</b>{copied==='number'?<Check/>:<Copy/>}</button>
         <button className="primary" onClick={share}>{copied==='link'?<><Check size={19}/>リンクをコピーしました</>:canShare?<><Share2 size={19}/>招待リンクを共有</>:<><Copy size={19}/>招待リンクをコピー</>}</button>
         {fallback&&<input aria-label="招待URL" readOnly value={url} onFocus={e=>e.target.select()}/>}
       </section>
       <section>
-        <Matrix url={url} label={'部屋 '+live.code+' への招待QRコード'}/>
+        <Matrix url={url} label={'部屋 '+code+' への招待QRコード'}/>
         <p>カメラで読み取って参加<br/><strong>インストール・登録不要</strong></p>
       </section>
     </div>
-    <Notice text={t.error}/>
-    {t.df.live&&<button className="link" onClick={()=>t.show('df-rules')}>ローカルルールを確認</button>}
-    {(!('table' in live)||live.seat===0)&&<button className="link cancel-room" disabled={t.busy} onClick={t.cancelWaiting}>部屋を閉じる</button>}
-  </main>
 }
