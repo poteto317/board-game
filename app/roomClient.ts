@@ -1,0 +1,38 @@
+import type {Snapshot} from '../lib/rooms'
+import type {PokerSnapshot} from '../lib/poker/room'
+import type {DaifugoSnapshot} from '../lib/daifugo/room'
+import type {MahjongSnapshot} from '../lib/mahjong/room'
+import type {HockeySnapshot} from '../lib/hockey/room'
+import {activeBook} from '../lib/player/book'
+import {profileHeader} from '../lib/player/identity'
+
+type State=Snapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot
+export type Connection=State&{token:string}
+export type LiveHockey=HockeySnapshot&{token:string}
+
+export class RoomError extends Error{
+  code:string
+  constructor(code:string,message:string){super(message);this.code=code}
+}
+export async function request(op:string,ticket:string,fields:Record<string,unknown>,limit=11500):Promise<Connection>{
+  const controller = new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),limit)
+  try{
+    const player=activeBook()
+    const headers=new Headers({'Content-Type':'application/json'})
+    if(player)headers.set(profileHeader,player.state.profile.tag)
+    const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1})})
+    const data=await res.json() as State & {error:string;message:string}
+    if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
+      player.close()
+      throw new RoomError('session','ログインを確認してください。')
+    }
+    if(!res.ok)throw new RoomError(data.error,data.message||'通信できませんでした。')
+    if(!['cancel','cancelInvite','declineInvite'].includes(op)&&!data.game)throw new Error()
+    return {...data,token:ticket}
+  }catch(e){
+    if(e instanceof RoomError)throw e
+    throw new RoomError('network','通信できません。接続を確認してもう一度お試しください。')
+  }finally{clearTimeout(timeout)}
+}
