@@ -1,15 +1,16 @@
 import {levels,type Level} from '../cpu/level.ts'
 import {activeBook} from '../player/book.ts'
 import type {Entry} from '../player/identity.ts'
-import type {Finish,Summary} from '../results.ts'
+import type {HockeySnapshot} from './room.ts'
+import type {Finish,Summary,Mode} from '../results.ts'
 import {winning} from './match.ts'
 
-export type HockeyResult=Finish&{level:Level;blue:number;red:number}
+export type HockeyResult=Finish&{level:Level|'online';blue:number;red:number}
 export const hockeyPrefix='banbiyori-hockey-v1-'
 
 function valid(r:HockeyResult){
   return !!r&&typeof r.id==='string'&&/^[a-f0-9]{32}$/.test(r.id)&&
-    Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&levels.includes(r.level)&&
+    Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&(r.level==='online'||levels.includes(r.level))&&
     Number.isInteger(r.blue)&&Number.isInteger(r.red)&&Math.min(r.blue,r.red)>=0&&
     Math.max(r.blue,r.red)===winning&&r.blue!==r.red&&
     Object.keys(r).every(k=>['id','at','level','blue','red'].includes(k))
@@ -37,13 +38,19 @@ export function saveHockey(r:HockeyResult){
   return existing===null?book.write(key,raw):existing===raw
 }
 
-export function readHockey():HockeyResult[]{
+export function onlineHockeyResult(s:HockeySnapshot):HockeyResult|undefined{
+  const {finished,seat,game,rink:{score}}=s
+  if(!finished||game.outcome?.winner==null||score[game.outcome.winner]!==winning)return
+  return {...finished,level:'online',blue:score[seat],red:score[1-seat]}
+}
+
+export function readHockey(mode?:Mode):HockeyResult[]{
   const book=activeBook()
   if(!book)return []
   const rows=new Map<string,HockeyResult>()
   for(const raw of book.values(hockeyPrefix)){
     const r=parse(raw)
-    if(r&&book.read(hockeyPrefix+r.id)===raw)rows.set(r.id,r)
+    if(r&&(!mode||mode===(r.level==='online'?'online':'cpu'))&&book.read(hockeyPrefix+r.id)===raw)rows.set(r.id,r)
   }
   return [...rows.values()].sort((a,b)=>b.at-a.at)
 }

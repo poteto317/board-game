@@ -35,8 +35,8 @@ export function HockeyPast({r}:{r:HockeyResult}){
   return <li className="past-game hockey">
     <span className={'past-mark '+(win?'win':'loss')}>{win?'勝ち':'負け'}</span>
     <div className="past-info">
-      <div><b>エアホッケー</b><span className={'past-level '+r.level}>{levelNames[r.level]}</span></div>
-      <small>あなた {r.blue} 対 {r.red} CPU</small>
+      <div><b>エアホッケー</b><span className={'past-level '+r.level}>{r.level==='online'?'オンライン':levelNames[r.level]}</span></div>
+      <small>あなた {r.blue} 対 {r.red} {r.level==='online'?'相手':'CPU'}</small>
     </div>
     <time dateTime={time.toISOString()}>{time.toLocaleDateString('ja-JP')}
       <span>{time.toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})}</span>

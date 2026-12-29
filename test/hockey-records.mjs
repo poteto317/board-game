@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {validEntry} from '../lib/player/records.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
-import {saveHockey,readHockey,hockeySummary,hockeyPrefix} from '../lib/hockey/records.ts'
+import {saveHockey,readHockey,onlineHockeyResult,hockeySummary,hockeyPrefix} from '../lib/hockey/records.ts'
 
 const win={id:'a'.repeat(32),level:'easy',at:100,blue:5,red:0}
 const loss={...win,id:'b'.repeat(32),level:'hard',at:200,blue:4,red:5}
 const entry=r=>({key:'banbiyori-hockey-v1-'+r.id,value:JSON.stringify(r),revision:0})
 
-test('本人の完了したCPU戦だけを新規作成できる',()=>{
+test('完了したCPU戦を新規作成でき、無効なレベルや点数を拒否する',()=>{
   assert.ok(validEntry(entry(win)))
   assert.ok(validEntry(entry(loss)))
   const e=entry(win)
@@ -21,7 +21,10 @@ test('本人の完了したCPU戦だけを新規作成できる',()=>{
   }
 })
 
+const end={finished:{id:'9'.repeat(32),at:2000},seat:1,rink:{score:[2,5]},game:{outcome:{winner:1}}}
 test('ゲストで記録せず、ログイン後は同一IDを二重に保存しない',()=>{
+  const final=onlineHockeyResult(end)
+  assert.equal(saveHockey(final),false)
   assert.equal(saveHockey(win),false)
   assert.deepEqual(readHockey(),[])
   const duplicate={...entry(loss),key:hockeyPrefix+'c'.repeat(32)}
@@ -36,6 +39,12 @@ test('ゲストで記録せず、ログイン後は同一IDを二重に保存し
     assert.equal(saveHockey({...win,red:3}),false)
     assert.deepEqual(readHockey(),[loss,win])
     assert.equal(book.read(entry(loss).key),entry(loss).value)
+    assert.ok(saveHockey(final))
+    assert.ok(saveHockey(final))
+    assert.deepEqual(readHockey('online'),[final])
+    assert.deepEqual(readHockey('cpu'),[loss,win])
+    assert.equal(hockeySummary(readHockey('cpu')).wins,1)
+    assert.deepEqual(readHockey('practice'),[])
   }finally{book.close()}
   assert.equal(saveHockey(win),false)
   assert.deepEqual(readHockey(),[])
@@ -47,4 +56,21 @@ test('得点を足さず試合ごとに勝率を集計する',()=>{
   assert.deepEqual(hockeySummary(rows,'easy'),{played:2,wins:1,losses:1,draws:0,rate:.5})
   assert.equal(hockeySummary(rows,'hard').rate,0)
   assert.equal(hockeySummary(rows,'normal').rate,null)
+})
+
+test('赤側の本人から見た点数を集計し、途中終了は保存しない',()=>{
+  const final=onlineHockeyResult(end)
+  assert.deepEqual(final,{...end.finished,level:'online',blue:5,red:2})
+  assert.equal(onlineHockeyResult({...end,finished:undefined}),undefined)
+  assert.equal(onlineHockeyResult({...end,game:{outcome:{winner:null}}}),undefined)
+  assert.ok(validEntry(entry(final)))
+})
+
+test('会員の台の再開情報には台IDが必須で、ゲストのチケットは拒否する',()=>{
+  const valid=data=>validEntry({key:'banbiyori-seat-v1',value:JSON.stringify(data),revision:1})
+  const saved={game:{kind:'hockey'},code:'123456',expires:2000,table:'a'.repeat(32)}
+  assert.ok(valid(saved))
+  assert.equal(valid({...saved,table:undefined}),false)
+  assert.equal(valid({...saved,token:'a'.repeat(48)}),false)
+  assert.equal(valid({...saved,score:[3,2]}),false)
 })
