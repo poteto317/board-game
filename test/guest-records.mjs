@@ -9,7 +9,7 @@ import {readAll} from '../lib/mahjong/record.ts'
 import {loadSession,save,archive,recordReader,storageKey} from '../lib/mahjong/storage.ts'
 import {lastOpponent,rememberOpponent,savedPractice,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
-import {loadRoom,roomSummary,roomData,rememberRoom,rememberTicket,keepPokerSeat,cancelSeat,clearRoom,ticketFor} from '../lib/roomResume.ts'
+import {loadRoom,roomSummary,roomData,rememberRoom,rememberTicket,keepPokerSeat,keepHockeySeat,cancelSeat,clearRoom,ticketFor} from '../lib/roomResume.ts'
 
 const result=kind=>localResult(surrender(start(kind,kind==='go'?9:undefined,{human:0,level:'normal'})))
 const session=begin({mode:'cpu',seat:0,people:1,level:'normal'})
@@ -68,11 +68,11 @@ test('ゲストのCPU設定は強さと手番だけを保存し、対局の情�
   assert.deepEqual(JSON.parse(localStorage.getItem('banbiyori-settings-v1-shogi')),cpu)
 })
 
-test('8ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
+test('9ゲームとも復帰用の情報に盤面・棋譜・名前を含めず、終局時に復帰だけを解除する',t=>{
   const accesses=oldStorage(t)
-  for(const kind of [...games,'mahjong','daifugo','poker']){
-    const extra=kind==='mahjong'||kind==='daifugo'||kind==='poker'?{table:'b'.repeat(32)}:{}
-    const room={...live,...extra,game:{...live.game,kind},opponent:{name:'相手'}}
+  for(const kind of [...games,'mahjong','daifugo','poker','hockey']){
+    const extra=kind==='mahjong'||kind==='daifugo'||kind==='poker'||kind==='hockey'?{table:'b'.repeat(32)}:{}
+    const room={...live,...extra,...kind==='hockey'?{hk:1,rink:{score:[2,3]}}:{},game:{...live.game,kind},opponent:{name:'相手'}}
     const seat={...extra,game:{kind},code:room.code,token:room.token,expires:room.expires}
     assert.deepEqual(roomData(room,false),seat)
     assert.ok(rememberTicket(room.code,room.token))
@@ -88,6 +88,30 @@ test('8ゲームとも復帰用の情報に盤面・棋譜・名前を含めず�
     cancelSeat(room)
     assert.equal(ticketFor(room.code),null)
   }
+  assert.deepEqual(accesses,[])
+})
+
+test('ホッケーの再戦を申し込んだゲストは新しい試合の席だけを取り戻せる',t=>{
+  const accesses=oldStorage(t)
+  const finished={...live,hk:1,table:'c'.repeat(32),seat:0,round:1,status:'over',votes:[],
+    game:{kind:'hockey',outcome:{winner:1}},rink:{score:[2,5]}}
+  keepHockeySeat(finished)
+  assert.deepEqual(loadRoom().resume,roomData(finished,false))
+  assert.equal(ticketFor(finished.code),finished.token)
+  // A first voter can return to the wait without seeing any old score.
+  rememberRoom({...finished,votes:[0]})
+  assert.equal(ticketFor(finished.code),finished.token)
+  assert.deepEqual(loadRoom().resume,roomData(finished,false))
+  // Only an opponent voted. Our unconfirmed seat is no longer resumable.
+  rememberRoom({...finished,votes:[1]})
+  assert.equal(ticketFor(finished.code),null)
+  keepHockeySeat(finished)
+  const next={...finished,status:'standby',game:{kind:'hockey'},round:2}
+  rememberRoom(next)
+  assert.deepEqual(loadRoom().resume,roomData(next,false))
+  clearRoom(next)
+  keepHockeySeat({...finished,status:'closed'})
+  assert.equal(ticketFor(next.code),null)
   assert.deepEqual(accesses,[])
 })
 

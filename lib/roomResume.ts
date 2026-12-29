@@ -1,13 +1,14 @@
-import type {GameKind} from './game.ts'
+import type {RoomKind} from './roomKinds.ts'
+import type {HockeySnapshot} from './hockey/room.ts'
 import type {Snapshot} from './rooms.ts'
 import type {PokerSnapshot} from './poker/room.ts'
 import type {DaifugoSnapshot} from './daifugo/room.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
 import {activeBook} from './player/book.ts'
 
-export type Resume={code:string;expires:number;game:{kind:GameKind};token?:string;inviteId?:string;table?:string}
+export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+type Live=(Snapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 const key='banbiyori-seat-v1'
 
 // Only a live seat (including a pending next hand) and one unconfirmed
@@ -79,6 +80,9 @@ export function rememberTicket(code:string,token:string){
   if(!activeBook())joining={code,token,expires:Date.now()+86400000}
   return true
 }
+export function hockeyVotePending(room:Live){
+  return 'hk' in room&&room.status==='over'&&room.votes.includes(room.seat)
+}
 export function pokerVotePending(room:Live){
   return 'pk' in room&&!!room.game.outcome&&room.votes.includes(room.seat)
 }
@@ -90,9 +94,21 @@ export function keepPokerSeat(room:PokerSnapshot&{token:string}){
     voting={round:room.round,seat:room.seat}
   }
 }
+// A lost reply can hide a successful rematch. Members keep only the room
+// coordinates. Guest tickets stay in memory and cannot reopen a past score.
+export function keepHockeySeat(room:HockeySnapshot&{token:string}){
+  if(room.status!=='over')return true
+  const player=activeBook()
+  if(player)return player.write(key,JSON.stringify(roomData(room,true)))
+  guest=roomData(room,false)
+  voting=null
+  joining=null
+  return true
+}
 export function rememberRoom(room:Live){
   // Pending invitations can be reopened in Friends. Keep the previous game.
   if(room.invitation&&!room.paired)return true
+  if('hk' in room&&room.game.outcome)return hockeyVotePending(room)?keepHockeySeat(room):clearRoom(room)
   const player=activeBook()
   if(player)return player.write(key,JSON.stringify(roomData(room,true)))
   if(room.game.outcome&&!pokerVotePending(room)){
