@@ -38,22 +38,12 @@ async function numbered(a,b){
   return code
 }
 
-async function guests(){
-  const a=await f.device(),b=await f.device(null,844,390)
+async function undeliveredVote(){
+  const a=await f.device(),b=await f.device()
   const code=await numbered(a,b)
-  assert.equal(await card(b,0).getAttribute('aria-disabled'),'true')
-  await card(a,0).click()
-  await faces(b,1)
-  await close(a)
-  await button(a,'ホームに戻る').click()
-  await a.locator('.resumes button').filter({hasText:'神経衰弱'}).first().click()
-  await faces(a,1)
-  assert.equal(await card(a,0).getAttribute('aria-label'),await card(b,0).getAttribute('aria-label'))
   await button(a,'投了').click()
   await button(a,'投了する').click()
   await b.locator('.mm-summary').waitFor()
-  // Drop the vote before it gets to the room. A successful fresh read of
-  // this same revision must release the guest's provisional seat.
   const reconnect=gate()
   await b.route('**/api/room',async route=>{
     if(route.request().postDataJSON().op==='rematch')return route.abort()
@@ -66,7 +56,29 @@ async function guests(){
   }finally{reconnect.resolve()}
   await b.locator('.mm-alert').getByText(/再接続/).waitFor({state:'detached'})
   assert.deepEqual((await desk(code)).votes,[])
-  await b.unroute('**/api/room')
+  // No subsequent vote may advance the revision and release a stale seat.
+  await b.locator('.mm-summary').getByText('ホーム',{exact:true}).click()
+  await game(b).waitFor()
+  assert.equal(await b.locator('.resumes button').filter({hasText:'神経衰弱'}).count(),0,
+    'a fresh read releases the provisional seat even if the revision is unchanged')
+  await a.close()
+  await b.close()
+}
+
+async function guests(){
+  const a=await f.device(),b=await f.device(null,844,390)
+  await numbered(a,b)
+  assert.equal(await card(b,0).getAttribute('aria-disabled'),'true')
+  await card(a,0).click()
+  await faces(b,1)
+  await close(a)
+  await button(a,'ホームに戻る').click()
+  await a.locator('.resumes button').filter({hasText:'神経衰弱'}).first().click()
+  await faces(a,1)
+  assert.equal(await card(a,0).getAttribute('aria-label'),await card(b,0).getAttribute('aria-label'))
+  await button(a,'投了').click()
+  await button(a,'投了する').click()
+  await b.locator('.mm-summary').waitFor()
   await button(a,'もう一度').click()
   await a.locator('.mm-summary').getByText('相手の返事を待っています').waitFor()
   await a.locator('.mm-summary').getByText('ホーム',{exact:true}).click()
@@ -286,6 +298,7 @@ async function members(aa,bb){
 
 const deadline=setTimeout(()=>{throw Error('memory online test stuck')},140000)
 try{
+  await undeliveredVote()
   await guests()
   const [a,b]=await f.friends()
   await members(a,b)
