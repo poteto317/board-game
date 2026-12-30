@@ -6,7 +6,7 @@ import type {Format} from './mahjong/model.ts'
 
 export type Row = {friendship:string|null,invitation:string|null,code:string,host:string,guest:string|null,state:string,revision:number,expires:number}
 export type Command = { friendId?:string, inviteId?:string, op:string, code:string, token:string, kind:RoomKind, version:number, action:Action, size?:GoSize, edition?:number,
-  sp?:number, tg?:number, settings?:number, generation?:string, hk?:number, known?:string, summary?:boolean, pk?:number, variant?:unknown, df?:number, count?:number, rules?:unknown, move?:unknown, mj?:number, people?:number, level?:Level, format?:Format, key?:string, table?:string }
+  mm?:number, sp?:number, tg?:number, settings?:number, generation?:string, hk?:number, known?:string, summary?:boolean, pk?:number, variant?:unknown, df?:number, count?:number, rules?:unknown, move?:unknown, mj?:number, people?:number, level?:Level, format?:Format, key?:string, table?:string }
 export const duration=24*60*60*1000
 const messages={
   replaced:'別の画面で操作を開始しました。ホームから入り直してください。',
