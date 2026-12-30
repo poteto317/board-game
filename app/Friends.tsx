@@ -108,9 +108,9 @@ export function FriendDialog({t,friends:f}:Props){
     if(!current)return
     if((await f.action({op:'remove',id:current.id}))?.ok)done(labels.remove)
   }
-  async function choose(kind:RoomKind,format?:import('../lib/mahjong/model').Format,options?:import('../lib/daifugo/room').Options|import('../lib/poker/room').Options){
+  async function choose(kind:RoomKind,format?:import('../lib/mahjong/model').Format,options?:import('../lib/daifugo/room').Options|import('../lib/poker/room').Options|import('../lib/uno/room').Options){
     if(!current||f.busy)return
-    await t.invite(current.id,kind,kind==='daifugo'||kind==='poker'?options:kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
+    await t.invite(current.id,kind,kind==='uno'||kind==='daifugo'||kind==='poker'?options:kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
     void f.refresh()
   }
   return <Modal className="friends-dialog" title={title} key={view.page} close={close} icon={view.page==='notifications'?<Bell size={22}/>:<UsersRound size={23}/>}

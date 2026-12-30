@@ -66,7 +66,7 @@ export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   return <main className="waiting">
     <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
     <RoomLinks code={live.code} title={title} status={
-      <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live?live.options.people:live.people)+'人）'}</div>
+      <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live||'un' in live?live.options.people:live.people)+'人）'}</div>
     }/>
     <Notice text={t.error}/>
     {t.df.live&&<button className="link" onClick={()=>t.show('df-rules')}>ローカルルールを確認</button>}

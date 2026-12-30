@@ -41,14 +41,15 @@ dialog.result-book{
 }
 .result-modes button[aria-pressed=true]{background:#40395f;color:#f3eeff;box-shadow:inset 0 0 0 1px #bba2ff56}
 .result-modes button .bot{width:24px}
-.record-view .result-games{grid-template-columns:minmax(0,.76fr) repeat(7,minmax(0,1fr))}
-.record-view .result-games .result-game.all{grid-row:span 2;grid-template-rows:1fr auto}
-.record-view .result-game.all .all-icon{height:100%}
+.record-view .result-games{grid-template-columns:repeat(8,minmax(0,1fr))}
+.record-view .result-games .result-game.all{grid-row:auto;grid-template-rows:auto auto}
+.record-view .result-game.all .all-icon{height:52px}
 .record-view .result-games .result-game{container-type:inline-size}
 @container (max-width:92px){.result-game.hockey b span{display:none}}
 @container (max-width:60px){.record-view .result-games .result-game b{font-size:clamp(10px,25cqw,13px);letter-spacing:-.045em}}
 @container (max-width:39px){.record-view .result-games .result-game b{white-space:normal;text-wrap:balance}}
-.past-game.bowling .past-info small,.past-game.billiards .past-info small,.past-game.memory .past-info small{white-space:normal;line-height:1.6}
+.past-game.uno .past-info small,.past-game.bowling .past-info small,.past-game.billiards .past-info small,.past-game.memory .past-info small{white-space:normal;line-height:1.6}
+.result-game.uno,.record-view.uno{--color:#ff8f70}
 .result-game.speed,.record-view.speed{--color:#74dfd2}
 .past-game.speed .past-info small{white-space:normal;line-height:1.6}
 .result-game.tag,.record-view.tag{--color:#8ee9c0}
@@ -177,7 +178,7 @@ dialog.result-book{
   .record-view .result-game.hockey b span{display:none}
   .record-view .result-games .result-game{display:grid;grid-template-rows:1fr auto;justify-content:stretch;gap:0}
   .record-view .result-games .cover,.record-view .result-games .all-icon{width:100%;border-radius:9px 9px 0 0;height:37px}
-  .record-view .result-games .all-icon{height:100%}
+  .record-view .result-games .all-icon{height:37px}
   .record-view .result-game b{padding:5px 0}
 }
 @media(max-width:395px){
@@ -196,7 +197,7 @@ dialog.result-book{
   .top .results-open{padding-inline:8px;margin-right:1px}
   .result-book .modal-panel{padding-inline:12px}
   .result-modes button svg{display:none}
-  .result-games{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .record-view .result-games,.result-games{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
   .result-games .result-game{display:flex;justify-content:flex-start;gap:5px}
   .result-game .cover,.result-game .all-icon{width:34%;height:42px;border-radius:9px 0 0 9px}
   .result-game b{font-size:.8rem}

@@ -1,5 +1,7 @@
 import {useEffect,useState} from 'react'
 import {Check,Copy,Search,Send,UserPlus,UsersRound} from 'lucide-react'
+import {UnoFields} from './uno/Setup'
+import type {Options as UnoOptions} from '../lib/uno/room'
 import {PokerFields,initialOptions} from './poker/Setup'
 import type {Options as PkOptions} from '../lib/poker/room'
 import {SetupFields} from './daifugo/Setup'
@@ -111,10 +113,11 @@ export function AddFriend({t,friends:f,done}:Props&{done:(s:string)=>void}){
   </section>
 }
 
-export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:RoomKind,format?:Format,options?:Options|PkOptions)=>void;initial?:RoomKind}){
+export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Contact;choose:(kind:RoomKind,format?:Format,options?:Options|PkOptions|UnoOptions)=>void;initial?:RoomKind}){
   const [selected,select]=useState<RoomKind|undefined>(initial)
   const [format,setFormat]=useState<Format>('single')
   const [poker,configurePoker]=useState<PkOptions>({...initialOptions,people:2})
+  const [uno,configureUno]=useState<UnoOptions>({count:2,people:2,level:'normal'})
   const [options,configure]=useState<Options>({people:2,count:4,level:'normal',rules:t.df.rules})
   return <div className="challenge">
     <Person player={entry.player}/>
@@ -130,11 +133,12 @@ export function InviteGame({t,friends:f,entry,choose,initial}:Props&{entry:Conta
       <button key={k} aria-pressed={k===format} onClick={()=>setFormat(k)}>{formats[k]}</button>)}</div>
       <small>フレンドと2人で対戦します。残り2席はCPUです。</small></div>}
     {selected==='poker'&&<PokerFields disabled={f.busy} mode="friend" settings={poker} change={configurePoker}/>}
+    {selected==='uno'&&<UnoFields disabled={f.busy} mode="friend" settings={uno} change={configureUno}/>}
     {selected==='daifugo'&&<SetupFields mode="friend" t={t} settings={options} change={configure}/>}
     {selected==='go'&&<Sizes t={t}/>}
     {selected==='tag'?<small>招待は10分間有効です。待機室でもフレンドを追加して、2〜4人で対戦できます。</small>:
       <small>招待は24時間有効です。{selected==='speed'||selected==='hockey'?'2人が準備完了を押すと試合が始まります。':'相手が参加すると対局が始まります。'}</small>}
-    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,selected==='poker'?poker:{...options,rules:t.df.rules})}>
+    <button className="primary send-invite" disabled={!selected||f.busy} onClick={()=>selected&&choose(selected,format,selected==='uno'?uno:selected==='poker'?poker:{...options,rules:t.df.rules})}>
       <Send size={18}/>{selected?roomTitles[selected]+(selected==='go'?' '+t.goSize+'路':'')+'に招待する':'ゲームを選んでください'}
     </button>
   </div>
