@@ -63,6 +63,8 @@ test('the server checks the seat before the input and plays each shot once',asyn
   assert.deepEqual(ended.game.outcome,{winner:0,reason:'投了'})
   const first=await call(guest,'rematch',ended)
   assert.deepEqual(first.votes,[1])
+  // Voting again changes nothing, so the other player's vote cannot conflict.
+  assert.equal((await call(guest,'rematch',first)).version,first.version)
   assert.deepEqual(first.finished,ended.finished)
   const again=await call(host,'rematch',first)
   assert.deepEqual([again.round,again.board.turn,again.board.shots,again.game.outcome],[2,1,0,null])
