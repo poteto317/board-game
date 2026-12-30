@@ -48,7 +48,7 @@ dialog.result-book{
 @container (max-width:92px){.result-game.hockey b span{display:none}}
 @container (max-width:60px){.record-view .result-games .result-game b{font-size:clamp(10px,25cqw,13px);letter-spacing:-.045em}}
 @container (max-width:39px){.record-view .result-games .result-game b{white-space:normal;text-wrap:balance}}
-.past-game.billiards .past-info small,.past-game.memory .past-info small{white-space:normal;line-height:1.6}
+.past-game.bowling .past-info small,.past-game.billiards .past-info small,.past-game.memory .past-info small{white-space:normal;line-height:1.6}
 .result-game.speed,.record-view.speed{--color:#74dfd2}
 .past-game.speed .past-info small{white-space:normal;line-height:1.6}
 .result-game.tag,.record-view.tag{--color:#8ee9c0}
