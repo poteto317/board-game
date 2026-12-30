@@ -365,4 +365,10 @@ dialog::backdrop{background:rgba(6,7,17,.7);backdrop-filter:blur(7px)}
 .modes.go .cover{height:112px}
 .modes.go .cover img{object-position:50% 30%}
 
+.seat-notice{
+  display:flex;flex:none;align-items:center;justify-content:center;gap:10px;padding:5px 10px;
+  background:#45341d;color:#ffe5a8;font-size:13px;line-height:1.4;text-align:left;text-wrap:balance
+}
+.seat-notice button{flex:none;background:#ffe5a8;color:#302314;font-weight:700;border-radius:8px;padding:0 12px;min-height:36px}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

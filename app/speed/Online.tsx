@@ -10,7 +10,7 @@ import {Modal} from '../Modal'
 import {Volume,Countdown} from './LocalArena'
 import {Field} from './Field'
 import {Finish} from './Finish'
-import {SeatNotice} from './SeatNotice'
+import {SeatNotice} from '../SeatNotice'
 import {useOnline} from './useOnline'
 
 type Props={initial:LiveSpeed;close:()=>void;blocked:boolean;sound:GameSound}

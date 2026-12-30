@@ -5,7 +5,7 @@ import {saveSpeed,speedSaveStatus,type SpeedResult} from '../../lib/speed/record
 import {other,type Side} from '../../lib/common'
 import {activeBook} from '../../lib/player/book'
 import {Modal} from '../Modal'
-import {SeatNotice} from './SeatNotice'
+import {SeatNotice} from '../SeatNotice'
 import {usePlayer} from '../usePlayer'
 
 // The app-level notification dialog can replace a local or online game.
