@@ -26,7 +26,7 @@ test('Background push displays requests, all game invites and tests without priv
   const {notifications:n,dispatch}=setup()
   const cases=[
     ['request',null,'フレンド申請'],['test',null,'テスト通知'],
-    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','リバーシ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー'],['invite','hockey','エアホッケー'],['invite','tag','鬼ごっこ'],['invite','speed','スピード'],['invite','memory','神経衰弱'],['invite','uno','UNO']
+    ['invite','chess','チェス'],['invite','shogi','将棋'],['invite','go','囲碁'],['invite','gomoku','五目並べ'],['invite','reversi','リバーシ'],['invite','mahjong','麻雀'],['invite','daifugo','大富豪'],['invite','poker','ポーカー'],['invite','hockey','エアホッケー'],['invite','tag','鬼ごっこ'],['invite','speed','スピード'],['invite','memory','神経衰弱'],['invite','billiards','ビリヤード'],['invite','bowling','ボウリング']
   ]
   for(const [type,game,text] of cases){
     await dispatch('push',{data:{json:()=>({type,game,title:'untrusted',name:'unknown',url:'https://example.net/',code:123456})}})
@@ -39,6 +39,9 @@ test('Background push displays requests, all game invites and tests without priv
     assert.doesNotMatch(JSON.stringify(message),/untrusted|unknown|example.net|123456/)
   }
   assert.equal(n.length,cases.length)
+  await dispatch('push',{data:{json:()=>({type:'invite',game:'uno'})}})
+  assert.equal(n.at(-1).title,'対戦の招待が届きました')
+  assert.ok(!n.at(-1).title.includes('UNO'))
 })
 
 test('Missing or malformed messages still give a visible, neutral notification',async()=>{

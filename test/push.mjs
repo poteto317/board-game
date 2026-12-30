@@ -12,6 +12,7 @@ import {pushConfig,pushEndpoint,subscription,unseal} from '../lib/push/config.ts
 import {targets} from '../lib/push/devices.ts'
 import {deliver,notifications} from '../lib/push/send.ts'
 import {roomKinds} from '../lib/roomKinds.ts'
+import {isUnoEnabled} from '../lib/uno/enabled.ts'
 
 const base='https://game.example'
 const token=n=>randomBytes(n).toString('base64url')
@@ -139,6 +140,12 @@ test('Only committed requests and private invitations dispatch, every game and n
     assert.equal((await send(to,{op:'declineInvite',inviteId,mj:1,df:1,pk:1,hk:1,tg:1,sp:1,mm:1,bl:1,bw:1,un:1},'room',{},push)).http,200)
   }
   assert.equal(calls.length,roomKinds.length+1)
+  if(!isUnoEnabled()){
+    const blocked=await invite(a,'uno')
+    assert.equal(blocked.http,400)
+    assert.equal(blocked.error,'invalid')
+    assert.equal(calls.length,roomKinds.length+1)
+  }
   const failed=async()=>{throw Error('Provider unavailable')}
   assert.equal((await send(b,{op:'invite',kind:'go',friendId:id,edition:2},'room',{},failed)).http,200)
   assert.equal((await send(b,{op:'request',tag:c.tag},'friends',{},failed)).http,200)

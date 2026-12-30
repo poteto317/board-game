@@ -65,7 +65,7 @@ async function enter(a,b,useLink,whileWaiting){
 
 async function guest(){
   const options={},a=await scene.device(null,390,844,options),b=await scene.device(null,1000,720)
-  assert.equal(await a.locator('.game-card').count(),16)
+  assert.equal(await a.locator('.game-card').count(),15)
   await a.locator('.tutorial-open').click()
   await a.locator('.tutorial-course.speed').click()
   await a.locator('.sp-lesson').waitFor()

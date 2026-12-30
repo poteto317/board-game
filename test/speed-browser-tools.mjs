@@ -9,6 +9,7 @@ import {roomApi} from '../lib/rooms.ts'
 import {readFile} from 'node:fs/promises'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
+import {resolveDisabledUnoBridge,unoModuleGuard} from '../scripts/uno-alias.mjs'
 
 export const origin='https://board.example'
 export const wk=process.argv.includes('webkit')
@@ -18,7 +19,17 @@ export const choice=(p,name)=>p.locator('.modes.speed').getByText(name,{exact:tr
 export const tops=p=>p.locator('[data-pile]').evaluateAll(els=>els.map(el=>Number(el.dataset.card)))
 export const screenshot=(p,name)=>process.argv.includes('capture')?p.screenshot({path:'work/speed-qa/'+name+'.png'}):Promise.resolve()
 
-async function buildApp(){
+async function buildApp(includeUno=false){
+  const uno=includeUno===true
+  const plugins=uno?[]:[{
+    name:'banbiyori-disable-uno',
+    setup(b){
+      b.onResolve({filter:/.*/},args=>{
+        const mapped=resolveDisabledUnoBridge(args.path,args.importer)
+        return mapped?{path:mapped}:null
+      })
+    }
+  },unoModuleGuard.esbuild]
   const app=await build({
     stdin:{loader:'tsx',resolveDir:process.cwd(),contents:`
       import {createRoot} from 'react-dom/client'
@@ -26,7 +37,8 @@ async function buildApp(){
       import './app/globals.css'
       createRoot(document.getElementById('root')).render(<BoardApp/>)
     `},bundle:true,jsx:'automatic',platform:'browser',minify:true,write:false,outfile:'app.js',
-    define:{'process.env.NODE_ENV':'"production"'}
+    define:{'process.env.NODE_ENV':'"production"','__BANBIYORI_ENABLE_UNO__':JSON.stringify(uno)},
+    plugins
   })
   const file=ext=>app.outputFiles.find(f=>f.path.endsWith(ext)).text
   return '<!doctype html><html lang="ja"><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>'+file('.css')+'</style><div id="root"></div><script>'+file('.js').replaceAll('</script','<\\/script')+'</script></html>'
@@ -69,8 +81,8 @@ export async function testBrowser(){
   }
 }
 
-export async function fixture(){
-  const html=await buildApp(),db=storage(),errors=[]
+export async function fixture({includeUno=false}={}){
+  const html=await buildApp(includeUno),db=storage(),errors=[]
   const {browser,stop}=await testBrowser()
   const post=async(actor,where,data)=>{
     const req=new Request(origin+'/api/'+where,{method:'POST',headers:{

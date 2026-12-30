@@ -48,7 +48,10 @@ test('PC用の生成処理もパズル3枚とローカル画像に対応する',
 
 test('ヘルプにはホームのゲーム数とパズルの入口・進捗の扱いを案内する',async()=>{
   const guide=(await source('app/Guide.tsx')).split('export function Help()')[1]
-  for(const text of [lobbyGames.length+'ゲーム','ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
+  const {roomKinds}=await import('../lib/roomKinds.ts')
+  assert.match(guide,/全\{roomKinds\.length\+1\}ゲーム/)
+  assert.equal(roomKinds.length+1,lobbyGames.length)
+  for(const text of ['ホームの「ジグソーパズル」','パズルの進み具合は保存しません']){
     assert.ok(guide.includes(text),'Missing help for '+text)
   }
 })
