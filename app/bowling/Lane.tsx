@@ -1,7 +1,7 @@
-import {useRef,type KeyboardEvent,type PointerEvent} from 'react'
+import {useId,useRef,type KeyboardEvent,type PointerEvent} from 'react'
 import {lane,path,spots,type Frame,type Shot} from '../../lib/bowling/physics'
-import {Ball,Pin} from './Art'
-import {aimed,aimThrough,laneWidth,position,toLane,toScreen,view} from './projection'
+import {Deck,LanePin} from './Deck'
+import {aimed,aimThrough,position,toLane,toScreen,view} from './projection'
 
 type Props={
   pins:boolean[];frame:Frame|null;shot:Shot;active:boolean
@@ -11,6 +11,7 @@ type Props={
 const spot=(x:number,y:number)=>{const p=toScreen(x,y);return 'translate('+p.x+' '+p.y+')'}
 
 export function Lane({pins,frame,shot,active,onChange,onPower,onThrow}:Props){
+  const paint=useId()
   const svg=useRef<SVGSVGElement>(null)
   const drag=useRef<'aim'|'ball'|null>(null)
   const line=active?path(shot).map(p=>{const s=toScreen(p.x,p.y);return s.x+' '+s.y}).join('L'):null
@@ -52,15 +53,18 @@ export function Lane({pins,frame,shot,active,onChange,onPower,onThrow}:Props){
   return <svg ref={svg} className={'bw-lane'+(active?' active':'')} viewBox={'0 0 '+view.w+' '+view.h}
     role="application" tabIndex={0} aria-label="レーン。左右キーでねらい、Shiftと左右で立つ位置、上下で強さ、Enterで投げる"
     onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onKeyDown={key}>
-    <rect className="bw-gutter" x={toScreen(-lane.half-6,0).x} y="0" width={laneWidth(lane.half+6)} height={view.h}/>
-    <rect className="bw-wood" x={toScreen(-lane.half,0).x} y="0" width={laneWidth(lane.half)} height={view.h}/>
+    <Deck id={paint}/>
     {[-10,-5,0,5,10].map(x=><path key={x} className="bw-arrow" transform={spot(x,300-Math.abs(x)*6)} d="M-2 3 0-3 2 3Z"/>)}
     {line&&<path className="bw-guide" d={'M'+line}/>}
     {spots.map((home,id)=>{
       const pin=frame?frame.pins[id]:pins[id]?{...home,down:false}:null
       return pin&&<g key={id} data-pin={id} role="img" aria-label={(id+1)+'番ピン'+(pin.down?' 倒れた':'')}
-        transform={spot(pin.x,pin.y)}><Pin down={pin.down}/></g>
+        transform={spot(pin.x,pin.y)}><LanePin id={paint} down={pin.down}/></g>
     })}
-    {ball&&<g className="bw-ball" transform={spot(ball.x,Math.min(ball.y,lane.end))}><Ball/></g>}
+    {ball&&<g className="bw-ball" transform={spot(ball.x,Math.min(ball.y,lane.end))}><ellipse cy="2" rx="8.6" ry="7.8" fill="#4a251966"/>
+      <circle r="8" fill={'url(#'+paint+'ball)'} stroke="#171442" strokeWidth=".5"/>
+      <path d="M-6-3Q-4-6-1-6" stroke="#ffffffab" strokeWidth="1.3" fill="none" strokeLinecap="round"/>
+      <g fill="#11143f"><circle cx="-1" cy="-2.2" r="1.3"/><circle cx="3" cy="-2.7" r="1.3"/><circle cx="1.4" cy="1.7" r="1.4"/></g>
+    </g>}
   </svg>
 }

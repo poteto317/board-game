@@ -2,6 +2,8 @@ import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,CircleHelp,Flag,House,RotateCcw,Trophy,Volume2,VolumeX,CircleDot} from 'lucide-react'
 import type {Feat,Game,Shot} from '../../lib/bowling/game'
 import type {Frame} from '../../lib/bowling/physics'
+import {useSettledGame} from '../useReplay'
+import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
 import {Lane} from './Lane'
@@ -21,7 +23,7 @@ const feats={strike:'ストライク！ ',spare:'スペア！ ',gutter:'ガタ�
 function guidance({game,names,playing,mark,seat}:Props){
   if(playing)return '球が転がっています'
   const feat=mark?feats[mark]:''
-  if(names.length===1)return feat+(game.fresh?'ねらいを決めて投げよう':'残りのピンをねらおう')
+  if(names.length===1)return feat+(game.fresh?'レーンで狙いを、球で立ち位置を調整':'残りのピンをねらおう')
   const name=names[game.turn]
   if(seat!==undefined&&game.turn!==seat)return feat+name+' が投げます'
   return feat+name+'の番'+(game.fresh?'':'（2投目以降）')
@@ -44,10 +46,7 @@ function Play(props:Props){
   const change=(next:Partial<Shot>)=>setShot(old=>({...old,...next}))
   const power=(delta:number)=>setShot(old=>({...old,power:Math.min(100,Math.max(1,old.power+delta))}))
   const root=useRef<HTMLDivElement>(null)
-  // The sheet must not tell the result before the ball reaches the pins.
-  const [settled,setSettled]=useState(game)
-  if(!playing&&settled!==game)setSettled(game)
-  const sheet=playing?settled:game
+  const sheet=useSettledGame(game,playing)
   function fire(){
     if(!active)return
     // The button that was pressed is about to be disabled.
@@ -60,12 +59,9 @@ function Play(props:Props){
     <div className="bw-space">
       <Lane pins={game.pins} frame={frame} shot={shot} active={active} onChange={change} onPower={power} onThrow={fire}/>
     </div>
-    <div className="bw-controls">
-      <label>曲がり<input type="range" min="-100" max="100" step="5" value={shot.curve} disabled={!active}
-        aria-valuetext={shot.curve?(shot.curve<0?'左へ':'右へ')+Math.abs(shot.curve):'まっすぐ'}
-        onChange={e=>change({curve:Number(e.target.value)})}/></label>
-      <label>強さ<input type="range" min="1" max="100" value={shot.power} disabled={!active}
-        onChange={e=>change({power:Number(e.target.value)})}/></label>
+    <div className="bw-controls shot-controls">
+      <ShotSlider curve value={shot.curve} disabled={!active} onChange={curve=>change({curve})}/>
+      <ShotSlider value={shot.power} disabled={!active} onChange={power=>change({power})}/>
       <button className="primary" disabled={!active} onClick={fire}><CircleDot size={19}/>投げる</button>
     </div>
   </div>

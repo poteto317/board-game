@@ -50,6 +50,9 @@ async function lesson(){
   await p.locator('.modes.bowling').getByRole('button',{name:'チュートリアル'}).click()
   assert.equal(await p.locator('[data-pin]').count(),10)
   assert.ok((await guide(p)).length>10)
+  assert.equal(await p.locator('.bw-card th').count(),10)
+  assert.equal(await p.locator('.bw-card [aria-current]').innerText(),'1')
+  assert.match(await card(p),/1投目/)
   await capture(p,'lesson')
   await throwButton(p).click()
   assert.equal(await throwButton(p).isDisabled(),true)
@@ -118,6 +121,10 @@ async function solo(){
   assert.notEqual(await ball(p),stood)
   await p.keyboard.press('ArrowDown')
   assert.equal(await slider(p,'強さ').inputValue(),'55')
+  assert.equal(await p.locator('.bw-controls label b').last().innerText(),'55')
+  await slider(p,'曲がり').fill('-25')
+  assert.equal(await p.locator('.bw-controls label b').first().innerText(),'左 25')
+  await laneView(p).focus()
   await status(p).evaluate(e=>{window.status0=e})
   await p.keyboard.press('Enter')
   await p.waitForFunction(()=>document.querySelector('.bw-card td').textContent!=='')
@@ -135,6 +142,16 @@ async function solo(){
   await button(p,'もう一度').click()
   assert.equal(await p.locator('.bw-card caption b').innerText(),'0')
   await exitGame(p)
+  await p.close()
+}
+
+async function fourPlayers(){
+  const p=await f.device(null,390,844)
+  await open(p,'1台で遊ぶ')
+  await button(p,'4人').click()
+  await button(p,'ゲーム開始').click()
+  const sizes=[[390,844],[320,480],[568,320],[844,390],[610,660],[610,661],[1024,661],[780,800],[780,801],[1280,720]]
+  for(const [w,h] of sizes)await fits(p,w,h)
   await p.close()
 }
 
@@ -234,6 +251,7 @@ try{
   await missedLesson()
   await quietSheet()
   await solo()
+  await fourPlayers()
   await shared()
   await cpu()
   await memberRecord()
