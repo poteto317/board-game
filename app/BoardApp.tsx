@@ -259,6 +259,10 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
     return ()=>{delete window.banbiyoriBack}
   })
   const waiting=t.online&&!t.online.paired
+  // Native dialogs stack in showModal order. Pairing opens the arena
+  // after a waiting player's settings, help or notification. Reopen
+  // those overlays above the arena so their close controls stay usable.
+  const speedLayer=t.speed?.paired?'speed-arena':'waiting'
   return <HintsEnabled.Provider value={hints.enabled}><ReportFinish.Provider value={reportFinish}><div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.active?' lobby-top':'')}>
@@ -288,9 +292,9 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <Tag t={t} initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
       t.panel==='hockey'||t.panel==='hockey-cpu'||t.panel==='hockey-learn'?
       <Hockey t={t} initial={t.panel} sound={sound} blocked={locked||confirmFriends} close={()=>t.show(null)}/>:
-      t.panel==='settings'?<SettingsDialog hints={hints} sound={sound} close={()=>t.show(null)}/>:
-      <Panels key={inbox} t={t} friends={friends} install={device.install}/>}
-    {confirmFriends&&<Modal title="フレンドからのお知らせ" close={()=>prompt(false)}>
+      t.panel==='settings'?<SettingsDialog key={speedLayer} hints={hints} sound={sound} close={()=>t.show(null)}/>:
+      <Panels key={speedLayer+inbox} t={t} friends={friends} install={device.install}/>}
+    {confirmFriends&&<Modal key={speedFinish?'speed-result-notice':speedLayer+'-notice'} title="フレンドからのお知らせ" close={()=>prompt(false)}>
       {speedFinish==='pending'?<>
         <p>成績の保存が終わっていません。試合結果から保存状況を確認できます。</p>
         <button className="primary" onClick={()=>prompt(false)}>結果に戻る</button>
