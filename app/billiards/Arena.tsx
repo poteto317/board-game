@@ -2,7 +2,6 @@ import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,CircleDot,CircleHelp,Flag,House,Move,RotateCcw,Trophy,Volume2,VolumeX} from 'lucide-react'
 import {legalFirst,onTable,type Game,type Move as GameMove} from '../../lib/billiards/game'
 import type {Balls,Point} from '../../lib/billiards/physics'
-import {useSettledGame} from '../useReplay'
 import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
@@ -67,8 +66,7 @@ function newTurn(game:Game,hint?:GameMove){
     power:hint?.power??(game.shots?45:90),placed:null as Point|null,placing:false}
 }
 
-function Play({game:result,balls,playing,names,locked,seat,instruction,hint,shoot}:Props){
-  const game=useSettledGame(result,playing)
+function Play({game,balls,playing,names,locked,seat,instruction,hint,shoot}:Props){
   const active=!locked&&!playing
   // Aim, strength and placement belong to one turn. Reset the values, not the
   // elements, so keyboard focus and the status region survive every shot.

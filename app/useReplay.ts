@@ -5,13 +5,14 @@ const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 /**
  * Steps through the frames of the newest move before its result is shown. A move
  * is named by its number, so frames of an older one never overwrite a newer one.
- * Returns the current frame, or null once there is nothing left to replay.
+ * Pair each replay with its starting state, even if it interrupts an older one.
  */
-export function useReplay<F>(n:number,build:()=>F[],paused:boolean,cue:(frames:F[],i:number)=>void){
-  // Entering a table never replays a move that was made before.
-  const [seen]=useState(n)
+export function useReplay<G,F>(game:G,n:number,build:()=>F[]|undefined,paused:boolean,cue:(frames:F[],i:number)=>void){
+  // On entry or after missed updates there is no matching pre-move state.
+  const [pair,setPair]=useState<{n:number;latest:G;before:G|null}>({n,latest:game,before:null})
+  if(pair.n!==n)setPair({n,latest:game,before:n===pair.n+1?pair.latest:null})
   const [step,setStep]=useState({n:0,i:0})
-  const pending=n>seen&&!still()
+  const pending=pair.n===n&&pair.before!==null&&!still()
   // The number names the replay; a fresh poll of it must not restart.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const frames=useMemo(()=>pending?build():null,[n,pending])
@@ -36,12 +37,6 @@ export function useReplay<F>(n:number,build:()=>F[],paused:boolean,cue:(frames:F
     cue(frames,i)
   })
 
-  return frames&&!done?frames[i]:null
-}
-
-/** Keep the last visible turn and score until the replay reaches its final frame. */
-export function useSettledGame<T extends object>(game:T,playing:boolean){
-  const [settled,setSettled]=useState(game)
-  if(!playing&&settled!==game)setSettled(game)
-  return playing?settled:game
+  const frame=frames&&!done?frames[i]:null
+  return {frame,visible:frame&&pair.before!==null?pair.before:game}
 }

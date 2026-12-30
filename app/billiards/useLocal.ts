@@ -32,7 +32,7 @@ export function useLocal(options:Options,paused:boolean,sound:GameSound){
   const {mode,level}=options
   const [position,setPosition]=useState(()=>initial(options))
   const {game,last,result}=position
-  const {shown,playing}=usePlayback(last,game.balls,paused,sound)
+  const {visible,shown,playing}=usePlayback(game,last,paused,sound)
   const cpu=mode==='cpu'&&game.turn===1
   const over=game.over||mode==='lesson'&&!game.balls[1]
 
@@ -53,5 +53,5 @@ export function useLocal(options:Options,paused:boolean,sound:GameSound){
   function select(move:Move){
     if(!locked&&!document.hidden)commit(move)
   }
-  return {game,shown,playing,locked,over,select,result}
+  return {game,visible,shown,playing,locked,over,select,result}
 }

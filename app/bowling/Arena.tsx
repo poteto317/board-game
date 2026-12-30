@@ -2,7 +2,6 @@ import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,CircleHelp,Flag,House,RotateCcw,Trophy,Volume2,VolumeX,CircleDot} from 'lucide-react'
 import type {Feat,Game,Shot} from '../../lib/bowling/game'
 import type {Frame} from '../../lib/bowling/physics'
-import {useSettledGame} from '../useReplay'
 import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
@@ -46,7 +45,6 @@ function Play(props:Props){
   const change=(next:Partial<Shot>)=>setShot(old=>({...old,...next}))
   const power=(delta:number)=>setShot(old=>({...old,power:Math.min(100,Math.max(1,old.power+delta))}))
   const root=useRef<HTMLDivElement>(null)
-  const sheet=useSettledGame(game,playing)
   function fire(){
     if(!active)return
     // The button that was pressed is about to be disabled.
@@ -54,7 +52,7 @@ function Play(props:Props){
     throwBall(shot)
   }
   return <div className="bw-play" ref={root}>
-    <Scorecard rolls={sheet.rolls} names={names} turn={sheet.turn} over={sheet.over}/>
+    <Scorecard rolls={game.rolls} names={names} turn={game.turn} over={game.over}/>
     <div className="mm-status" role="status" aria-atomic="true">{instruction??guidance(props)}</div>
     <div className="bw-space">
       <Lane pins={game.pins} frame={frame} shot={shot} active={active} onChange={change} onPower={power} onThrow={fire}/>

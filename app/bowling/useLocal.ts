@@ -35,7 +35,7 @@ export function useLocal(options:Options,paused:boolean,sound:GameSound){
   const {mode,level}=options
   const [position,setPosition]=useState(()=>initial(options))
   const {game,last,result,cleared}=position
-  const {frame,playing}=usePlayback(last,paused,sound)
+  const {visible,frame,playing}=usePlayback(game,last,paused,sound)
   const cpu=mode==='cpu'&&game.turn===1
   const over=game.over||!!cleared
 
@@ -56,5 +56,5 @@ export function useLocal(options:Options,paused:boolean,sound:GameSound){
   function select(shot:Shot){
     if(!locked&&!document.hidden)commit(shot)
   }
-  return {game,mark:last?.mark??null,frame,playing,locked,over,select,result}
+  return {game,visible,mark:last?.mark??null,frame,playing,locked,over,select,result}
 }

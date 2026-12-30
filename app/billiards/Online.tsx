@@ -26,10 +26,10 @@ export function BilliardsOnline({room,t,sound,blocked}:Props){
   const dialog=overlay&&(overlay.dialog==='help'||!outcome&&(overlay.dialog!=='resign'||overlay.version===version))?overlay.dialog:null
   const show=(dialog:Overlay)=>setOverlay(dialog?{dialog,version}:null)
   // The match keeps running behind dialogs, but its replay waits to be seen.
-  const {shown,playing}=usePlayback(last,board.balls,blocked||!!dialog,sound)
+  const {visible,shown,playing}=usePlayback(board,last,blocked||!!dialog,sound)
   const locked=busy||blocked||offline||!!dialog||!!outcome||board.turn!==seat
   const notice=offline?'再接続しています…':t.error
-  return <Arena game={board} balls={shown} playing={playing} names={names} seat={seat} subtitle={'オンライン ・ '+room.round+'戦目'}
+  return <Arena game={visible} balls={shown} playing={playing} names={names} seat={seat} subtitle={'オンライン ・ '+room.round+'戦目'}
     locked={locked} sound={sound} busy={busy} online dialog={dialog} show={show} leave={t.home}
     resign={()=>{show(null);void t.submitBilliards('resign')}}
     exitNotice={<SeatNotice menu failed={roomFailed}/>}
