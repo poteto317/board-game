@@ -59,31 +59,41 @@ function Rules({solo,online}:{solo:boolean;online?:boolean}){
   </>
 }
 
-// Aim, strength and placement belong to one turn; the parent re-keys per shot.
+function newTurn(game:Game,hint?:GameMove){
+  return {shots:game.shots,aim:(hint??firstAim(game)) as Direction,
+    power:hint?.power??(game.shots?45:90),placed:null as Point|null,placing:false}
+}
+
 function Play({game,balls,playing,names,locked,seat,instruction,hint,shoot}:Props){
   const active=!locked&&!playing
-  const [aim,setAim]=useState<Direction>(()=>hint??firstAim(game))
-  const [power,setPower]=useState(hint?.power??(game.shots?45:90))
-  const [placed,setPlaced]=useState<Point|null>(null)
-  const [placing,setPlacing]=useState(false)
+  // Aim, strength and placement belong to one turn. Reset the values, not the
+  // elements, so keyboard focus and the status region survive every shot.
+  const [turn,setTurn]=useState(()=>newTurn(game,hint))
+  if(turn.shots!==game.shots)setTurn(newTurn(game,hint))
+  const {aim,power,placed,placing}=turn
   const cue=placed??balls[0]
-  const change=(delta:number)=>setPower(p=>Math.min(100,Math.max(1,p+delta)))
+  const set=(next:Partial<typeof turn>)=>setTurn(old=>({...old,...next}))
+  const change=(delta:number)=>setTurn(old=>({...old,power:Math.min(100,Math.max(1,old.power+delta))}))
+  const root=useRef<HTMLDivElement>(null)
   function fire(){
-    if(active)shoot({...aim,power,...placed&&{x:placed.x,y:placed.y}})
+    if(!active)return
+    // The button that was pressed is about to be disabled.
+    root.current?.querySelector<SVGSVGElement>('.bl-table')?.focus({preventScroll:true})
+    shoot({...aim,power,...placed&&{x:placed.x,y:placed.y}})
   }
-  return <div className="bl-play">
+  return <div className="bl-play" ref={root}>
     <Scoreboard game={game} names={names}/>
     <div className="mm-status" role="status" aria-atomic="true">{instruction??guidance(game,names,playing,seat)}</div>
     <div className="bl-space">
       <Table balls={balls} cue={cue} aim={aim} active={active} placing={placing&&game.hand} hand={game.hand}
-        onAim={setAim} onPlace={setPlaced} onPlaced={()=>setPlacing(false)} onPower={change} onShoot={fire}/>
+        onAim={aim=>set({aim})} onPlace={placed=>set({placed})} onPlaced={()=>set({placing:false})} onPower={change} onShoot={fire}/>
     </div>
     <div className="bl-controls">
-      {game.hand&&<button className="sub" aria-pressed={placing} disabled={!active} onClick={()=>setPlacing(v=>!v)}>
+      {game.hand&&<button className="sub" aria-pressed={placing} disabled={!active} onClick={()=>set({placing:!placing})}>
         <Move size={17}/>手球を置く
       </button>}
       <label>強さ<input type="range" min="1" max="100" value={power} disabled={!active}
-        onChange={e=>setPower(Number(e.target.value))}/><b>{power}</b></label>
+        onChange={e=>set({power:Number(e.target.value)})}/><b>{power}</b></label>
       <button className="primary" disabled={!active} onClick={fire}><CircleDot size={19}/>打つ</button>
     </div>
   </div>
@@ -108,7 +118,7 @@ export function Arena(props:Props){
         {resign&&!children&&<button className="icon" aria-label="投了" disabled={busy} onClick={()=>show('resign')}><Flag/></button>}
       </div>}>
       {notice}
-      {finished?children:<Play key={game.shots} {...props}/>}
+      {finished?children:<Play {...props}/>}
     </Modal>
     {dialog==='help'?<Modal title="ビリヤードの遊び方" close={dismiss}>
       <Rules solo={game.players===1} online={online}/>

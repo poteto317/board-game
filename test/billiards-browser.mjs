@@ -89,6 +89,10 @@ async function shared(){
   await table(p).focus()
   await p.keyboard.press('Enter')
   await p.getByText('反則！ 2番は手球を置いて打てます').waitFor()
+  // The keyboard stays on the table, and the next turn starts from fresh aim.
+  const focused=()=>p.evaluate(()=>document.activeElement.getAttribute('class'))
+  assert.match(await focused(),/bl-table/)
+  assert.equal(await slider.inputValue(),'45')
 
   const cue=()=>p.locator('.bl-ball[data-ball="0"]').getAttribute('transform')
   const home=await cue()
@@ -139,7 +143,12 @@ async function cpu(){
   }
   async function miss(){
     await p.locator('.bl-controls input').fill('1')
+    await p.locator('.mm-status').evaluate(e=>{window.status0=e})
     await shootButton(p).click()
+    // The button is disabled for the other side, so focus moves to the table,
+    // and the live region stays in place to be read out.
+    assert.match(await p.evaluate(()=>document.activeElement.getAttribute('class')),/bl-table/)
+    assert.ok(await p.locator('.mm-status').evaluate(e=>e===window.status0))
     return layout()
   }
   await start()
