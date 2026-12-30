@@ -64,6 +64,65 @@ async function play(){
   await b.close()
 }
 
+async function gutter(a){
+  await a.locator('.bw-lane').focus()
+  for(let i=0;i<10;i++)await a.keyboard.press('Shift+ArrowRight')
+  for(let i=0;i<44;i++)await a.keyboard.press('ArrowRight')
+  await a.getByRole('slider',{name:'曲がり'}).fill('100')
+  await shootButton(a).click()
+  await a.getByText(/ガター/).waitFor()
+}
+
+async function interruptedReplay(){
+  const a=await f.device(),b=await f.device(null,390,844,{motion:true})
+  await numbered(a,b)
+  await button(b,'遊び方').click()
+  await gutter(a)
+  await b.waitForFunction(()=>document.querySelector('.bw-play .mm-status').textContent==='球が転がっています')
+  const first=await b.locator('.bw-ball').getAttribute('transform')
+  // A different starting position proves the second replay reached the viewer.
+  await a.locator('.bw-lane').focus()
+  await a.keyboard.press('Shift+ArrowLeft')
+  await shootButton(a).click()
+  await b.waitForFunction(old=>document.querySelector('.bw-ball')?.getAttribute('transform')!==old,first)
+  await button(b,'戻る').click()
+  await b.getByText('球が転がっています').waitFor()
+  assert.match(await b.locator('.bw-card strong').innerText(),/2投目/)
+  assert.equal(await b.locator('.bw-card td').first().innerText(),'-')
+  await sameAs(b,await card(a))
+  await a.close()
+  await b.close()
+}
+
+// Missing the intermediate state must not leave a replay paused on stale scores.
+async function skippedThrow(){
+  const held=gate(),release=gate()
+  let block=false
+  const a=await f.device(),b=await f.device(null,390,844,{motion:true,after:async data=>{
+    if(!block||data.op!=='read')return
+    held.resolve()
+    await release.promise
+  }})
+  try{
+    await numbered(a,b)
+    await button(b,'遊び方').click()
+    block=true
+    await held.promise
+    await gutter(a)
+    await shootButton(a).click()
+    await a.waitForFunction(()=>document.querySelector('.bw-card td').textContent==='- -')
+    block=false
+    release.resolve()
+    await sameAs(b,await card(a))
+    await button(b,'戻る').click()
+    assert.equal(await shootButton(b).isEnabled(),true)
+  }finally{
+    release.resolve()
+    await a.close()
+    await b.close()
+  }
+}
+
 // A poll answered before the throw but delivered after it must not rewind.
 async function latePoll(){
   const late=gate(),held=gate()
@@ -165,6 +224,8 @@ async function leaveLastBall(){
 
 try{
   await play()
+  await interruptedReplay()
+  await skippedThrow()
   await latePoll()
   await lostReply()
   await votes()
