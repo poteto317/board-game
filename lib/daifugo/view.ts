@@ -5,6 +5,10 @@ export type View=Position&{
   seat:number; hand:number[]; counts:number[]; ask?:Question; waiting?:Question['kind']; ace?:number; pickups?:Pickups
 }
 
+export function latestClear(p:Position){
+  return p.pile?undefined:p.log.at(-1)?.cleared
+}
+
 // Always build an allowlisted response. A future private field on Round
 // must not leak simply because a client needs a new public property.
 export function view(r:Round,seat:number):View{

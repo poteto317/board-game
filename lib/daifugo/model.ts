@@ -15,7 +15,8 @@ export type Lock={
   face?:boolean; sealed?:boolean
 }
 export type Move={key:string;cards?:number[];target?:number;decline?:boolean}
-export type Note={seat:number;text:string;cards?:number[]}
+export type Cleared={rule:Rule;owner:number;cards:number[]}
+export type Note={seat:number;text:string;cards?:number[];cleared?:Cleared}
 export type Position={
   count:number; rules:Rules; turn:number; direction:number
   rev:boolean; back:boolean; frozen:boolean; custom?:number[]
@@ -60,8 +61,8 @@ export type Round=Position&{
   ace?:number; salvagers:number[]
 }
 
-export function note(r:Position,seat:number,text:string,cards?:number[]){
-  r.log.push({seat,text,...cards?{cards}:{} })
+export function note(r:Position,seat:number,text:string,cards?:number[],cleared?:Cleared){
+  r.log.push({seat,text,...cards?{cards}:{},...cleared?{cleared}:{}})
   if(r.log.length>20)r.log.shift()
 }
 export class InvalidMove extends Error{

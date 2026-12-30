@@ -19,7 +19,8 @@ function drawQueue(r:Round){
 function clear(r:Round,override?:number,cause?:Rule){
   const owner=r.owner!
   const leader=override??(r.ace!==undefined&&active(r,r.ace)?r.ace:owner)
-  note(r,override??owner,(cause?cutName(cause)+'で':'')+'場が流れました')
+  const cleared=cause?{rule:cause,owner,cards:r.pile!.cards}:undefined
+  note(r,override??owner,(cause?cutName(cause)+'で':'')+'場が流れました',undefined,cleared)
   r.discard.push(...r.pile!.cards)
   delete r.pile
   delete r.owner
