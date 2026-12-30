@@ -7,6 +7,7 @@ import {Modal} from '../Modal'
 import {usePlayer} from '../usePlayer'
 import {ActorArt} from './Art'
 import {colors} from './draw'
+import {tagMessage} from './status'
 import {useArena,type GameSound} from './useArena'
 import type {Engine} from './local'
 
@@ -27,9 +28,7 @@ export function Arena({engine,blocked,sound,again,menu,close,notice}:Props){
   const how=online?'オンライン':levelNames[level]
   const leave=()=>over?close():stop(!pause)
   const trap=stuck?course.traps[hud.trap].kind==='pit'?'落とし穴':'クモの巣':''
-  const message=stuck?trap+' あと'+(Math.ceil(stuck/3)/10).toFixed(1)+'秒':
-    tick<0?it===seat?'あなたが最初の鬼':'鬼から逃げよう':
-    it===seat?hud.lock?'交代！ 少し待とう':'相手にタッチ！':'鬼から逃げよう'
+  const message=tagMessage(hud,seat,trap)
   const sync=over?tagSaveStatus(saved):null
   // Siblings open in drawing order even if re-entry mounts both dialogs
   // in the same render. A nested dialog would open before its parent.

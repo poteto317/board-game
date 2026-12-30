@@ -14,7 +14,7 @@ function status(m:Match,seat:number){
   const r=m.runners[seat]
   return {tick:m.tick,it:m.it,lock:m.lock,x:Math.round(r.x),y:Math.round(r.y),
     seconds:Math.ceil((m.limit-Math.max(0,m.tick))/hz),over:m.tick>=m.limit,
-    energy:r.stamina/actors[r.actor].stamina,tired:r.tired,stuck:r.stuck,trap:r.trap,
+    energy:r.stamina/actors[r.actor].stamina,tired:r.tired,stuck:r.stuck,freeze:r.freeze,trap:r.trap,
     runners:m.runners.map(p=>({stuck:p.stuck,tags:p.tags,actor:p.actor}))}
 }
 
