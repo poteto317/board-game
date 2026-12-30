@@ -2,7 +2,7 @@ import {roomTitles,type RoomKind} from '../lib/roomKinds.ts'
 import type {Table} from './useFriends'
 
 const invites:Partial<Record<NonNullable<Table['panel']>,RoomKind>>={
-  'bl-friend':'billiards','mm-friend':'memory','sp-friend':'speed','tg-friend':'tag','hk-friend':'hockey','pk-friend':'poker','df-friend':'daifugo','mj-friend':'mahjong'
+  'bw-friend':'bowling','bl-friend':'billiards','mm-friend':'memory','sp-friend':'speed','tg-friend':'tag','hk-friend':'hockey','pk-friend':'poker','df-friend':'daifugo','mj-friend':'mahjong'
 }
 
 // The dialog, its game picker and the friend poller share one route.

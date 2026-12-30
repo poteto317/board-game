@@ -1,3 +1,4 @@
+import type {BowlingSnapshot} from '../lib/bowling/room'
 import type {BilliardsSnapshot} from '../lib/billiards/room'
 import type {MemorySnapshot} from '../lib/memory/room'
 import type {Snapshot} from '../lib/rooms'
@@ -10,9 +11,10 @@ import type {HockeySnapshot} from '../lib/hockey/room'
 import {activeBook} from '../lib/player/book.ts'
 import {profileHeader} from '../lib/player/identity.ts'
 
+export type LiveBowling=BowlingSnapshot&{token:string}
 export type LiveBilliards=BilliardsSnapshot&{token:string}
 export type LiveMemory=MemorySnapshot&{token:string}
-type State=Snapshot|BilliardsSnapshot|MemorySnapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot|TagSnapshot|SpeedSnapshot
+type State=Snapshot|BowlingSnapshot|BilliardsSnapshot|MemorySnapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot|TagSnapshot|SpeedSnapshot
 export type LiveSpeed=SpeedSnapshot&{token:string}
 export type LiveTag=TagSnapshot&{token:string}
 export type Connection=State&{token:string}
@@ -30,7 +32,7 @@ export async function request(op:string,ticket:string,fields:Record<string,unkno
     const headers=new Headers({'Content-Type':'application/json'})
     if(player)headers.set(profileHeader,player.state.profile.tag)
     const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
-      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1,sp:1,mm:1,bl:1})})
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1,sp:1,mm:1,bl:1,bw:1})})
     const data=await res.json() as State & {error:string;message:string}
     if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
       player.close()

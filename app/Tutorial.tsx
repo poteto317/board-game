@@ -7,6 +7,7 @@ import {MahjongLesson} from './mahjong/Lessons'
 import {allCourses as courses} from '../lib/tutorial/courses'
 import {firstOpen,toSummary} from '../lib/tutorial/progress'
 import {completeLesson,progressConflict,readDone} from '../lib/tutorial/storage'
+import {BowlingArt} from './bowling/Art'
 import {BilliardsArt} from './billiards/Art'
 import {MemoryArt} from './memory/Art'
 import {SpeedArt} from './speed/Art'
@@ -38,7 +39,7 @@ function Meter({kind,count}:{kind:GameKind;count:number}){
   </span>
 }
 
-function Courses({all,choose,hockey,tag,speed,memory,billiards}:{all:Progress;billiards:()=>void;memory:()=>void;speed:()=>void;tag:()=>void;hockey:()=>void;choose:(kind:GameKind)=>void}){
+function Courses({all,choose,hockey,tag,speed,memory,billiards,bowling}:{all:Progress;bowling:()=>void;billiards:()=>void;memory:()=>void;speed:()=>void;tag:()=>void;hockey:()=>void;choose:(kind:GameKind)=>void}){
   return <div className="tutorial-courses">
     <p>ゲームを選んで、盤を動かしながら遊び方を覚えよう。</p>
     {allGames.map(kind=><button key={kind} data-course={kind} className="tutorial-course" onClick={()=>choose(kind)}>
@@ -49,6 +50,11 @@ function Courses({all,choose,hockey,tag,speed,memory,billiards}:{all:Progress;bi
       </span>
       <ChevronRight size={20}/>
     </button>)}
+    <button data-course="bowling" className="tutorial-course bowling" onClick={bowling}>
+      <BowlingArt/>
+      <span className="tutorial-course-label"><b>ボウリング</b><small>ねらう・曲げる・投げる</small></span>
+      <ChevronRight size={20}/>
+    </button>
     <button data-course="billiards" className="tutorial-course billiards" onClick={billiards}>
       <BilliardsArt/>
       <span className="tutorial-course-label"><b>ビリヤード</b><small>ねらう・強さを決める・打つ</small></span>
@@ -126,8 +132,8 @@ function loadProgress(){
   return Object.fromEntries(allGames.map(kind=>[kind,readDone(kind)])) as Progress
 }
 
-type Props={billiards:()=>void;memory:()=>void;speed:()=>void;tag:()=>void;hockey:()=>void;initialKind?:GameKind;close:()=>void;open:(kind:GameKind)=>void}
-export function Tutorial({initialKind,close,open,hockey,tag,speed,memory,billiards}:Props){
+type Props={bowling:()=>void;billiards:()=>void;memory:()=>void;speed:()=>void;tag:()=>void;hockey:()=>void;initialKind?:GameKind;close:()=>void;open:(kind:GameKind)=>void}
+export function Tutorial({initialKind,close,open,hockey,tag,speed,memory,billiards,bowling}:Props){
   const [kind,select]=useState(initialKind)
   const [all,update]=useState(loadProgress)
   const [page,setPage]=useState<Page>('index')
@@ -171,7 +177,7 @@ export function Tutorial({initialKind,close,open,hockey,tag,speed,memory,billiar
     <div ref={content} className="tutorial-content" tabIndex={-1} role="group"
       aria-label={atStep?lessons[page].title:kind?titles[kind]+'のチュートリアル':'ゲームの一覧'}>
       <SyncNotice kind={kind} temporary={!!kind&&failed.includes(kind)}/>
-      {!kind?<Courses billiards={billiards} memory={memory} speed={speed} tag={tag} all={all} choose={select} hockey={hockey}/>:
+      {!kind?<Courses bowling={bowling} billiards={billiards} memory={memory} speed={speed} tag={tag} all={all} choose={select} hockey={hockey}/>:
         page==='index'?<Index kind={kind} done={done} go={go}/>:
         page==='summary'?<Summary kind={kind} count={done.length} start={firstOpen(lessons,done)} go={go} play={()=>open(kind)}/>:
         <>

@@ -1,3 +1,4 @@
+import {BowlingArt} from './bowling/Art'
 import {BilliardsArt} from './billiards/Art'
 import {MemoryArt} from './memory/Art'
 import {SpeedArt} from './speed/Art'
@@ -61,6 +62,9 @@ export function SoloList({t}:Props){
       </button>
       <button className="solo-game speed" onClick={()=>t.show('speed-cpu')}>
         <SpeedArt/><b>スピード</b><Play size={18} fill="currentColor"/>
+      </button>
+      <button className="solo-game bowling" onClick={()=>t.show('bowling-cpu')}>
+        <BowlingArt/><b>ボウリング</b><Play size={18} fill="currentColor"/>
       </button>
       <button className="solo-game billiards" onClick={()=>t.show('billiards-cpu')}>
         <BilliardsArt/><b>ビリヤード</b><Play size={18} fill="currentColor"/>

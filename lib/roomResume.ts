@@ -1,6 +1,9 @@
 import type {RoomKind} from './roomKinds.ts'
 import type {MemorySnapshot} from './memory/room.ts'
 import type {BilliardsSnapshot} from './billiards/room.ts'
+import type {BowlingSnapshot} from './bowling/room.ts'
+import {resultFor as bowlingResult,saveBowling} from './bowling/records.ts'
+import {bowlingPrefix} from './bowling/result.ts'
 import {resultFor as billiardsResult,saveBilliards} from './billiards/records.ts'
 import {billiardsPrefix} from './billiards/result.ts'
 import {resultFor as memoryResult,saveMemory} from './memory/records.ts'
@@ -18,7 +21,7 @@ import {resultFor,saveTag} from './tag/records.ts'
 
 export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|BilliardsSnapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+type Live=(Snapshot|BowlingSnapshot|BilliardsSnapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 export const seatKey='banbiyori-seat-v1'
 
 // A score can finish saving after navigation back to the lobby.
@@ -130,9 +133,12 @@ export function rememberTicket(code:string,token:string){
 export function speedVotePending(room:Live){
   return 'sp' in room&&room.status==='over'&&room.votes.includes(room.seat)
 }
-type TableSnapshot=(MemorySnapshot|BilliardsSnapshot)&{token:string}
+type TableSnapshot=(MemorySnapshot|BilliardsSnapshot|BowlingSnapshot)&{token:string}
+export function isTableRoom<T extends object>(room:T):room is Extract<T,{mm:number}|{bl:number}|{bw:number}>{
+  return 'mm' in room||'bl' in room||'bw' in room
+}
 export function tableVotePending(room:Live){
-  return ('mm' in room||'bl' in room)&&!!room.game.outcome&&room.votes.includes(room.seat)
+  return isTableRoom(room)&&!!room.game.outcome&&room.votes.includes(room.seat)
 }
 // Only the score that still owns the seat may release it. A rematch keeps
 // the coordinates until the server confirms the vote or the new round.
@@ -150,6 +156,10 @@ function saveTableScore(room:TableSnapshot){
   if('mm' in room){
     const row=memoryResult(room.board,seat,'online',finished!,outcome)
     return saveMemory(row)?memoryPrefix+row.id:null
+  }
+  if('bw' in room){
+    const row=bowlingResult(room.board,seat,'online',finished!,outcome)
+    return saveBowling(row)?bowlingPrefix+row.id:null
   }
   const row=billiardsResult(room.board,seat,'online',finished!,outcome)
   return saveBilliards(row)?billiardsPrefix+row.id:null
@@ -215,7 +225,7 @@ export function rememberRoom(room:Live){
   if('invitation' in room&&room.invitation&&!room.paired)return true
   // A confirmed match can arrive while the page is hidden, or in the
   // initial read on re-entry. Queue the score before releasing its seat.
-  if('mm' in room||'bl' in room){
+  if(isTableRoom(room)){
     cancelTableRelease()
     if(room.game.outcome)return rememberTableFinish(room)
   }
