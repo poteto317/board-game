@@ -26,7 +26,7 @@ try{
   await page.goto(url??pathToFileURL(file).href,{waitUntil:'domcontentloaded'})
   const entry=page.locator('.game-card.speed')
   await entry.waitFor()
-  assert.equal(await page.locator('.game-card').count(),12)
+  assert.equal(await page.locator('.game-card').count(),13)
   await entry.click()
   const modes=page.locator('.modes.speed')
   assert.equal(await modes.locator('.mode.online:visible').count(),url?2:0)
@@ -51,5 +51,5 @@ try{
   await button('ホームに戻る').click()
   await entry.waitFor()
   assert.deepEqual(failures,[])
-  console.log(url?'Web':'Offline',wk?'WebKit':'Chrome','12 games, lesson, manual placement and CPU OK')
+  console.log(url?'Web':'Offline',wk?'WebKit':'Chrome','13 games, lesson, manual placement and CPU OK')
 }finally{await browser.close()}
