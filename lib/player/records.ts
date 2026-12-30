@@ -1,3 +1,4 @@
+import {bowlingPrefix,validBowlingEntry} from '../bowling/result.ts'
 import {billiardsPrefix,validBilliardsEntry} from '../billiards/result.ts'
 import {memoryPrefix,validMemoryEntry} from '../memory/result.ts'
 import {speedPrefix,validSpeedEntry} from '../speed/result.ts'
@@ -34,6 +35,7 @@ export function validEntry(item:Entry){
   if(!item||typeof item.key!=='string'||item.key.length>96||
     !Number.isSafeInteger(item.revision)||item.revision<0||item.revision>=Number.MAX_SAFE_INTEGER)return false
   const {key,value}=item
+  if(key.startsWith(bowlingPrefix))return validBowlingEntry(item)
   if(key.startsWith(billiardsPrefix))return validBilliardsEntry(item)
   if(key.startsWith(memoryPrefix))return validMemoryEntry(item)
   if(key.startsWith(speedPrefix))return validSpeedEntry(item)
@@ -58,7 +60,7 @@ export function validEntry(item:Entry){
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
-    if(key==='banbiyori-seat-v1'&&['mahjong','daifugo','poker','memory','billiards','speed','tag','hockey'].includes(data?.game?.kind))return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
+    if(key==='banbiyori-seat-v1'&&['mahjong','daifugo','poker','memory','billiards','bowling','speed','tag','hockey'].includes(data?.game?.kind))return typeof data.code==='string'&&/^\d{6}$/.test(data.code)&&
       typeof data.table==='string'&&/^[a-f0-9]{32}$/.test(data.table)&&Number.isSafeInteger(data.expires)&&
       Object.keys(data.game).length===1&&Object.keys(data).every(k=>['game','table','code','expires','inviteId'].includes(k))&&
       (data.inviteId===undefined||validId(data.inviteId))
