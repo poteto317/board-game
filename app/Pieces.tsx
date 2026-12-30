@@ -2,6 +2,7 @@ import {PokerArt} from './poker/Art'
 import {CardArt} from './daifugo/Cards'
 import {MahjongArt} from './mahjong/Tile'
 import type {RoomKind} from '../lib/roomKinds'
+import {BilliardsArt} from './billiards/Art'
 import {MemoryArt} from './memory/Art'
 import {SpeedArt} from './speed/Art'
 import {TagArt} from './tag/Art'
@@ -27,6 +28,7 @@ export function Chessman({piece}:{piece:string}){
 }
 
 export function Art({kind}:{kind:RoomKind}) {
+  if(kind==='billiards')return <BilliardsArt/>
   if(kind==='memory')return <MemoryArt/>
   if(kind==='speed')return <SpeedArt/>
   if(kind==='tag')return <TagArt/>
