@@ -1,4 +1,7 @@
 import type {RoomKind} from './roomKinds.ts'
+import type {MemorySnapshot} from './memory/room.ts'
+import {resultFor as memoryResult,saveMemory} from './memory/records.ts'
+import {memoryPrefix} from './memory/result.ts'
 import type {SpeedSnapshot} from './speed/view.ts'
 import {resultFor as speedResult,saveSpeed,speedSaveStatus} from './speed/records.ts'
 import type {TagSnapshot} from './tag/room.ts'
@@ -7,13 +10,21 @@ import type {Snapshot} from './rooms.ts'
 import type {PokerSnapshot} from './poker/room.ts'
 import type {DaifugoSnapshot} from './daifugo/room.ts'
 import type {MahjongSnapshot} from './mahjong/room.ts'
-import {activeBook} from './player/book.ts'
+import {activeBook,watchPlayer} from './player/book.ts'
 import {resultFor,saveTag} from './tag/records.ts'
 
 export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+type Live=(Snapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 export const seatKey='banbiyori-seat-v1'
+
+// A score can finish saving after navigation back to the lobby.
+export function watchSeatRemoval(onRemoved:()=>void){
+  return watchPlayer(()=>{
+    const book=activeBook()
+    if(book&&!book.read(seatKey))onRemoved()
+  })
+}
 
 // Only a live seat (including a pending next hand) and one unconfirmed
 // join can be resumed here. No snapshot or guest ticket goes to disk.
@@ -116,6 +127,40 @@ export function rememberTicket(code:string,token:string){
 export function speedVotePending(room:Live){
   return 'sp' in room&&room.status==='over'&&room.votes.includes(room.seat)
 }
+export function memoryVotePending(room:Live){
+  return 'mm' in room&&!!room.game.outcome&&room.votes.includes(room.seat)
+}
+// Only the score that still owns the seat may release it. A rematch keeps
+// the coordinates until the server confirms the vote or the new round.
+let stopRelease:(()=>void)|undefined
+function cancelMemoryRelease(){
+  stopRelease?.()
+  stopRelease=undefined
+}
+export function keepMemorySeat(room:MemorySnapshot&{token:string}){
+  cancelMemoryRelease()
+  return !room.game.outcome||keepSeat(room)
+}
+function rememberMemoryFinish(room:MemorySnapshot&{token:string}){
+  const book=activeBook()
+  if(!room.finished||!room.game.outcome)return false
+  if(book){
+    const row=memoryResult(room.board,room.seat,'online',room.finished,room.game.outcome)
+    if(!saveMemory(row))return false
+    const key=memoryPrefix+row.id
+    if(book.changed(key)&&!memoryVotePending(room)){
+      if(!keepSeat(room))return false
+      const target=roomData(room,true)
+      stopRelease=watchPlayer(()=>{
+        if(book.changed(key))return
+        cancelMemoryRelease()
+        if(book===activeBook()&&book.read(key)&&!book.hasConflict(key))clearRoom(target)
+      })
+      return true
+    }
+  }
+  return memoryVotePending(room)?keepSeat(room):clearRoom(room)
+}
 
 export function keepSpeedSeat(room:SpeedSnapshot&{token:string}){
   return keepRealtimeSeat(room)
@@ -142,6 +187,9 @@ export function keepHockeySeat(room:HockeySnapshot&{token:string}){
 }
 function keepRealtimeSeat(room:(SpeedSnapshot|HockeySnapshot)&{token:string}){
   if(room.status!=='over')return true
+  return keepSeat(room)
+}
+function keepSeat(room:Live){
   const player=activeBook()
   if(player)return player.write(seatKey,JSON.stringify(roomData(room,true)))
   guest=roomData(room,false)
@@ -150,8 +198,15 @@ function keepRealtimeSeat(room:(SpeedSnapshot|HockeySnapshot)&{token:string}){
   return true
 }
 export function rememberRoom(room:Live){
+  // Pending invitations can be reopened in Friends. Keep the previous game
+  // and any outstanding release of its seat after the score is saved.
+  if('invitation' in room&&room.invitation&&!room.paired)return true
   // A confirmed match can arrive while the page is hidden, or in the
   // initial read on re-entry. Queue the score before releasing its seat.
+  if('mm' in room){
+    cancelMemoryRelease()
+    if(room.game.outcome)return rememberMemoryFinish(room)
+  }
   if('sp' in room&&room.game.outcome){
     if(activeBook()){
       if(!room.board||!room.finished)return false
@@ -168,8 +223,6 @@ export function rememberRoom(room:Live){
     }
     return clearRoom(room)
   }
-  // Pending invitations can be reopened in Friends. Keep the previous game.
-  if('invitation' in room&&room.invitation&&!room.paired)return true
   if('hk' in room&&room.game.outcome)return hockeyVotePending(room)?keepHockeySeat(room):clearRoom(room)
   const player=activeBook()
   if(player)return player.write(seatKey,JSON.stringify(roomData(room,true)))
