@@ -34,7 +34,7 @@ async function buildApp(){
 // Windows Chrome can stay alive indefinitely after its last context closes.
 // Own just this ephemeral browser, with a loopback-only random endpoint, so
 // we can finish cleanup even if Chrome ignores the normal shutdown request.
-async function testBrowser(){
+export async function testBrowser(){
   if(wk||process.platform!=='win32'){
     const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
     return {browser,stop:()=>browser.close()}

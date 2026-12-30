@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 export const lobbyGames=Object.freeze([
-  'リバーシ','チェス','五目並べ','囲碁','将棋','麻雀','大富豪','ポーカー','ジグソーパズル','エアホッケー','鬼ごっこ','スピード'
+  'リバーシ','チェス','五目並べ','囲碁','将棋','麻雀','大富豪','ポーカー','ジグソーパズル','エアホッケー','鬼ごっこ','スピード','神経衰弱'
 ])
 
 export function checkGameNames(names){
