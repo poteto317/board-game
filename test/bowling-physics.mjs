@@ -42,12 +42,13 @@ test('the pocket strikes while a flat hit and a wide one leave pins',()=>{
   assert.ok(roll(full(),{...straight,aim:20}).down.length<4)
 })
 test('the first pin touched is the one reached earliest, not the lowest number',()=>{
-  // Both pins overlap the ball within one step; the nearer one is listed last, then first.
-  const near={x:-3.1,y:300},far={x:3.9,y:301.3}
-  const shot={x:0,aim:0,curve:0,power:100}
-  const two=Array(2).fill(true)
-  const a=roll(two,shot,false,[far,near]),b=roll(two,shot,false,[near,far])
-  assert.deepEqual(a.down.map(i=>[far,near][i].x).sort(),b.down.map(i=>[near,far][i].x).sort())
+  // Both pins overlap the ball within one step. Only the nearer one is hit hard
+  // enough to fall, whichever of the two is listed first.
+  const near={x:-6.5,y:300},far={x:5.8,y:302}
+  const shot={x:0,aim:0,curve:0,power:30}
+  for(const layout of [[far,near],[near,far]]){
+    assert.deepEqual(roll(Array(2).fill(true),shot,false,layout).down.map(i=>layout[i].x),[5.8])
+  }
 })
 test('a replay sounds the release and each fallen pin once per frame',()=>{
   const frame=n=>({ball:null,pins:spots.map((p,i)=>({...p,down:i<n}))})
