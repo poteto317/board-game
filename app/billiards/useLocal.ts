@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useState} from 'react'
 import {search} from '../../lib/billiards/cpu'
 import {placed,rack,shoot,type Game,type Move} from '../../lib/billiards/game'
 import {practice} from '../../lib/billiards/lesson'
@@ -8,6 +8,7 @@ import type {Level} from '../../lib/cpu/level'
 import {activeBook} from '../../lib/player/book'
 import {newResultId} from '../../lib/results'
 import type {GameSound} from '../hockey/useRink'
+import {useCpuSearch} from '../useCpuSearch'
 import {usePlayback} from './usePlayback'
 
 export type Mode='solo'|'cpu'|'shared'|'lesson'
@@ -46,40 +47,7 @@ export function useLocal(options:Options,paused:boolean,sound:GameSound){
     setPosition(old=>old===position?next:old)
   }
 
-  // The search belongs to one position. Hiding the page or opening a dialog
-  // cancels it and it starts over when both return.
-  useEffect(()=>{
-    if(paused||playing||over||!cpu)return
-    let timer:number|undefined
-    let work=search(game,level)
-    const cancel=()=>window.clearTimeout(timer)
-    function think(since:number){
-      const slice=performance.now()
-      let step=work.next()
-      while(!step.done&&performance.now()-slice<8)step=work.next()
-      if(!step.done){timer=window.setTimeout(think,0,since);return}
-      const move=step.value
-      timer=window.setTimeout(()=>{if(!document.hidden)commit(move)},Math.max(0,700-(performance.now()-since)))
-    }
-    function arm(){
-      cancel()
-      if(document.hidden)return
-      work=search(game,level)
-      timer=window.setTimeout(()=>think(performance.now()),50)
-    }
-    arm()
-    document.addEventListener('visibilitychange',arm)
-    window.addEventListener('pagehide',cancel)
-    window.addEventListener('pageshow',arm)
-    return ()=>{
-      cancel()
-      document.removeEventListener('visibilitychange',arm)
-      window.removeEventListener('pagehide',cancel)
-      window.removeEventListener('pageshow',arm)
-    }
-    // commit only reads the position this effect belongs to.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[paused,playing,over,cpu,position,level])
+  useCpuSearch(cpu&&!paused&&!playing&&!over,position,()=>search(game,level),commit)
 
   const locked=paused||playing||cpu||over
   function select(move:Move){
