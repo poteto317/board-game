@@ -1,6 +1,7 @@
-import {useEffect,useRef} from 'react'
+import {useEffect,useLayoutEffect,useRef} from 'react'
 
 const MIN_WAIT_MS=80
+const isHidden=()=>typeof document!=='undefined'&&document.hidden
 
 export function remainingAfterPause(remaining:number,startedAt:number|null,now:number,minWait=MIN_WAIT_MS):number{
   if(startedAt===null||now<startedAt)return remaining
@@ -37,7 +38,7 @@ export function usePausedTimer(blocked:boolean,resetKey:string|number,waitMs:num
     }
   }
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const gen=genRef
     return ()=>{
       gen.current++
@@ -46,27 +47,40 @@ export function usePausedTimer(blocked:boolean,resetKey:string|number,waitMs:num
     }
   },[])
 
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     clearTimer()
     if(stateRef.current.key!==resetKey||stateRef.current.waitMs!==waitMs){
       stateRef.current=nextTimerState(stateRef.current,{type:'reset',key:resetKey,waitMs})
     }
-    if(blocked){
-      stateRef.current=nextTimerState(stateRef.current,{type:'pause',now:Date.now()})
-      return
-    }
-    const gen=++genRef.current
-    stateRef.current=nextTimerState(stateRef.current,{type:'start',now:Date.now()})
-    const wait=stateRef.current.remaining
-    timerRef.current=window.setTimeout(()=>{
-      timerRef.current=null
-      stateRef.current={...stateRef.current,startedAt:null}
-      if(genRef.current!==gen)return
-      fireRef.current()
-    },wait)
-    return ()=>{
+    const pauseNow=()=>{
       clearTimer()
       stateRef.current=nextTimerState(stateRef.current,{type:'pause',now:Date.now()})
+    }
+    const arm=()=>{
+      clearTimer()
+      if(blocked||isHidden()){
+        stateRef.current=nextTimerState(stateRef.current,{type:'pause',now:Date.now()})
+        return
+      }
+      const gen=++genRef.current
+      stateRef.current=nextTimerState(stateRef.current,{type:'start',now:Date.now()})
+      const wait=stateRef.current.remaining
+      timerRef.current=window.setTimeout(()=>{
+        timerRef.current=null
+        stateRef.current={...stateRef.current,startedAt:null}
+        if(genRef.current!==gen||isHidden())return
+        fireRef.current()
+      },wait)
+    }
+    arm()
+    document.addEventListener('visibilitychange',arm)
+    window.addEventListener('pagehide',pauseNow)
+    window.addEventListener('pageshow',arm)
+    return ()=>{
+      document.removeEventListener('visibilitychange',arm)
+      window.removeEventListener('pagehide',pauseNow)
+      window.removeEventListener('pageshow',arm)
+      pauseNow()
     }
   },[blocked,resetKey,waitMs])
 }
