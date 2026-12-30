@@ -11,7 +11,7 @@ function board(fen:string):Position{
 
 const start=initial('chess')
 const basics='最初の一手',pawns='ポーンと取り方',pieces='駒の動き',king='キングを守る'
-const special='特別な動き',ending='勝ちと引き分け'
+const special='特別な動き',ending='勝負の決まり方'
 export const chess:Lesson[]=[
   {
     id:'first',chapter:basics,title:'白から動かそう',
@@ -109,19 +109,19 @@ export const chess:Lesson[]=[
     task:'一番奥へ進め、クイーンを選ぼう。',
     success:'ポーンがクイーンになりました。元のクイーンが盤に残っていても選べます。'
   },{
-    id:'stalemate',chapter:ending,title:'動けなくても引き分け？',
+    id:'stalemate',chapter:ending,title:'黒が動けない局面',
     explain:'黒の番です。黒キングにはチェックがかかっていませんが、周りの3マスはすべて白が攻撃しています。',
     pos:board('7k/8/5KQ1/8/8/8/8/8 b - - 0 1'),focus:[6,14,15],
     task:'黒に動かせる駒がないと、どうなる？',
     choices:[wrong('白の勝ち','勝つにはキングを直接攻撃するチェックも必要です。'),correct('引き分け')],
     success:'チェックを受けずに合法手がなくなる「ステイルメイト」は引き分けです。'
   },{
-    id:'draw',chapter:ending,title:'ほかの引き分け',
-    explain:'キングだけでは互いを詰ませられません。このように戦力が足りなければ、このアプリは自動で引き分けにします。',
+    id:'draw',chapter:ending,title:'キングだけの盤面',
+    explain:'白と黒にキングが1つずつ残りました。キングが動ける範囲と、相手のキングに近づくときのルールを思い出しましょう。',
     pos:board('7k/8/8/8/8/8/8/4K3 w - - 0 1'),
     task:'キング2つだけで勝負はつく？',
     choices:[correct('引き分けになる'),wrong('先に相手に近づけば勝つ','キング同士は隣り合えず、ほかに攻撃する駒がありません。')],
-    success:'このアプリでは同じ手番・動ける条件で同じ局面が3回現れたときや、ポーンの移動も駒取りもなく双方が50手ずつ指したときも引き分けです。'
+    success:'キングだけでは互いを詰ませられません。戦力不足で引き分けです。このアプリでは同じ手番・動ける条件で同じ局面が3回現れたときや、ポーンの移動も駒取りもなく双方が50手ずつ指したときも引き分けです。'
   },{
     id:'mate',chapter:ending,title:'チェックメイトを決める',
     explain:'チェックを受けた相手に、逃げる・取る・ふさぐ手がひとつもないと「チェックメイト」。その場で勝ちです。',

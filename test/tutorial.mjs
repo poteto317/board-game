@@ -224,3 +224,17 @@ test('ゲストの教材進捗は画面内の引数だけを使い、本人の�
   assert.equal(completeLesson('go',[],'ko').saved,false)
   assert.equal(rows.get('banbiyori-audio'),'off')
 })
+
+test('チェスの終局問題では答えを選んだ後に引き分けの理由を説明する',()=>{
+  for(const [id,correct,reason] of [['stalemate',1,/ステイルメイト/],['draw',0,/詰ませられません/]]){
+    const lesson=get('chess',id)
+    for(const text of [lesson.chapter,lesson.title,lesson.explain,lesson.task]){
+      assert.doesNotMatch(text,/引き?分け|ドロー|詰ませられません|勝負がつきません/,id)
+    }
+    assert.equal(judge(lesson,1-correct).ok,false)
+    const reply=judge(lesson,correct)
+    assert.ok(reply.ok)
+    assert.match(reply.message,/引き分け/)
+    assert.match(reply.message,reason)
+  }
+})
