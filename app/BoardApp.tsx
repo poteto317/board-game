@@ -39,9 +39,7 @@ import {MemoryOnline} from './memory/Online'
 import {BilliardsCard} from './billiards/Art'
 import {Billiards} from './billiards/Billiards'
 import {BilliardsOnline} from './billiards/Online'
-import {UnoCard} from './uno/Art'
-import {Uno} from './uno/Uno'
-import {Online as UnoOnline} from './uno/Online'
+import {UnoCard,UnoOnline,UnoPanelView,isUnoPanelName,unoFriendExitPrompt} from './uno/uiBridge'
 import {BowlingCard} from './bowling/Art'
 import {Bowling} from './bowling/Bowling'
 import {BowlingOnline} from './bowling/Online'
@@ -138,7 +136,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       <MemoryCard disabled={t.busy} open={()=>t.show('memory')}/>
       <BilliardsCard disabled={t.busy} open={()=>t.show('billiards')}/>
       <BowlingCard disabled={t.busy} open={()=>t.show('bowling')}/>
-      <UnoCard disabled={t.busy} open={()=>t.show('uno')}/>
+      <UnoCard disabled={t.busy} open={t.openUno}/>
       <JigsawCard disabled={t.busy} open={()=>t.show('jigsaw')}/>
     </section>
     <section className="join-section" aria-label="部屋に参加">
@@ -150,7 +148,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       {t.mj.saved.map(s=><button key={s.id} className="link solo-continue" disabled={t.busy} onClick={()=>t.resumeMahjong(s)}>
         <History size={18}/>麻雀・{modeName[s.mode]}を再開（{s.match.log.steps.length}手）</button>)}
       {t.solos.map(save=><button key={save.pos.kind+(save.coach?'coach':save.practice?'practice':'cpu')} className={'link solo-continue'+(save.coach?' coach-continue':save.practice?' practice-continue':'')} disabled={t.busy} onClick={()=>t.saveLocal(save)}><History size={18}/>{titles[save.pos.kind]}・{save.coach?'解説付き練習':save.practice?'練習':'CPU対戦'}を再開（{save.pos.ply}手）</button>)}
-      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{roomTitles[t.resume.game.kind]}・{t.resume.game.kind==='tag'?'部屋に戻る':t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
+      {showResume&&t.resume&&<button className="link" disabled={t.busy} onClick={t.resumeRoom}><History size={18}/>{roomTitles[t.resume.game.kind]??''}・{t.resume.game.kind==='tag'?'部屋に戻る':t.resume.inviteId?'フレンド対戦に戻る':'部屋 '+t.resume.code+' に戻る'}</button>}
       {t.savedLocal&&<button className="link" disabled={t.busy} onClick={()=>t.saveLocal(t.savedLocal!)}><History size={18}/>{titles[t.savedLocal.pos.kind]}・1台での対戦を再開</button>}
     </section>}
   </main>
@@ -167,7 +165,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const lessons:Partial<Record<NonNullable<Table['panel']>,GameKind>>={
     learn:kind,'pk-learn':'poker','df-learn':'daifugo','mj-learn':'mahjong'
   }
-  if(p==='tutorial'||lessons[p])return <Tutorial uno={()=>t.show('uno-learn')} bowling={()=>t.show('bowling-learn')} billiards={()=>t.show('billiards-learn')} memory={()=>t.show('memory-learn')} speed={()=>t.show('speed-learn')} tag={()=>t.show('tag-learn')} initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
+  if(p==='tutorial'||lessons[p])return <Tutorial uno={t.openUnoLearn} bowling={()=>t.show('bowling-learn')} billiards={()=>t.show('billiards-learn')} memory={()=>t.show('memory-learn')} speed={()=>t.show('speed-learn')} tag={()=>t.show('tag-learn')} initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
   if(p.startsWith('pk')||p==='help'&&t.pk.active)return <PokerPanels key={p} t={t}/>
   if(p.startsWith('df')||p==='help'&&t.df.active)return <DaifugoPanels key={p} t={t}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
@@ -304,8 +302,8 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <MemoryOnline key={t.memory.table+t.memory.round} room={t.memory} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.speed?
       <SpeedOnline key={t.speed.table} initial={t.speed} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.hockey?
       <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    {t.panel==='uno'||t.panel==='uno-cpu'||t.panel==='uno-learn'?
-      <Uno initial={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
+    {isUnoPanelName(t.panel)?
+      <UnoPanelView panel={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
       t.panel==='bowling'||t.panel==='bowling-cpu'||t.panel==='bowling-learn'?
       <Bowling initial={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
       t.panel==='billiards'||t.panel==='billiards-cpu'||t.panel==='billiards-learn'?
@@ -326,7 +324,7 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
         <p>成績の保存が終わっていません。試合結果から保存状況を確認できます。</p>
         <button className="primary" onClick={()=>prompt(false)}>結果に戻る</button>
       </>:<>
-      <p>{speedFinish==='complete'?'試合結果を閉じてフレンド一覧を開きますか？':t.panel?.startsWith('uno')?'フレンド一覧を開くとUNOを終了します。':t.uno?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('bowling')?'フレンド一覧を開くとボウリングを終了します。':t.bowling?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('billiards')?'フレンド一覧を開くとビリヤードを終了します。':t.billiards?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('memory')?'フレンド一覧を開くと神経衰弱を終了します。':t.memory?'部屋を離れてフレンド一覧を開きますか？':t.speed?'部屋を離れてフレンド一覧を開きますか？ 相手は引き続き札を出せます。':t.panel?.startsWith('speed')?'フレンド一覧を開くとスピードを終了します。':t.tag?'部屋を離れてフレンド一覧を開きますか？ 試合中は離れていても時間が進みます。':t.panel?.startsWith('tag')?'フレンド一覧を開くと鬼ごっこを終了します。':t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{speedFinish==='complete'?'試合結果を閉じてフレンド一覧を開きますか？':isUnoPanelName(t.panel)?unoFriendExitPrompt:t.uno?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('bowling')?'フレンド一覧を開くとボウリングを終了します。':t.bowling?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('billiards')?'フレンド一覧を開くとビリヤードを終了します。':t.billiards?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('memory')?'フレンド一覧を開くと神経衰弱を終了します。':t.memory?'部屋を離れてフレンド一覧を開きますか？':t.speed?'部屋を離れてフレンド一覧を開きますか？ 相手は引き続き札を出せます。':t.panel?.startsWith('speed')?'フレンド一覧を開くとスピードを終了します。':t.tag?'部屋を離れてフレンド一覧を開きますか？ 試合中は離れていても時間が進みます。':t.panel?.startsWith('tag')?'フレンド一覧を開くと鬼ごっこを終了します。':t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
       </>}

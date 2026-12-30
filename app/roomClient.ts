@@ -11,6 +11,7 @@ import type {TagSnapshot} from '../lib/tag/room'
 import type {HockeySnapshot} from '../lib/hockey/room'
 import {activeBook} from '../lib/player/book.ts'
 import {profileHeader} from '../lib/player/identity.ts'
+import {unoRequestFlag} from '../lib/uno/clientBridge.ts'
 
 export type LiveUno=UnoSnapshot&{token:string}
 export type LiveBowling=BowlingSnapshot&{token:string}
@@ -34,7 +35,7 @@ export async function request(op:string,ticket:string,fields:Record<string,unkno
     const headers=new Headers({'Content-Type':'application/json'})
     if(player)headers.set(profileHeader,player.state.profile.tag)
     const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
-      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1,sp:1,mm:1,bl:1,bw:1,un:1})})
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1,sp:1,mm:1,bl:1,bw:1,...unoRequestFlag})})
     const data=await res.json() as State & {error:string;message:string}
     if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
       player.close()

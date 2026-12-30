@@ -19,8 +19,8 @@ import type {useTable} from './useTable'
 
 import {readResults as readCards,type DaifugoResult} from '../lib/daifugo/records'
 import {readResults as readPoker,summary as pokerSummary,type PokerResult} from '../lib/poker/records'
-import {readUno,unoSummary,type UnoResult} from '../lib/uno/records'
-import {UnoPast} from './uno/History'
+import {isUnoGameKind,readUno,unoScopeKind,unoSummary,type UnoResult} from '../lib/uno/clientBridge'
+import {renderUnoPast,unoRecordNote,unoResultLabel,unoResultsGridClass} from './uno/uiBridge'
 import {readMemory,memorySummary,type MemoryResult} from '../lib/memory/records'
 import {readBowling,bowlingSummary,type BowlingResult} from '../lib/bowling/records'
 import {readBilliards,billiardsSummary,type BilliardsResult} from '../lib/billiards/records'
@@ -39,9 +39,9 @@ import {MahjongPast} from './mahjong/History'
 
 type Table=ReturnType<typeof useTable>
 type Scope=RoomKind|'all'
-const vsOnly=(kind:Scope)=>['uno','bowling','billiards','memory','speed','tag','hockey','daifugo','poker'].includes(kind)
+const vsOnly=(kind:Scope)=>isUnoGameKind(kind)||['bowling','billiards','memory','speed','tag','hockey','daifugo','poker'].includes(kind)
 const labels={practice:'練習',cpu:'CPU対戦',online:'オンライン',shared:'1台で対戦'}
-const name=(kind:Scope)=>kind==='all'?'全ゲーム':roomTitles[kind]
+const name=(kind:Scope)=>kind==='all'?'全ゲーム':(roomTitles[kind]??'')
 const seats=['先手','後手'] as const
 const number=(n:number)=>n.toLocaleString('ja-JP')
 
@@ -85,14 +85,14 @@ function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,ho
   const cpu=mode==='cpu'||mode==='practice'
   if((kind==='bowling'||kind==='billiards'||kind==='memory'||kind==='speed'||kind==='hockey')&&!cpu)return null
   return <table className={'result-table '+mode}>
-    <caption>{cpu?'CPUの強さ別':kind==='uno'||kind==='tag'||kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
-    <thead><tr><th scope="col">{cpu?'強さ':kind==='uno'||kind==='tag'||kind==='daifugo'||kind==='poker'?'人数':kind==='mahjong'?'席':'手番'}</th>
+    <caption>{cpu?'CPUの強さ別':isUnoGameKind(kind)||kind==='tag'||kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
+    <thead><tr><th scope="col">{cpu?'強さ':isUnoGameKind(kind)||kind==='tag'||kind==='daifugo'||kind==='poker'?'人数':kind==='mahjong'?'席':'手番'}</th>
       {['勝ち','負け','引分','勝率'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>
       {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={merge(
         byLevel(rows,l,mode),mahjongSummary(extra,mode,l),cardSummary(cards,l),pokerSummary(poker,l),hockeySummary(hockey,l),tagSummary(tag,l),speedSummary(speed,l),memorySummary(memory,l),billiardsSummary(billiards,l),bowlingSummary(bowling,l),unoSummary(uno,l)
       )}/>):
-        kind==='uno'?[2,3,4].map(n=><StatRow key={n} id={'un-'+n} label={n+'人'} s={unoSummary(uno.filter(r=>r.count===n))}/>):
+        isUnoGameKind(kind)?[2,3,4].map(n=><StatRow key={n} id={'un-'+n} label={n+'人'} s={unoSummary(uno.filter(r=>r.count===n))}/>):
         kind==='tag'?[2,3,4].map(n=><StatRow key={n} id={'tg-'+n} label={n+'人'} s={tagSummary(tag.filter(r=>r.players===n))}/>):
         kind==='poker'?[2,3,4,5,6].map(n=><StatRow key={n} id={'pk-'+n} label={n+'人'} s={pokerSummary(poker.filter(r=>r.count===n))}/>):
         kind==='daifugo'?[3,4,5,6].map(n=><StatRow key={n} id={'df-'+n} label={n+'人'} s={cardSummary(cards.filter(r=>r.count===n))}/>):
@@ -104,7 +104,7 @@ function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,ho
           const seat=mode==='shared'?summarize(rows,side):summarize(rows.filter(r=>r.side===side))
           return <StatRow id={String(side)} key={side} label={seats[side]} s={seat}/>
         })}
-      {!cpu&&kind==='all'&&uno.length>0&&<StatRow id="uno" label="UNO" s={unoSummary(uno)}/>}
+      {!cpu&&kind==='all'&&uno.length>0&&<StatRow id={unoScopeKind??''} label={unoResultLabel} s={unoSummary(uno)}/>}
       {!cpu&&kind==='all'&&bowling.length>0&&<StatRow id="bowling" label="ボウリング" s={bowlingSummary(bowling)}/>}
       {!cpu&&kind==='all'&&billiards.length>0&&<StatRow id="billiards" label="ビリヤード" s={billiardsSummary(billiards)}/>}
       {!cpu&&kind==='all'&&memory.length>0&&<StatRow id="memory" label="神経衰弱" s={memorySummary(memory)}/>}
@@ -156,7 +156,7 @@ function PairGamePast({r}:{r:SpeedResult|MemoryResult|BilliardsResult|BowlingRes
   return <li className={'past-game '+kind}>
     <span className={'past-mark '+r.result}>{r.result==='win'?'勝ち':r.result==='loss'?'負け':'引分'}</span>
     <div className="past-info">
-      <div><b>{roomTitles[kind]}</b><span className={'past-level '+r.level}>{r.level==='online'?'オンライン':levelNames[r.level]}</span></div>
+      <div><b>{roomTitles[kind]??''}</b><span className={'past-level '+r.level}>{r.level==='online'?'オンライン':levelNames[r.level]}</span></div>
       {'score' in r?<small>自分 {r.score}点・相手 {r.rival}点{r.resigned?'（投了）':''}</small>:
         'potted' in r?<small>落とした球　自分 {r.potted}個・相手 {r.rival}個</small>:
         'pairs' in r?<small>{r.size}枚　自分 {r.pairs}組・相手 {r.rival}組{r.pairs+r.rival<r.size/2?'（投了）':''}</small>:
@@ -200,7 +200,7 @@ function Log({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,t
       </label>}
     </header>
     {filtered.length?<ul>{filtered.slice(0,limit).map(({source,record:r})=>
-      source==='uno'?<UnoPast key={'un-'+r.id} r={r}/>:
+      source==='uno'?renderUnoPast(r,'un-'+r.id):
       source==='bowling'||source==='billiards'||source==='memory'||source==='speed'?<PairGamePast key={source+'-'+r.id} r={r}/>:
       source==='tag'?<TagPast key={'tg-'+r.id} r={r}/>:
       source==='hockey'?<HockeyPast key={'hk-'+r.id} r={r}/>:source==='poker'?<PokerPast key={'pk-'+r.id} r={r}/>:source==='daifugo'?<CardPast key={'df-'+r.id} r={r}/>:source==='mahjong'?
@@ -217,7 +217,7 @@ export function ResultBook({t}:{t:Table}){
   const {pos,live,local,results}=t
   const mj=t.mj.session?.mode
   const [mode,setMode]=useState<Mode>(t.uno||t.pk.live||t.df.live||t.mj.live?'online':mj==='coach'?'practice':mj?mj:live?'online':local?.practice?'practice':local&&!local.cpu?'shared':'cpu')
-  const [kind,setKind]=useState<Scope>(t.uno?'uno':t.pk.active?'poker':t.df.active?'daifugo':t.mj.active?'mahjong':pos?.kind??'all')
+  const [kind,setKind]=useState<Scope>((t.uno&&unoScopeKind)||(t.pk.active?'poker':t.df.active?'daifugo':t.mj.active?'mahjong':pos?.kind??'all'))
   const history=useMahjongRecords()
   const mahjong=history??[]
   const needsHistory=kind==='all'||kind==='mahjong'
@@ -228,7 +228,7 @@ export function ResultBook({t}:{t:Table}){
   const rows=useMemo(()=>results.rows.filter(r=>r.mode===mode&&(kind==='all'||r.kind===kind)),[mode,kind,results.rows])
   const cards=useMemo(()=>kind==='daifugo'||kind==='all'?readCards().filter(r=>r.mode===mode):[],[kind,mode,t.df.current,player?.sync])
   const poker=kind==='poker'||kind==='all'?readPoker().filter(r=>r.mode===mode):[]
-  const uno=kind==='uno'||kind==='all'?readUno(mode):[]
+  const uno=isUnoGameKind(kind)||kind==='all'?readUno(mode):[]
   const bowling=kind==='bowling'||kind==='all'?readBowling(mode):[]
   const billiards=kind==='billiards'||kind==='all'?readBilliards(mode):[]
   const memory=kind==='memory'||kind==='all'?readMemory(mode):[]
@@ -242,9 +242,9 @@ export function ResultBook({t}:{t:Table}){
     <p>{location.protocol==='file:'?'履歴を残すには、Web版で対局前にログインしてください。':'履歴を残すには、対局前にログインしてください。'}</p>
     {!t.active&&location.protocol!=='file:'&&<button className="primary" onClick={()=>t.show('account')}>ログイン</button>}
   </Modal>
-  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={kind==='uno'||kind==='bowling'||kind==='billiards'||kind==='memory'||kind==='speed'||kind==='tag'||kind==='daifugo'||kind==='hockey'?null:kind==='mahjong'?
+  return <Modal title="対戦成績" icon={<Trophy aria-hidden="true" size={23}/>} className="result-book" action={isUnoGameKind(kind)||kind==='bowling'||kind==='billiards'||kind==='memory'||kind==='speed'||kind==='tag'||kind==='daifugo'||kind==='hockey'?null:kind==='mahjong'?
     <button className="weakness-link" onClick={()=>t.show('mj-study')}><Target size={17}/>弱点分析</button>:<WeaknessLink t={t} kind={kind==='all'?undefined:kind}/>} close={()=>t.show(null)}>
-    <div className={'record-view '+kind}>
+    <div className={'record-view '+kind+' '+unoResultsGridClass}>
       <div className={'result-modes'+(showPractice?' with-practice':'')} role="group" aria-label="対戦方法">
         {modes.filter(m=>vsOnly(kind)?m==='online'||m==='cpu':m!=='practice'||showPractice).map(m=><button key={m} data-mode={m} onClick={()=>setMode(m)} aria-pressed={mode===m}>
           {m==='practice'?<GitBranch size={18}/>:m==='cpu'?<Bot/>:m==='online'?<Globe size={18}/>:<Smartphone size={18}/>}{labels[m]}
@@ -264,7 +264,7 @@ export function ResultBook({t}:{t:Table}){
         <Totals kind={kind} s={summary} shared={mode==='shared'&&kind!=='mahjong'&&!extra.length}/>
         <Breakdown uno={uno} bowling={bowling} billiards={billiards} memory={memory} speed={speed} tag={tag} hockey={hockey} poker={poker} rows={rows} cards={cards} extra={extra} mode={mode} kind={kind}/>
         <p className="result-note">勝率は引き分けを除いて計算します。{mode==='shared'&&kind!=='mahjong'?'2人対戦は先手から見た結果です。':mode==='practice'?'棋譜からの練習と解説付き練習を集計しています。':''}
-          {(kind==='uno'||uno.length>0)&&'UNOはCPU戦とオンライン対戦の勝敗・順位・獲得点を記録します。'}
+          {(isUnoGameKind(kind)||uno.length>0)&&unoRecordNote}
           {(kind==='bowling'||bowling.length>0)&&'ボウリングはCPU戦とオンライン対戦の勝敗と両者の得点を記録します。'}
           {(kind==='billiards'||billiards.length>0)&&'ビリヤードはCPU戦とオンライン対戦の勝敗と落とした球の数を記録します。'}
           {(kind==='memory'||memory.length>0)&&'神経衰弱はCPU戦とオンライン対戦の勝敗と獲得した組数を記録します。'}

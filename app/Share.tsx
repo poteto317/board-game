@@ -3,6 +3,7 @@ import {Check,Copy,Share2,LoaderCircle,House,Download} from 'lucide-react'
 import QRCode from 'qrcode'
 import {variants} from '../lib/poker/model'
 import {roomTitles} from '../lib/roomKinds'
+import {unoRoomIsUno} from '../lib/uno/clientBridge'
 import {Notice} from './Match'
 import type {useTable} from './useTable'
 
@@ -62,11 +63,11 @@ export function Install({install}:{install?:()=>void}){
 
 export function Waiting({t}:{t:ReturnType<typeof useTable>}){
   const live=t.online!
-  const title=roomTitles[live.game.kind]+('pk' in live?'・'+variants[live.options.variant]:'')+('go' in live.game&&live.game.go?' '+live.game.go.n+'路':'')
+  const title=(roomTitles[live.game.kind]??'')+('pk' in live?'・'+variants[live.options.variant]:'')+('go' in live.game&&live.game.go?' '+live.game.go.n+'路':'')
   return <main className="waiting">
     <div className="wait-heading"><h1>{title}</h1><button className="link" disabled={t.busy} onClick={t.home}><House size={19}/>ホーム</button></div>
     <RoomLinks code={live.code} title={title} status={
-      <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live||'un' in live?live.options.people:live.people)+'人）'}</div>
+      <div className="wait-status" role="status"><LoaderCircle className="spin" size={19}/>{t.offline?'再接続しています…':'相手の参加を待っています'}{'names' in live&&'（'+live.names.length+'/'+('df' in live||'pk' in live||unoRoomIsUno(live)?live.options.people:live.people)+'人）'}</div>
     }/>
     <Notice text={t.error}/>
     {t.df.live&&<button className="link" onClick={()=>t.show('df-rules')}>ローカルルールを確認</button>}
