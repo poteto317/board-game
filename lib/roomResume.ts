@@ -1,5 +1,8 @@
 import type {RoomKind} from './roomKinds.ts'
 import type {MemorySnapshot} from './memory/room.ts'
+import type {BilliardsSnapshot} from './billiards/room.ts'
+import {resultFor as billiardsResult,saveBilliards} from './billiards/records.ts'
+import {billiardsPrefix} from './billiards/result.ts'
 import {resultFor as memoryResult,saveMemory} from './memory/records.ts'
 import {memoryPrefix} from './memory/result.ts'
 import type {SpeedSnapshot} from './speed/view.ts'
@@ -15,7 +18,7 @@ import {resultFor,saveTag} from './tag/records.ts'
 
 export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+type Live=(Snapshot|BilliardsSnapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 export const seatKey='banbiyori-seat-v1'
 
 // A score can finish saving after navigation back to the lobby.
@@ -127,39 +130,48 @@ export function rememberTicket(code:string,token:string){
 export function speedVotePending(room:Live){
   return 'sp' in room&&room.status==='over'&&room.votes.includes(room.seat)
 }
-export function memoryVotePending(room:Live){
-  return 'mm' in room&&!!room.game.outcome&&room.votes.includes(room.seat)
+type TableSnapshot=(MemorySnapshot|BilliardsSnapshot)&{token:string}
+export function tableVotePending(room:Live){
+  return ('mm' in room||'bl' in room)&&!!room.game.outcome&&room.votes.includes(room.seat)
 }
 // Only the score that still owns the seat may release it. A rematch keeps
 // the coordinates until the server confirms the vote or the new round.
 let stopRelease:(()=>void)|undefined
-function cancelMemoryRelease(){
+function cancelTableRelease(){
   stopRelease?.()
   stopRelease=undefined
 }
-export function keepMemorySeat(room:MemorySnapshot&{token:string}){
-  cancelMemoryRelease()
+export function keepTableSeat(room:TableSnapshot){
+  cancelTableRelease()
   return !room.game.outcome||keepSeat(room)
 }
-function rememberMemoryFinish(room:MemorySnapshot&{token:string}){
+function saveTableScore(room:TableSnapshot){
+  const {finished,seat}=room,outcome=room.game.outcome!
+  if('mm' in room){
+    const row=memoryResult(room.board,seat,'online',finished!,outcome)
+    return saveMemory(row)?memoryPrefix+row.id:null
+  }
+  const row=billiardsResult(room.board,seat,'online',finished!,outcome)
+  return saveBilliards(row)?billiardsPrefix+row.id:null
+}
+function rememberTableFinish(room:TableSnapshot){
   const book=activeBook()
   if(!room.finished||!room.game.outcome)return false
   if(book){
-    const row=memoryResult(room.board,room.seat,'online',room.finished,room.game.outcome)
-    if(!saveMemory(row))return false
-    const key=memoryPrefix+row.id
-    if(book.changed(key)&&!memoryVotePending(room)){
+    const key=saveTableScore(room)
+    if(!key)return false
+    if(book.changed(key)&&!tableVotePending(room)){
       if(!keepSeat(room))return false
       const target=roomData(room,true)
       stopRelease=watchPlayer(()=>{
         if(book.changed(key))return
-        cancelMemoryRelease()
+        cancelTableRelease()
         if(book===activeBook()&&book.read(key)&&!book.hasConflict(key))clearRoom(target)
       })
       return true
     }
   }
-  return memoryVotePending(room)?keepSeat(room):clearRoom(room)
+  return tableVotePending(room)?keepSeat(room):clearRoom(room)
 }
 
 export function keepSpeedSeat(room:SpeedSnapshot&{token:string}){
@@ -203,9 +215,9 @@ export function rememberRoom(room:Live){
   if('invitation' in room&&room.invitation&&!room.paired)return true
   // A confirmed match can arrive while the page is hidden, or in the
   // initial read on re-entry. Queue the score before releasing its seat.
-  if('mm' in room){
-    cancelMemoryRelease()
-    if(room.game.outcome)return rememberMemoryFinish(room)
+  if('mm' in room||'bl' in room){
+    cancelTableRelease()
+    if(room.game.outcome)return rememberTableFinish(room)
   }
   if('sp' in room&&room.game.outcome){
     if(activeBook()){

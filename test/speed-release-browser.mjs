@@ -26,7 +26,7 @@ try{
   await page.goto(url??pathToFileURL(file).href,{waitUntil:'domcontentloaded'})
   const entry=page.locator('.game-card.speed')
   await entry.waitFor()
-  assert.equal(await page.locator('.game-card').count(),13)
+  assert.equal(await page.locator('.game-card').count(),14)
   await entry.click()
   const modes=page.locator('.modes.speed')
   assert.equal(await modes.locator('.mode.online:visible').count(),url?2:0)
