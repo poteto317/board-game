@@ -9,6 +9,7 @@ import {answerOffer} from './tag/answers.ts'
 import {createMemory,memoryRequest,memorySnapshot,type MemoryRoom} from './memory/room.ts'
 import {createBilliards,billiardsRequest,billiardsSnapshot,type BilliardsRoom} from './billiards/room.ts'
 import {createBowling,bowlingRequest,bowlingSnapshot,type BowlingRoom} from './bowling/room.ts'
+import {createUno,joinUno,unoRequest,unoSnapshot,type UnoRoom} from './uno/room.ts'
 import {newSpeedRoom,recoverSpeedJoin,resumeSpeed,speedRequest} from './speed/room.ts'
 import type {SpeedRoom} from './speed/session.ts'
 import {speedSnapshot} from './speed/view.ts'
@@ -23,7 +24,7 @@ import {newResultId,type Finish} from './results.ts'
 import { initial, play, other, games, Illegal, type Position, type Side } from './game.ts'
 
 type Stored = { invited?:Player, hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
-type RoomState=Stored|BowlingRoom|BilliardsRoom|MemoryRoom|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|HockeyRoom
+type RoomState=Stored|BowlingRoom|BilliardsRoom|MemoryRoom|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|UnoRoom|HockeyRoom
 export type Snapshot = { invitation?:{id:string,to:Player}, opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 async function digest(input:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
@@ -44,6 +45,7 @@ function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
   if('hk' in state)return hockeySnapshot(row,state,identity,Date.now(),cmd)
   if('pk' in state)return pokerSnapshot(row,state,identity)
   if('df' in state)return daifugoSnapshot(row,state,identity)
+  if('un' in state)return unoSnapshot(row,state,identity)
   if('participants' in state)return mahjongSnapshot(row,state,identity)
   const opponent=identity===row.host?state.guestPlayer:state.hostPlayer
   const invitation=row.invitation&&state.invited?{id:row.invitation,to:state.invited}:undefined
@@ -51,14 +53,36 @@ function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
     expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished,
     ...(state.finished&&state.line?{line:state.line}:{})}
 }
+function hasValidRoomVersion(state:RoomState,cmd:Command){
+  if('bw' in state)return cmd.bw===1
+  if('bl' in state)return cmd.bl===1
+  if('mm' in state)return cmd.mm===1
+  if('sp' in state)return cmd.sp===1
+  if('hk' in state)return cmd.hk===1
+  if('pk' in state)return cmd.pk===1
+  if('df' in state)return cmd.df===1
+  if('un' in state)return cmd.un===1
+  if('participants' in state)return cmd.mj===1
+  return true
+}
+function hasValidCreateVersion(cmd:Command){
+  if(cmd.kind==='uno')return cmd.un===1
+  if(cmd.kind==='bowling')return cmd.bw===1
+  if(cmd.kind==='billiards')return cmd.bl===1
+  if(cmd.kind==='memory')return cmd.mm===1
+  if(cmd.kind==='hockey')return cmd.hk===1
+  if(cmd.kind==='poker')return cmd.pk===1
+  if(cmd.kind==='daifugo')return cmd.df===1
+  if(cmd.kind==='mahjong')return cmd.mj===1
+  return true
+}
 async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Player,now:number){
   const row=await db.prepare('SELECT * FROM rooms WHERE invitation=? AND expires>?')
     .bind(cmd.inviteId,now).first<Row>()
   if(!row)return answerOffer(db,cmd,id,profile,now)
   if(!row.friendship)return failure('inviteGone',404)
   const state:RoomState=JSON.parse(row.state)
-  if('mm' in state&&cmd.mm!==1||'bl' in state&&cmd.bl!==1||'bw' in state&&cmd.bw!==1)return failure('update',409)
-  if('sp' in state?cmd.sp!==1:'hk' in state?cmd.hk!==1:'pk' in state?cmd.pk!==1:'df' in state?cmd.df!==1:'participants' in state&&cmd.mj!==1)return failure('update',409)
+  if(!hasValidRoomVersion(state,cmd))return failure('update',409)
   const host=row.host===id,recipient=state.invited?.tag===profile.tag
   if('sp' in state&&((cmd.op==='openInvite'&&(host||row.guest===id))||(cmd.op==='acceptInvite'&&row.guest===id&&recipient)))
     return resumeSpeed(db,row,state,cmd,id,profile,now)
@@ -77,6 +101,7 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
   if(host||!state.hostPlayer)return failure('denied',403)
   if('pk' in state)joinPoker(state,id,profile,now)
   else if('df' in state)joinDaifugo(state,id,profile,now)
+  else if('un' in state)joinUno(state,id,profile,now)
   else if('participants' in state)joinSeat(state,id,profile)
   state.guestPlayer=profile
   const [a,b]=[state.hostPlayer.tag,profile.tag].sort()
@@ -101,7 +126,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const input=await request.text()
   if(input.length>2048)return failure('invalid')
   const cmd:Command=JSON.parse(input)
-  if(!cmd)return failure('invalid')
+  if(!cmd||typeof cmd!=='object'||Array.isArray(cmd))return failure('invalid')
   let id:string,profile:Player|undefined
   // Member seats are bound to the authenticated owner. Never fall back
   // to a device ticket on logout, session change, or failed authorization.
@@ -119,11 +144,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
   if(cmd.op==='create'||cmd.op==='invite'){
-    if(cmd.kind!=='bowling'&&cmd.kind!=='billiards'&&cmd.kind!=='memory'&&cmd.kind!=='speed'&&cmd.kind!=='tag'&&cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
-    if(cmd.kind==='bowling'&&cmd.bw!==1)return failure('update',409)
-    if(cmd.kind==='billiards'&&cmd.bl!==1)return failure('update',409)
-    if(cmd.kind==='memory'&&cmd.mm!==1)return failure('update',409)
-    if(cmd.kind==='hockey'&&cmd.hk!==1||cmd.kind==='poker'&&cmd.pk!==1||cmd.kind==='daifugo'&&cmd.df!==1||cmd.kind==='mahjong'&&cmd.mj!==1)return failure('update',409)
+    if(cmd.kind!=='uno'&&cmd.kind!=='bowling'&&cmd.kind!=='billiards'&&cmd.kind!=='memory'&&cmd.kind!=='speed'&&cmd.kind!=='tag'&&cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
+    if(!hasValidCreateVersion(cmd))return failure('update',409)
     let invited:Player|undefined
     if(cmd.op==='invite'){
       if(!profile||!validId(cmd.friendId))return failure('notFriends',403)
@@ -141,6 +163,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
       cmd.kind==='memory'?createMemory(profile,invited):
       cmd.kind==='billiards'?createBilliards(profile,invited):
       cmd.kind==='bowling'?createBowling(profile,invited):
+      cmd.kind==='uno'?createUno(cmd,id,profile,invited):
       cmd.kind==='poker'?createPoker(cmd,id,profile,invited):
       cmd.kind==='daifugo'?createDaifugo(cmd,id,profile,invited):
       cmd.kind==='mahjong'?createMahjong(cmd,id,profile,invited):
@@ -186,6 +209,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   if('hk' in state)return hockeyRequest(db,row,state,cmd,id,profile,now)
   if('pk' in state)return pokerRequest(db,row,state,cmd,id,profile,now)
   if('df' in state)return daifugoRequest(db,row,state,cmd,id,profile,now)
+  if('un' in state)return unoRequest(db,row,state,cmd,id,profile,now)
   if('participants' in state)return mahjongRequest(db,row,state,cmd,id,profile,now)
   if(cmd.table!==undefined)return cmd.op==='read'?failure('missing',404):failure('conflict',409)
   if((state.game.kind==='go'||state.game.kind==='shogi')&&cmd.edition!==2&&cmd.op==='join')return failure('update',409)
