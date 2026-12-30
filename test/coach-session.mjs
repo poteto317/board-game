@@ -72,7 +72,7 @@ for(const kind of games)test(kind+' は双方の一手で対局が止まり、�
   }
 })
 
-test('残り2マスを最後まで読んだオセロでは、終局を比べた理由と返しを復元する',()=>{
+test('残り2マスを最後まで読んだリバーシでは、終局を比べた理由と返しを復元する',()=>{
   let t=local.startCoach('reversi',undefined,{human:0,level:'normal'})
   for(let i=0;i<58;i++){
     const moves=legal(t.pos),ai=local.cpuTurn(t)

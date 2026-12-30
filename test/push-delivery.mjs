@@ -144,7 +144,7 @@ try{
   await click(b,'.push-topic.requests')
   await wait(b,'.push-topic.requests[aria-checked=false]')
   await shot(b,'invites-only')
-  for(const [kind,title] of Object.entries({shogi:'将棋',go:'囲碁',chess:'チェス',gomoku:'五目並べ',reversi:'オセロ',mahjong:'麻雀'})){
+  for(const [kind,title] of Object.entries({shogi:'将棋',go:'囲碁',chess:'チェス',gomoku:'五目並べ',reversi:'リバーシ',mahjong:'麻雀'})){
     await b.close()
     await stopReceiver()
     await click(a,'.choose-game')

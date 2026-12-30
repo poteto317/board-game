@@ -248,7 +248,7 @@ try{
       assert.match(guide,/パズルの進み具合は保存しません/)
       await tap(p,'閉じる')
     }
-    await tap(p,'オセロ')
+    await tap(p,'リバーシ')
     await p.locator('dialog .cpu-entry').waitFor()
     await tap(p,'閉じる')
     assert.deepEqual(errors,[])

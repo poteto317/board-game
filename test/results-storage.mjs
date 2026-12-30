@@ -58,7 +58,7 @@ async function blocked(){
   p.on('request',r=>{if(r.url().includes('/api/player'))requests.push(r.method())})
   await open(p)
   await p.locator('.guest-cleanup').getByText(/待っています/).waitFor()
-  await tap(p,'オセロ')
+  await tap(p,'リバーシ')
   await p.locator('dialog .cpu-entry').click()
   await tap(p,'対戦を始める')
   await p.locator('.cell.enabled').first().click()
