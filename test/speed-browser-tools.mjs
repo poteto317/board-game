@@ -7,6 +7,7 @@ import {profileHeader} from '../lib/player/identity.ts'
 import {friendsApi} from '../lib/friends/api.ts'
 import {roomApi} from '../lib/rooms.ts'
 import {readFile} from 'node:fs/promises'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
 export const origin='https://board.example'
@@ -43,12 +44,23 @@ export async function testBrowser(){
   try{
     const browser=await chromium.connect(server.wsEndpoint())
     async function stop(){
-      let timer
+      let timer,killTimer
       try{
-        await browser.close()
-        const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),12000)})
-        if(!await Promise.race([server.close().then(()=>true),timeout]))await server.kill()
-      }finally{clearTimeout(timer)}
+        const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(false),12000);timer.unref?.()})
+        const done=browser.close().then(()=>server.close()).then(()=>true,()=>false)
+        if(!await Promise.race([done,timeout])){
+          const killTimeout=new Promise(resolve=>{killTimer=setTimeout(()=>resolve(false),5000);killTimer.unref?.()})
+          if(!await Promise.race([server.kill().then(()=>true,()=>false),killTimeout])){
+            const proc=server.process()
+            if(proc?.pid){
+              try{execFileSync('taskkill',['/PID',String(proc.pid),'/T','/F'],{stdio:'ignore',timeout:5000,windowsHide:true})}catch{}
+              try{process.kill(proc.pid,'SIGKILL')}catch{}
+            }
+            for(const s of proc?.stdio??[])s?.destroy?.()
+            proc?.unref?.()
+          }
+        }
+      }finally{clearTimeout(timer);clearTimeout(killTimer)}
     }
     return {browser,stop}
   }catch(e){
