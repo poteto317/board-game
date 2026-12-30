@@ -84,7 +84,7 @@ test('世代un!==1・卓ID・非参加者・手番外・旧版・不正入力を
 })
 
 test('3人フレンド招待（CPU強さ指定・番号参加拒否・CPU tick・途中投了record・人間0人abandoned）',async t=>{
-  const {makeActor,send}=await fixture(t)
+  const {db,makeActor,send}=await fixture(t)
   const a=await makeActor('a','あおい')
   const b=await makeActor('b','みどり')
   const c=await makeActor('c','きいろ')
@@ -105,8 +105,21 @@ test('3人フレンド招待（CPU強さ指定・番号参加拒否・CPU tick�
   assert.equal(acc.status,200)
   assert.equal(acc.data.paired,true)
   assert.equal(acc.data.names.length,3)
+  // CPU 手番にして op:'tick' を実行し、非公開情報を含まず進行することを検証
+  const crow=await db.prepare('SELECT state,revision FROM rooms WHERE code=?').bind(code).first()
+  const cstate=JSON.parse(crow.state)
+  cstate.match.turn=2
+  await db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(cstate),code).run()
+  const readyTick=await send(a,{op:'read',un:1,code,table})
+  assert.equal(readyTick.data.tick,true)
+  const ticked=await send(a,{op:'tick',un:1,code,table,version:readyTick.data.version})
+  assert.equal(ticked.status,200)
+  assert.equal(ticked.data.view.ply,cstate.match.ply+1)
+  assert.equal(ticked.data.view.pendingDraw,null)
+  assert.equal('deck' in ticked.data,false)
+  assert.equal('hands' in ticked.data,false)
   // 席0が途中投了 -> 席0には quit:true の record が即生成、試合は継続
-  const r0=await send(a,{op:'resign',un:1,code,table,version:acc.data.version})
+  const r0=await send(a,{op:'resign',un:1,code,table,version:ticked.data.version})
   assert.equal(r0.status,200)
   assert.equal(r0.data.game.outcome,undefined)
   assert.equal(r0.data.record.quit,true)
