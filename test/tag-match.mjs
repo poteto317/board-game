@@ -50,6 +50,45 @@ test('壁越しは触れず、近い人を優先、同距離なら若い席の1�
   assert.equal(c.x,264)
 })
 
+test('交代した鬼だけがダッシュを止めて1秒停止し、1.2秒後に他の人に触れられる',()=>{
+  const m=game(3)
+  const [a,b]=m.runners
+  place(m,1,a)
+  step(m,[stand,east])
+  const {x,y}=b
+  assert.equal(m.it,1)
+  assert.equal(b.speed,0)
+  assert.equal(b.dash,false)
+  const start=a.x
+  skip(m,30,[east,east])
+  assert.ok(a.x>start)
+  assert.deepEqual([b.x,b.y,b.speed,b.freeze],[x,y,0,0])
+  step(m,[east,east])
+  assert.ok(b.x>x)
+  place(m,2,b)
+  skip(m,4)
+  assert.equal(m.it,1)
+  step(m,[])
+  assert.equal(m.it,2)
+})
+
+test('クモの巣が先に解けても交代後1秒までは動けない',()=>{
+  const m=game(),trap=courses.meadow.traps.find(t=>t.kind==='web')
+  place(m,1,trap)
+  place(m,0,{x:trap.x+43,y:trap.y})
+  step(m,[])
+  const b=m.runners[1]
+  assert.equal(m.it,1)
+  assert.equal(b.stuck,27)
+  skip(m,27,[stand,east])
+  assert.equal(b.stuck,0)
+  assert.equal(b.freeze,3)
+  skip(m,3,[stand,east])
+  assert.equal(b.x,trap.x)
+  step(m,[stand,east])
+  assert.ok(b.x>trap.x)
+})
+
 test('交代後1.2秒はタッチできず、その後も重なったままの元の鬼に戻らない',()=>{
   const m=game(3)
   place(m,1,m.runners[0])

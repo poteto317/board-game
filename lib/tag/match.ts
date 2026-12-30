@@ -55,7 +55,7 @@ function transfer(m:Match){
   m.it=next
   m.lock=protection
   const tagged=m.runners[next]
-  tagged.freeze=12
+  tagged.freeze=hz
   tagged.speed=0
   tagged.dash=false
 }

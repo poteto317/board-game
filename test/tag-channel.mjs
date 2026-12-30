@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {channel} from '../app/tag/channel.ts'
 import {RoomError} from '../app/roomClient.ts'
-import {createMatch} from '../lib/tag/match.ts'
+import {createMatch,step} from '../lib/tag/match.ts'
 import {stand} from '../lib/tag/motion.ts'
 import {presentation} from '../app/tag/presentation.ts'
 
@@ -12,6 +12,20 @@ function snapshot(){
     ack:0,version:0,seat:1,game:{kind:'tag'},round:1,options,roster:[{name:'A'},{name:'B'}]}
 }
 const east={x:1,y:0,dash:true}
+test('交代から0.8秒後のオンライン予測でも残りの足止め中は動かない',()=>{
+  const match=createMatch(options,['fox','wolf'],0)
+  match.tick=0
+  const [a,b]=match.runners
+  Object.assign(b,{x:a.x,y:a.y})
+  step(match,[])
+  for(let i=0;i<24;i++)step(match,[])
+  const p=presentation({...snapshot(),match},1000)
+  const shown=p.frame(east,.14,1140)
+  assert.equal(shown.runners[1].x,b.x)
+  assert.equal(shown.runners[1].freeze,2)
+  assert.equal(b.freeze,6)
+})
+
 const fail=()=>{throw new RoomError('network','通信切断')}
 
 test('1要求ずつ送り、取得中の設定操作も重複しない。入力の応答喪失は読み直して次の連番にする',async()=>{
