@@ -137,6 +137,14 @@ async function rematchAndFriendCpuTick(){
     await b.locator('.accept-invite').click()
     await a.locator('.uno-table').waitFor()
     await b.locator('.uno-table').waitFor()
+    const invRow=await f.db.prepare("SELECT code,state FROM rooms WHERE json_extract(state,'$.options.count')=3 ORDER BY rowid DESC LIMIT 1").first()
+    const invState=JSON.parse(invRow.state)
+    const beforePly=invState.match.ply
+    invState.match.turn=2
+    await f.db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(invState),invRow.code).run()
+    // ブラウザ自動 poll の op:'tick' で CPU 手番が進み、画面にも反映されることを検証
+    await waitPly(invRow.code,beforePly+1)
+    await a.locator('.uno-log').getByText(/CPU/).waitFor()
 
     // 席0が途中投了 -> 保存初回 drop でも再試行／保存状態表示が機能する（L-8555）
     await a.locator('.uno-dialog .modal-head [aria-label="投了"]').click()
@@ -151,6 +159,51 @@ async function rematchAndFriendCpuTick(){
     }
     const saved=await f.db.prepare("SELECT key FROM player_records WHERE key LIKE 'banbiyori-uno-v1-%'").all()
     assert.equal(saved.results.length,1)
+    // フレンド2人卓の通常決着 -> 再戦合意 -> フレンド解除後の noRematch 検証
+    await b.locator('.uno-seat[data-done=true]').waitFor()
+    for(let k=0;k<5&&await b.locator('.uno-summary').count()===0;k++){
+      const resignBtn=b.locator('.uno-dialog .modal-head [aria-label="投了"]')
+      if(await resignBtn.count()===0)break
+      await resignBtn.click()
+      await button(b,'投了する').click().catch(()=>{})
+      await b.waitForTimeout(300)
+    }
+    await b.locator('.uno-summary').waitFor()
+    await a.locator('.uno-dialog .modal-head [aria-label="閉じる"]').click()
+    await b.locator('.uno-dialog .modal-head [aria-label="閉じる"]').click()
+    await card(a).click()
+    await modes(a).getByText('フレンドを招待',{exact:true}).click()
+    await a.locator('.friend-row .choose-game').first().click()
+    await a.locator('.send-invite').click()
+    await a.locator('.friend-wait').waitFor()
+    await b.locator('.friends-open').click()
+    await b.locator('.accept-invite').click()
+    await a.locator('.uno-table').waitFor()
+    await b.locator('.uno-table').waitFor()
+    const fRow=await f.db.prepare("SELECT code,state,revision FROM rooms WHERE json_extract(state,'$.options.count')=2 ORDER BY rowid DESC LIMIT 1").first()
+    const fState=JSON.parse(fRow.state)
+    fState.match.order=[0,1];fState.match.winner=0;fState.match.winScore=10
+    fState.game.outcome=true;fState.finished=Date.now()
+    await f.db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(fState),fRow.code).run()
+    await a.locator('.uno-summary').waitFor()
+    await b.locator('.uno-summary').waitFor()
+    await button(a,'もう一度').click()
+    await button(b,'もう一度').click()
+    await a.locator('.uno-table .uno-center').waitFor()
+    await b.locator('.uno-table .uno-center').waitFor()
+    assert.equal((await desk(fRow.code)).round,2)
+    // フレンド解除後に再戦すると noRematch エラーが出て復帰先が消える
+    const fRow2=await f.db.prepare('SELECT code,state,revision FROM rooms WHERE code=?').bind(fRow.code).first()
+    const fState2=JSON.parse(fRow2.state)
+    fState2.match.order=[0,1];fState2.match.winner=1;fState2.match.winScore=8
+    fState2.game.outcome=true;fState2.finished=Date.now()
+    await f.db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(fState2),fRow.code).run()
+    await f.db.prepare('DELETE FROM friendships WHERE id=(SELECT friendship FROM rooms WHERE code=?)').bind(fRow.code).run()
+    await a.locator('.uno-summary').waitFor()
+    await button(a,'もう一度').click()
+    await a.locator('.uno-alert').getByText(/再戦できません/).waitFor()
+    await a.locator('.uno-dialog .modal-head [aria-label="閉じる"]').click()
+    assert.equal(await a.locator('.resumes button').filter({hasText:'UNO'}).count(),0)
   }finally{
     await a.close().catch(()=>{})
     await b.close().catch(()=>{})
@@ -169,29 +222,75 @@ async function rematchAbortAndRenewVote(){
     await f.db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(state),code).run()
     await a.locator('.uno-summary').waitFor()
     await b.locator('.uno-summary').waitFor()
-    // 再戦送信の初回を abort で落とし、再試行で成功すること
-    let drop=true
+    // 1) 確定エラー(400 invalid)で op:'next' が失敗したとき keepUnoSeat が解除されホームに戻るボタンが残らない
+    let failNext=true
     await b.route('**/api/room',route=>{
-      if(drop&&route.request().postDataJSON().op==='next'){drop=false;return route.abort()}
+      if(failNext&&route.request().postDataJSON().op==='next'){
+        failNext=false
+        return route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'invalid'})})
+      }
       return route.fallback()
     })
     await button(b,'もう一度').click()
     await b.locator('.uno-alert').waitFor()
-    await button(b,'もう一度').click()
-    await b.getByText('相手の返事を待っています').waitFor()
-    // ゲストが再戦投票後にホームへ戻って再開しても、空白にならず待機画面（1/2人）が出る
     await b.locator('.uno-dialog .modal-head [aria-label="閉じる"]').click()
-    await b.locator('.resumes button').filter({hasText:'UNO'}).first().click()
-    await b.getByText('再戦の返事を待っています').waitFor()
-    await b.getByText(/1\/2人/).waitFor()
-    assert.equal(await b.locator('.uno-standings').count(),0)
-    await button(a,'もう一度').click()
-    await a.locator('.uno-table .uno-center').waitFor()
-    await b.locator('.uno-table .uno-center').waitFor()
-    assert.equal((await desk(code)).round,2)
+    assert.equal(await b.locator('.resumes button').filter({hasText:'UNO'}).count(),0,'definitive next failure must roll back keepUnoSeat')
+    // 部屋へ戻り再戦テストを続行
+    await card(b).click()
+    await modes(b).getByText('部屋に参加',{exact:true}).click()
+    const form=b.locator('dialog[open] .join-form')
+    await form.locator('input').fill(code)
+    await form.locator('button').click()
+    // rejectUnoRematch でゲストの座席トークンも破棄されたため、番号で再入室すると満員になる
+    await b.getByText('この部屋はすでに満員です。').waitFor()
+    await b.close()
   }finally{
     await a.close().catch(()=>{})
     await b.close().catch(()=>{})
+  }
+  // 2) abort() 後の poll 解決による rejectUnoRematch と、409 conflict 時の canRenewVote 再送
+  const c=await f.device(),d=await f.device()
+  try{
+    const code=await pair(c,d)
+    const row=await f.db.prepare('SELECT state,revision FROM rooms WHERE code=?').bind(code).first()
+    const state=JSON.parse(row.state)
+    state.match.order=[0,1];state.match.winner=0;state.match.winScore=12
+    state.game.outcome=true;state.finished=Date.now()
+    await f.db.prepare('UPDATE rooms SET state=?,revision=revision+1 WHERE code=?').bind(JSON.stringify(state),code).run()
+    await c.locator('.uno-summary').waitFor()
+    await d.locator('.uno-summary').waitFor()
+    // abort 後に poll 解決を待ち、未投票のままなら再入室せずともホームで戻るボタンが出ない
+    let drop=true
+    const holdNext=gate(),releaseNext=gate()
+    let conflictHeld=false
+    await d.route('**/api/room',async route=>{
+      const body=route.request().postDataJSON()
+      if(drop&&body.op==='next'){drop=false;return route.abort()}
+      if(conflictHeld&&body.op==='next'){conflictHeld=false;holdNext.resolve();await releaseNext.promise;return route.fallback()}
+      return route.fallback()
+    })
+    await button(d,'もう一度').click()
+    await d.locator('.uno-alert').waitFor()
+    await d.locator('.uno-alert').waitFor({state:'detached'})
+    // c が先に投票するタイミングで d の古い版 op:'next' を保留→409→read→canRenewVote 再送でラウンド2へ進む
+    conflictHeld=true
+    await button(d,'もう一度').click()
+    await holdNext.promise
+    await button(c,'もう一度').click()
+    await c.getByText('相手の返事を待っています').waitFor()
+    // ゲストが再戦投票後にホームへ戻って再開しても、空白にならず待機画面（1/2人）が出る
+    await c.locator('.uno-dialog .modal-head [aria-label="閉じる"]').click()
+    await c.locator('.resumes button').filter({hasText:'UNO'}).first().click()
+    await c.getByText('再戦の返事を待っています').waitFor()
+    await c.getByText(/1\/2人/).waitFor()
+    assert.equal(await c.locator('.uno-standings').count(),0)
+    releaseNext.resolve()
+    await c.locator('.uno-table .uno-center').waitFor()
+    await d.locator('.uno-table .uno-center').waitFor()
+    assert.equal((await desk(code)).round,2)
+  }finally{
+    await c.close().catch(()=>{})
+    await d.close().catch(()=>{})
   }
 }
 
