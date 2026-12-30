@@ -17,19 +17,13 @@ export function useLocal(options:LocalOptions,paused:boolean){
     id:newResultId(),match:deal(count,0),saved:null
   }))
   const [holder,setHolder]=useState<number|null>(null)
-  const [hidden,setHidden]=useState(()=>typeof document!=='undefined'&&document.hidden)
   const idRef=useRef(state.id)
   const matchRef=useRef(state.match)
 
   useEffect(()=>{
     idRef.current=state.id
     const active=idRef
-    const onVis=()=>setHidden(document.hidden)
-    document.addEventListener('visibilitychange',onVis)
-    return ()=>{
-      active.current=''
-      document.removeEventListener('visibilitychange',onVis)
-    }
+    return ()=>{active.current=''}
   },[state.id])
 
   const {match}=state
@@ -52,7 +46,7 @@ export function useLocal(options:LocalOptions,paused:boolean){
 
   const act=useCallback((move:Move)=>{
     const current=matchRef.current
-    if(current.order||current.turn>=people||curtain)return
+    if(current.order||current.turn>=people||curtain||(typeof document!=='undefined'&&document.hidden))return
     try{
       const next=step(current,current.turn,move)
       commit(next,state.id)
@@ -60,7 +54,7 @@ export function useLocal(options:LocalOptions,paused:boolean){
   },[people,curtain,commit,state.id])
 
   // Pause/resume preserving remaining wait time (L-580 / L-108 / L-037).
-  const blocked=paused||hidden||curtain||!!match.order||!botTurn
+  const blocked=paused||curtain||!!match.order||!botTurn
   usePausedTimer(blocked,state.id+':'+match.ply,CPU_DELAY,()=>{
     const current=matchRef.current
     if(current.order||current.turn<people)return
