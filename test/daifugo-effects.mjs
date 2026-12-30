@@ -1,3 +1,5 @@
+import {cpuDelay} from '../app/daifugo/timing.ts'
+import {view,latestClear} from '../lib/daifugo/view.ts'
 import {preview} from '../lib/daifugo/effects.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -93,6 +95,23 @@ test('場流れ・方向・スキップのON/OFF、階段と代用札への適�
   assert.equal(fire(['nine','stairs'],[20,24,28]).direction,1)
   assert.equal(fire(['jack'],[32],{lock:{sealed:true}}).back,false)
 })
+test('場流しの札は公開されるが次の場の強さには影響しない',()=>{
+  const r=fire('cut',[20,21])
+  const cut={rule:'cut',owner:0,cards:[20,21]}
+  assert.equal(r.pile,undefined)
+  assert.deepEqual(latestClear(view(r,1)),cut)
+  assert.equal(cpuDelay(r,true),720)
+  const next=play(r,[0])
+  const v=view(next,1)
+  assert.equal(latestClear(v),undefined)
+  assert.deepEqual(v.log.at(-2).cleared,cut)
+  assert.equal(cpuDelay(next,true),120)
+  assert.equal(cpuDelay(next,false),720)
+  assert.equal(latestClear(fire('fourCut',[4])).rule,'fourCut')
+  assert.equal(latestClear(fire(['cut','noCut'],[20],{rev:true})),undefined)
+  assert.equal(latestClear(pass(pass(pass(fire([],[20]))))),undefined)
+  assert.equal(latestClear({...r,log:[{seat:0,text:'旧ログ'}]}),undefined)
+})
 test('8切りへの応答は順番に。無効な止め方を拒否し、見送りもできる',()=>{
   const hands=[[20,44],[4,5,12],[18,21],[6,35]]
   const r=play(board(['cut','sevenCounter','fourStop'],hands),[20])
@@ -101,10 +120,13 @@ test('8切りへの応答は順番に。無効な止め方を拒否し、見送�
   assert.throws(()=>act(r,'fourStop',{cards:[4]}))
   assert.throws(()=>act(r,'fourStop',{cards:[4,6]}))
   const x=act(r,'fourStop',{cards:[4,5]})
+  assert.equal(latestClear(r),undefined)
+  assert.deepEqual(latestClear(x),{rule:'fourStop',owner:0,cards:[20]})
   assert.equal(x.turn,1)
   assert.ok(!x.pile&&!x.ask)
   const y=act(act(r,'skip'),'sevenCounter',{cards:[18]})
   assert.equal(y.turn,1)
+  assert.equal(latestClear(y),undefined)
   assert.deepEqual(y.pile.cards,[20])
   assert.equal(act(act(act(r,'skip'),'skip'),'skip').turn,0)
 })
