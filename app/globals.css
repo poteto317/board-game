@@ -30,6 +30,7 @@
 @import "./tag/menu.css";
 @import "./tag/arena.css";
 @import "./tag/online.css";
+@import "./speed/speed.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

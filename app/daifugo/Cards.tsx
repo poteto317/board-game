@@ -7,7 +7,7 @@ const paths=[
   'M0-25L19 0L0 25L-19 0Z',
   'M-6-4A11 11 0 1 1 6-4A11 11 0 1 1 2 10Q3 19 10 23H-10Q-3 19-2 10A11 11 0 1 1-6-4Z'
 ]
-function Mark({card,x=0,y=0,scale=1}:{card:number;x?:number;y?:number;scale?:number}){
+export function Mark({card,x=0,y=0,scale=1}:{card:number;x?:number;y?:number;scale?:number}){
   return <path d={paths[suit(card)]} transform={'translate('+x+' '+y+') scale('+scale+')'}/>
 }
 function Crown({x,y,scale=1}:{x:number;y:number;scale?:number}){
@@ -27,7 +27,7 @@ function Joker(){
     <path d="M-11 11L11 11" stroke="#9d81d9" strokeWidth="4" strokeLinecap="round"/>
   </g>
 }
-function Face({card}:{card:number}){
+export function Face({card}:{card:number}){
   const n=rank(card)
   if(n===16)return <Joker/>
   if(n>=11&&n<=13)return <>
