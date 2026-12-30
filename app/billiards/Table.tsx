@@ -1,6 +1,7 @@
-import {useRef,useSyncExternalStore,type KeyboardEvent,type PointerEvent} from 'react'
+import {useId,useRef,useSyncExternalStore,type KeyboardEvent,type PointerEvent} from 'react'
 import {groupOf} from '../../lib/billiards/game'
-import {free,pockets,table,type Balls,type Point} from '../../lib/billiards/physics'
+import {free,table,type Balls,type Point} from '../../lib/billiards/physics'
+import {Cloth,Cue} from './Cloth'
 import {Ball} from './Art'
 import {guide,towards,turn,type Direction} from './geometry'
 
@@ -19,6 +20,7 @@ type Props={
 }
 
 export function Table({balls,cue,aim,active,placing,hand,onAim,onPlace,onPlaced,onPower,onShoot}:Props){
+  const paint=useId()
   const portrait=useSyncExternalStore(watch,()=>matchMedia(tall).matches,()=>false)
   const felt=useRef<SVGGElement>(null)
   const drag=useRef<'aim'|'place'|null>(null)
@@ -70,11 +72,8 @@ export function Table({balls,cue,aim,active,placing,hand,onAim,onPlace,onPlaced,
     role="application" tabIndex={0} aria-label={'ビリヤード台。'+(placing?'矢印キーで手球を移動し、Enterで決定':'左右キーで向き、上下キーで強さ、Enterで打つ')}
     onPointerDown={down} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onKeyDown={key}>
     <g ref={felt} transform={portrait?'translate(500 0) rotate(90)':undefined}>
-      <rect className="bl-wood" x="-46" y="-46" width="1092" height="592" rx="38"/>
-      <rect className="bl-cushion" x="-16" y="-16" width="1032" height="532" rx="14"/>
-      <rect className="bl-felt" width="1000" height="500"/>
-      <path className="bl-mark" d="M220 0V500"/>
-      {pockets.map(p=><circle className="bl-pocket" key={p.x+'-'+p.y} cx={p.x} cy={p.y} r={p.reach}/>)}
+      <Cloth id={paint}/>
+      {line&&cue&&<Cue point={cue} aim={aim}/>}
       {line&&cue&&<g className="bl-guide">
         <path d={'M'+cue.x+' '+cue.y+'L'+line.x+' '+line.y}/>
         <circle cx={line.x} cy={line.y} r={table.r}/>
@@ -82,7 +81,9 @@ export function Table({balls,cue,aim,active,placing,hand,onAim,onPlace,onPlaced,
       {balls.map((b,id)=>{
         const p=id===0&&cue&&active?cue:b
         return p&&<g key={id} className="bl-ball" data-ball={id} role="img" aria-label={ballName(id)}
-          transform={'translate('+p.x+' '+p.y+')'}><g transform={'scale('+table.r/12+')'}><Ball id={id} turn={portrait?-90:0}/></g></g>
+          transform={'translate('+p.x+' '+p.y+')'}><g transform={'scale('+table.r/12+')'}><circle cy="1.6" r="12.4" fill="#001e1c66"/>
+            <Ball id={id} turn={portrait?-90:0}/>
+            <circle r="12" fill={'url(#'+paint+'shine)'}/></g></g>
       })}
     </g>
   </svg>
