@@ -3,6 +3,8 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react
 import type {TagPanel} from './tag/Tag'
 import type {BilliardsPanel} from './billiards/Billiards'
 import type {Move as BilliardsMove} from '../lib/billiards/game'
+import type {BowlingPanel} from './bowling/Bowling'
+import type {Shot as BowlingShot} from '../lib/bowling/game'
 import type {MemoryPanel} from './memory/Memory'
 import type {SpeedPanel} from './speed/Speed'
 import type {HockeyPanel} from './hockey/Hockey'
@@ -21,16 +23,16 @@ import type {Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
 import {localResult,newResultId,onlineResult} from '../lib/results'
 import {activeBook} from '../lib/player/book'
-import {RoomError,request,type LiveBilliards,type LiveMemory,type LiveSpeed,type LiveHockey,type LiveTag,type Connection} from './roomClient'
+import {RoomError,request,type LiveBowling,type LiveBilliards,type LiveMemory,type LiveSpeed,type LiveHockey,type LiveTag,type Connection} from './roomClient'
 import type {RoomKind} from '../lib/roomKinds'
 import {rememberOpponent,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames'
 import {useResults} from './useResults'
-import {cancelSeat,clearRoom,keepTableSeat,tableVotePending,hockeyVotePending,speedVotePending,keepPokerSeat,pokerVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,watchSeatRemoval,type RoomSummary,type RoomTarget} from '../lib/roomResume'
+import {cancelSeat,clearRoom,isTableRoom,keepTableSeat,tableVotePending,hockeyVotePending,speedVotePending,keepPokerSeat,pokerVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,watchSeatRemoval,type RoomSummary,type RoomTarget} from '../lib/roomResume'
 import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = BilliardsPanel|'bl-friend'|MemoryPanel|'mm-friend'|SpeedPanel|'sp-friend'|TagPanel|'tg-friend'|HockeyPanel|'hk-friend'|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = BowlingPanel|'bw-friend'|BilliardsPanel|'bl-friend'|MemoryPanel|'mm-friend'|SpeedPanel|'sp-friend'|TagPanel|'tg-friend'|HockeyPanel|'hk-friend'|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }
@@ -91,6 +93,7 @@ export function useTable(externalDialog=false) {
   const [selected,setSelected]=useState<Kind>('reversi')
   const [goSize,setGoSize]=useState<GoSize>(9)
   const [tag,setTag]=useState<LiveTag|null>(null)
+  const [bowling,setBowling]=useState<LiveBowling|null>(null)
   const [billiards,setBilliards]=useState<LiveBilliards|null>(null)
   const [memory,setMemory]=useState<LiveMemory|null>(null)
   const [speed,setSpeed]=useState<LiveSpeed|null>(null)
@@ -113,7 +116,7 @@ export function useTable(externalDialog=false) {
   const lock=useRef(false)
   const {epoch,suspended,invalidate}=useRoomLifetime()
   const previous=useRef<Exclude<Connection,LiveTag>|null>(null)
-  const unconfirmedVote=useRef<LiveMemory|LiveBilliards|null>(null)
+  const unconfirmedVote=useRef<LiveMemory|LiveBilliards|LiveBowling|null>(null)
   const dialogOpen=!!panel||externalDialog
   const pk=usePoker(dialogOpen||busy)
   const {accept:acceptPoker,leave:leavePoker}=pk
@@ -133,7 +136,7 @@ export function useTable(externalDialog=false) {
     invalidate()
     unconfirmedVote.current=null
     leavePoker();leaveDaifugo();leaveMahjong();previous.current=null
-    setTag(null);setBilliards(null);setMemory(null);setSpeed(null);setHockey(null);setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
+    setTag(null);setBowling(null);setBilliards(null);setMemory(null);setSpeed(null);setHockey(null);setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
     setCode('')
     setResume(roomSummary());setSavedLocal(savedShared())
     setSolos(savedSoloGames());setCpuFailed(false)
@@ -214,6 +217,7 @@ export function useTable(externalDialog=false) {
       return
     }
     flagRoom(!rememberRoom(next))
+    if('bw' in next){setBowling(next);return}
     if('bl' in next){setBilliards(next);return}
     if('mm' in next){setMemory(next);return}
     if('pk' in next){acceptPoker(next);return}
@@ -231,13 +235,13 @@ export function useTable(externalDialog=false) {
       // A table action may have reached the room even if its reply was
       // lost. Ignore polls that started before this failure.
       const current=previous.current
-      if(current&&target===current&&('mm' in current||'bl' in current)&&e instanceof RoomError&&e.code==='noRematch'){
+      if(current&&target===current&&isTableRoom(current)&&e instanceof RoomError&&e.code==='noRematch'){
         // A definitive refusal does not advance the server revision. Undo
         // the provisional seat now, even if subsequent polls are unchanged.
         flagRoom(!rememberRoom(current))
       }else if(target===current&&target.table){
         invalidate()
-        if(('mm' in current||'bl' in current)&&current.game.outcome)unconfirmedVote.current=current
+        if(isTableRoom(current)&&current.game.outcome)unconfirmedVote.current=current
         setOffline(true)
       }
       if(e instanceof RoomError&&['missing','denied','inviteGone'].includes(e.code)){
@@ -284,7 +288,7 @@ export function useTable(externalDialog=false) {
     previous.current=null;accept(next);setPanel(null)
     // Guest seats live only in this page. Never reopen an old joining form
     // from browser history after the ticket has been discarded.
-    if(('sp' in next||'mm' in next||'bl' in next)&&!owner)setRoomURL()
+    if(('sp' in next||isTableRoom(next))&&!owner)setRoomURL()
     else if('tg' in next)setRoomURL(owner&&!next.privateRoom?next.code:undefined)
     else setRoomURL(next.code,next.invitation?.id)
   },{...fields,token:key}),[accept,epoch,home,run])
@@ -304,6 +308,10 @@ export function useTable(externalDialog=false) {
   function resumeMahjong(s:Parameters<typeof mj.resume>[0]){
     show(null)
     if(!mj.resume(s))setError('中断した麻雀が変更されたため、一覧を更新しました。')
+  }
+  function createBowling(){void connect('create',token(),{kind:'bowling'})}
+  function submitBowling(op:'move'|'resign'|'rematch',move?:BowlingShot){
+    return submitTable(bowling,op,{move})
   }
   function createBilliards(){void connect('create',token(),{kind:'billiards'})}
   function submitBilliards(op:'move'|'resign'|'rematch',move?:BilliardsMove){
@@ -332,7 +340,7 @@ export function useTable(externalDialog=false) {
       setResume(roomSummary(current))
       return
     }
-    if(current.game.kind!=='tag'&&(current.game.kind!=='speed'&&current.game.kind!=='memory'&&current.game.kind!=='billiards'||activeBook()))setRoomURL(current.code,current.inviteId)
+    if(current.game.kind!=='tag'&&(current.game.kind!=='speed'&&current.game.kind!=='memory'&&current.game.kind!=='billiards'&&current.game.kind!=='bowling'||activeBook()))setRoomURL(current.code,current.inviteId)
     if(current.inviteId)void invited('openInvite',current.inviteId)
     else void connect('read',current.token??'',{code:current.code,table:current.table})
   }
@@ -345,11 +353,11 @@ export function useTable(externalDialog=false) {
   function submitMahjong(op:'move'|'cancel'|'resign'|'next'|'rematch',key?:string){
     return submitTable(mj.live,op,{key})
   }
-  function submitTable(now:LiveBilliards|LiveMemory|LiveSpeed|LiveHockey|LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove|BilliardsMove|number;key?:string}){
+  function submitTable(now:LiveBowling|LiveBilliards|LiveMemory|LiveSpeed|LiveHockey|LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove|BilliardsMove|BowlingShot|number;key?:string}){
     if(!now||now!==previous.current)return
     return run(async()=>{
       const id=epoch.current
-      if(op==='rematch'&&('mm' in now||'bl' in now))flagRoom(!keepTableSeat(now))
+      if(op==='rematch'&&isTableRoom(now))flagRoom(!keepTableSeat(now))
       if(op==='next'&&'pk' in now)keepPokerSeat(now)
       const next=op==='next'&&('df' in now||'pk' in now)?
         await agreeNext(now,()=>epoch.current===id&&!suspended.current):
@@ -429,7 +437,7 @@ export function useTable(externalDialog=false) {
     })
     return ()=>{active=false}
   },[connect,refreshMahjong])
-  const online=live??mj.live??df.live??pk.live??hockey??speed??memory??billiards
+  const online=live??mj.live??df.live??pk.live??hockey??speed??memory??billiards??bowling
   // Once everyone is seated the real-time game owns the only polling loop.
   const room=speed?.paired||hockey?.paired?undefined:online?.code,key=online?.token,table=online&&'table' in online?online.table:undefined
   useEffect(()=>{
@@ -478,7 +486,7 @@ export function useTable(externalDialog=false) {
         fetching=false
         const snapshot=previous.current
         const delay=failures?Math.min(10000,failures*1800):snapshot&&('hk' in snapshot||'sp' in snapshot)?950:snapshot&&'table' in snapshot?snapshot.tick?450:
-          'mm' in snapshot||'bl' in snapshot?750:'df' in snapshot||'pk' in snapshot?snapshot.view?.turn===snapshot.seat?2400:950:snapshot.view?.options.length?2400:1250:
+          isTableRoom(snapshot)?750:'df' in snapshot||'pk' in snapshot?snapshot.view?.turn===snapshot.seat?2400:950:snapshot.view?.options.length?2400:1250:
           snapshot?.paired&&snapshot.side===snapshot.game.turn&&!snapshot.game.outcome?3200:1450
         if(!disposed&&!suspended.current&&!document.hidden)timer=window.setTimeout(poll,delay)
       }
@@ -494,7 +502,7 @@ export function useTable(externalDialog=false) {
     return 'table' in online?submitTable(online,'cancel',{}):submit('cancel')
   }
   function retryRoom(){const room=online??tag;if(room)flagRoom(!rememberRoom(room))}
-  return {pos,live,local,mj,df,pk,billiards,createBilliards,submitBilliards,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
+  return {pos,live,local,mj,df,pk,billiards,createBilliards,submitBilliards,bowling,createBowling,submitBowling,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!bowling||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
     join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }
