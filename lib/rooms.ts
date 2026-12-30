@@ -6,6 +6,7 @@ import {authorize,type Actor} from './player/access.ts'
 import {profileHeader,type Player} from './player/identity.ts'
 import {duration,failure,reply,type Row,type Command} from './roomHttp.ts'
 import {answerOffer} from './tag/answers.ts'
+import {createMemory,memoryRequest,memorySnapshot,type MemoryRoom} from './memory/room.ts'
 import {newSpeedRoom,recoverSpeedJoin,resumeSpeed,speedRequest} from './speed/room.ts'
 import type {SpeedRoom} from './speed/session.ts'
 import {speedSnapshot} from './speed/view.ts'
@@ -20,7 +21,7 @@ import {newResultId,type Finish} from './results.ts'
 import { initial, play, other, games, Illegal, type Position, type Side } from './game.ts'
 
 type Stored = { invited?:Player, hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
-type RoomState=Stored|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|HockeyRoom
+type RoomState=Stored|MemoryRoom|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|HockeyRoom
 export type Snapshot = { invitation?:{id:string,to:Player}, opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 async function digest(input:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
@@ -34,6 +35,7 @@ async function limit(db:D1Database,ip:string,op:string,now:number) {
   return result && result.count<=(op==='create'?16:48)
 }
 function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
+  if('mm' in state)return memorySnapshot(row,state,identity)
   if('sp' in state)return speedSnapshot(row,state,identity,Date.now())
   if('hk' in state)return hockeySnapshot(row,state,identity,Date.now(),cmd)
   if('pk' in state)return pokerSnapshot(row,state,identity)
@@ -51,6 +53,7 @@ async function answerInvitation(db:D1Database,cmd:Command,id:string,profile:Play
   if(!row)return answerOffer(db,cmd,id,profile,now)
   if(!row.friendship)return failure('inviteGone',404)
   const state:RoomState=JSON.parse(row.state)
+  if('mm' in state&&cmd.mm!==1)return failure('update',409)
   if('sp' in state?cmd.sp!==1:'hk' in state?cmd.hk!==1:'pk' in state?cmd.pk!==1:'df' in state?cmd.df!==1:'participants' in state&&cmd.mj!==1)return failure('update',409)
   const host=row.host===id,recipient=state.invited?.tag===profile.tag
   if('sp' in state&&((cmd.op==='openInvite'&&(host||row.guest===id))||(cmd.op==='acceptInvite'&&row.guest===id&&recipient)))
@@ -112,7 +115,8 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const ip=request.headers.get('cf-connecting-ip')
   if(ip&&(cmd.op==='create'||cmd.op==='join') && !await limit(db,ip,cmd.op,now))return failure('limited',429)
   if(cmd.op==='create'||cmd.op==='invite'){
-    if(cmd.kind!=='speed'&&cmd.kind!=='tag'&&cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
+    if(cmd.kind!=='memory'&&cmd.kind!=='speed'&&cmd.kind!=='tag'&&cmd.kind!=='hockey'&&cmd.kind!=='poker'&&cmd.kind!=='mahjong'&&cmd.kind!=='daifugo'&&!games.includes(cmd.kind))return failure('invalid')
+    if(cmd.kind==='memory'&&cmd.mm!==1)return failure('update',409)
     if(cmd.kind==='hockey'&&cmd.hk!==1||cmd.kind==='poker'&&cmd.pk!==1||cmd.kind==='daifugo'&&cmd.df!==1||cmd.kind==='mahjong'&&cmd.mj!==1)return failure('update',409)
     let invited:Player|undefined
     if(cmd.op==='invite'){
@@ -128,6 +132,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
     if(cmd.kind==='speed')return newSpeedRoom(db,cmd,id,profile,now,invited,notify)
     if(cmd.kind==='tag')return newTagRoom(db,cmd,id,profile,now,invited,notify)
     const state:RoomState|null=cmd.kind==='hockey'?createHockey(profile,invited):
+      cmd.kind==='memory'?createMemory(profile,invited):
       cmd.kind==='poker'?createPoker(cmd,id,profile,invited):
       cmd.kind==='daifugo'?createDaifugo(cmd,id,profile,invited):
       cmd.kind==='mahjong'?createMahjong(cmd,id,profile,invited):
@@ -165,6 +170,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   const row=await db.prepare('SELECT * FROM rooms WHERE code=? AND expires>?').bind(cmd.code,now).first<Row>()
   if(!row)return failure('missing',404)
   const state:RoomState|TagRoom=JSON.parse(row.state)
+  if('mm' in state)return memoryRequest(db,row,state,cmd,id,profile,now)
   if('sp' in state)return speedRequest(db,row,state,cmd,id,profile,now)
   if('tg' in state)return tagRequest(db,row,state,cmd,id,profile,now,notify)
   if('hk' in state)return hockeyRequest(db,row,state,cmd,id,profile,now)
