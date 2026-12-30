@@ -36,6 +36,9 @@ import {DaifugoTable} from './daifugo/Table'
 import {MemoryCard} from './memory/Art'
 import {Memory} from './memory/Memory'
 import {MemoryOnline} from './memory/Online'
+import {BilliardsCard} from './billiards/Art'
+import {Billiards} from './billiards/Billiards'
+import {BilliardsOnline} from './billiards/Online'
 import {SpeedCard} from './speed/Art'
 import {Speed} from './speed/Speed'
 import {ReportFinish,type FinishState} from './speed/Finish'
@@ -127,6 +130,7 @@ function Lobby({t,friends}:{t:Table;friends:Friends}){
       <TagCard disabled={t.busy} open={()=>t.show('tag')}/>
       <SpeedCard disabled={t.busy} open={()=>t.show('speed')}/>
       <MemoryCard disabled={t.busy} open={()=>t.show('memory')}/>
+      <BilliardsCard disabled={t.busy} open={()=>t.show('billiards')}/>
       <JigsawCard disabled={t.busy} open={()=>t.show('jigsaw')}/>
     </section>
     <section className="join-section" aria-label="部屋に参加">
@@ -155,7 +159,7 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
   const lessons:Partial<Record<NonNullable<Table['panel']>,GameKind>>={
     learn:kind,'pk-learn':'poker','df-learn':'daifugo','mj-learn':'mahjong'
   }
-  if(p==='tutorial'||lessons[p])return <Tutorial memory={()=>t.show('memory-learn')} speed={()=>t.show('speed-learn')} tag={()=>t.show('tag-learn')} initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
+  if(p==='tutorial'||lessons[p])return <Tutorial billiards={()=>t.show('billiards-learn')} memory={()=>t.show('memory-learn')} speed={()=>t.show('speed-learn')} tag={()=>t.show('tag-learn')} initialKind={lessons[p]} hockey={()=>t.show('hockey-learn')} close={dismiss} open={t.open}/>
   if(p.startsWith('pk')||p==='help'&&t.pk.active)return <PokerPanels key={p} t={t}/>
   if(p.startsWith('df')||p==='help'&&t.df.active)return <DaifugoPanels key={p} t={t}/>
   if(p==='mj-results')return <CurrentHistory t={t}/>
@@ -265,7 +269,7 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
   const waiting=t.online&&!t.online.paired
   // Native dialogs stack in showModal order. Reopen overlays above every
   // newly mounted arena, including a memory rematch while a notice is open.
-  const arenaLayer=t.memory?.paired?'memory-'+t.memory.table+'-'+t.memory.round:t.speed?.paired?'speed-arena':'waiting'
+  const arenaLayer=t.billiards?.paired?'billiards-'+t.billiards.table+'-'+t.billiards.round:t.memory?.paired?'memory-'+t.memory.table+'-'+t.memory.round:t.speed?.paired?'speed-arena':'waiting'
   return <HintsEnabled.Provider value={hints.enabled}><ReportFinish.Provider value={reportFinish}><div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.active?' lobby-top':'')}>
@@ -280,16 +284,19 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
         </nav>
       </div>
     </header>
-    {waiting&&(t.speed||t.memory)&&!t.online?.invitation&&<SeatNotice failed={t.roomFailed}/>}
-    {t.online&&!t.speed&&!t.memory&&t.roomFailed&&<div className="room-storage-warning" role="alert">
+    {waiting&&(t.speed||t.memory||t.billiards)&&!t.online?.invitation&&<SeatNotice failed={t.roomFailed}/>}
+    {t.online&&!t.speed&&!t.memory&&!t.billiards&&t.roomFailed&&<div className="room-storage-warning" role="alert">
       <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
-    {t.tag?<TagOnline key={t.tag.table} initial={t.tag} t={t} friends={friends} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.memory?
+    {t.tag?<TagOnline key={t.tag.table} initial={t.tag} t={t} friends={friends} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.billiards?
+      <BilliardsOnline key={t.billiards.table+t.billiards.round} room={t.billiards} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.memory?
       <MemoryOnline key={t.memory.table+t.memory.round} room={t.memory} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.speed?
       <SpeedOnline key={t.speed.table} initial={t.speed} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.hockey?
       <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
-    {t.panel==='memory'||t.panel==='memory-cpu'||t.panel==='memory-learn'?
+    {t.panel==='billiards'||t.panel==='billiards-cpu'||t.panel==='billiards-learn'?
+      <Billiards initial={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
+      t.panel==='memory'||t.panel==='memory-cpu'||t.panel==='memory-learn'?
       <Memory initial={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
       t.panel==='speed'||t.panel==='speed-cpu'||t.panel==='speed-learn'?
       <Speed initial={t.panel} sound={sound} blocked={locked||confirmFriends} busy={t.busy} error={t.error} close={()=>t.show(null)}
@@ -305,7 +312,7 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
         <p>成績の保存が終わっていません。試合結果から保存状況を確認できます。</p>
         <button className="primary" onClick={()=>prompt(false)}>結果に戻る</button>
       </>:<>
-      <p>{speedFinish==='complete'?'試合結果を閉じてフレンド一覧を開きますか？':t.panel?.startsWith('memory')?'フレンド一覧を開くと神経衰弱を終了します。':t.memory?'部屋を離れてフレンド一覧を開きますか？':t.speed?'部屋を離れてフレンド一覧を開きますか？ 相手は引き続き札を出せます。':t.panel?.startsWith('speed')?'フレンド一覧を開くとスピードを終了します。':t.tag?'部屋を離れてフレンド一覧を開きますか？ 試合中は離れていても時間が進みます。':t.panel?.startsWith('tag')?'フレンド一覧を開くと鬼ごっこを終了します。':t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
+      <p>{speedFinish==='complete'?'試合結果を閉じてフレンド一覧を開きますか？':t.panel?.startsWith('billiards')?'フレンド一覧を開くとビリヤードを終了します。':t.billiards?'部屋を離れてフレンド一覧を開きますか？':t.panel?.startsWith('memory')?'フレンド一覧を開くと神経衰弱を終了します。':t.memory?'部屋を離れてフレンド一覧を開きますか？':t.speed?'部屋を離れてフレンド一覧を開きますか？ 相手は引き続き札を出せます。':t.panel?.startsWith('speed')?'フレンド一覧を開くとスピードを終了します。':t.tag?'部屋を離れてフレンド一覧を開きますか？ 試合中は離れていても時間が進みます。':t.panel?.startsWith('tag')?'フレンド一覧を開くと鬼ごっこを終了します。':t.panel?.startsWith('hockey')?'フレンド一覧を開くとエアホッケーを終了します。':t.pk.session?'フレンド一覧を開くとポーカーを終了します。':t.pk.live?'卓から離れてもフォールドにはなりません。あなたの手番では、戻るまで全員が待ちます。':t.df.session?'フレンド一覧を開くと大富豪のゲームを終了します。':t.active?(player?'対局を離れてフレンド一覧を開きますか？ 対局はホームから再開できます。':'対局を離れてフレンド一覧を開きますか？ ゲストの対局は保存されません。'):'今の画面を閉じてフレンド一覧を開きますか？'}</p>
       <div className="row"><button className="sub" onClick={()=>prompt(false)}>あとで</button>
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
       </>}

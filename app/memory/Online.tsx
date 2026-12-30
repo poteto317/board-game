@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {memoryVotePending} from '../../lib/roomResume'
+import {tableVotePending} from '../../lib/roomResume'
 import {resultFor} from '../../lib/memory/records'
 import {activeBook} from '../../lib/player/book'
 import type {GameSound} from '../hockey/useRink'
@@ -14,7 +14,7 @@ export function MemoryOnline({room,t,sound,blocked}:Props){
   const [overlay,setOverlay]=useState<{dialog:Overlay;version:number}|null>(null)
   const {board,seat,opponent,game,version,finished}=room
   const {outcome}=game
-  const waiting=memoryVotePending(room)
+  const waiting=tableVotePending(room)
   // This component mounts once per table and round. A guest returning to
   // a pending vote may wait for the next deal, not reopen the last score.
   const [returning]=useState(()=>!activeBook()&&waiting)

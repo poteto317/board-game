@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {validEntry} from '../lib/player/records.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
 import {guestRecordKey} from '../lib/player/guestCleanup.ts'
-import {clearGuestSeats,loadRoom,rememberRoom,keepMemorySeat,seatKey,watchSeatRemoval} from '../lib/roomResume.ts'
+import {clearGuestSeats,loadRoom,rememberRoom,keepTableSeat,seatKey,watchSeatRemoval} from '../lib/roomResume.ts'
 import {readMemory,resultFor,saveMemory,memorySaveStatus,memorySummary} from '../lib/memory/records.ts'
 import {memoryPrefix,isMemoryResult} from '../lib/memory/result.ts'
 import {storage} from './room-db.mjs'
@@ -59,7 +59,7 @@ test('guests can return to live games and votes but never save scores',()=>{
   assert.equal(loadRoom().resume.token,room.token)
   assert.ok(rememberRoom(end))
   assert.equal(loadRoom().resume,null)
-  assert.ok(keepMemorySeat(end))
+  assert.ok(keepTableSeat(end))
   assert.equal(loadRoom().resume.table,room.table)
   assert.ok(rememberRoom({...end,votes:[1]}))
   assert.equal(loadRoom().resume.token,room.token)
@@ -116,7 +116,7 @@ test('signed seats omit credentials and retries cannot duplicate or overwrite sc
     assert.equal(loadRoom().resume.table,room.table)
     const last={...end,finished:{id:'9'.repeat(32),at:900}}
     assert.ok(rememberRoom(last))
-    assert.ok(keepMemorySeat(last))
+    assert.ok(keepTableSeat(last))
     await book.flush()
     assert.equal(loadRoom().resume.table,room.table,'a pending rematch supersedes the old result')
   }finally{book.close()}
