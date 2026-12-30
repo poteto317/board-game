@@ -47,6 +47,45 @@ async function fixture(t){
   return {call,calls}
 }
 
+function envelope(bytes){
+  const body=JSON.stringify({data:[{b64_json:image()}],extra:''})
+  return body.replace('""','"'+ 'x'.repeat(bytes-body.length)+'"')
+}
+
+test('大きな生成応答でもJPEGだけを保存して再び開ける',async t=>{
+  const {call,calls}=await fixture(t)
+  for(const bytes of [3648171,8*1024*1024]){
+    const input=make()
+    const send=()=>new Response(envelope(bytes),{headers:{'Content-Length':String(bytes)}})
+    assert.deepEqual(await call(input,{send}),{status:200,jpeg:image()})
+    assert.deepEqual(await call({op:'open',id:input.id}),{status:200,jpeg:image()})
+  }
+  assert.equal(calls.length,2)
+})
+
+test('宣言長・分割受信の超過と巨大なエラー応答では保存も再送もしない',async t=>{
+  const {call,calls}=await fixture(t)
+  const cap=8*1024*1024
+  const split=()=>new Response(new ReadableStream({
+    start(controller){
+      controller.enqueue(new TextEncoder().encode(envelope(cap)))
+      controller.enqueue(Uint8Array.of(32))
+      controller.close()
+    }
+  }))
+  const oversizedError=()=>new Response(JSON.stringify({
+    error:{code:'insufficient_quota'},extra:'x'.repeat(1864000)
+  }),{status:400})
+  for(const [send,error] of [
+    [()=>new Response(envelope(20000),{headers:{'Content-Length':String(cap+1)}}),'bad_image'],
+    [split,'bad_image'],[oversizedError,'provider']
+  ]){
+    assert.deepEqual(await call(make(),{send}),{status:502,error})
+  }
+  assert.equal(calls.length,3)
+  assert.deepEqual((await call(list)).pictures,[])
+})
+
 test('本人確認・同一オリジン・許可リストとサーバー設定を確認するまで枠もAPIも使わない',async t=>{
   const {call,calls}=await fixture(t)
   for(const data of [make(),list,{op:'open',id:crypto.randomUUID()},{op:'remove',id:crypto.randomUUID()}]){

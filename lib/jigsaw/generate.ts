@@ -4,11 +4,13 @@ import type {Design} from './album.ts'
 
 export class GenerationError extends Error{}
 
-// Leave headroom for metadata in the database row and for the API envelope.
+// Only the JPEG is stored in D1. The provider's JSON can be several times larger.
 const maxEncoded=1800000
-const maxResponse=maxEncoded+64000
+const maxSuccessBytes=8*1024*1024
+const maxErrorBytes=1864000
 
 async function payload(response:Response){
+  const maxResponse=response.ok?maxSuccessBytes:maxErrorBytes
   const fail=new GenerationError('bad_image')
   if(!response.body||Number(response.headers.get('content-length'))>maxResponse)throw fail
   const reader=response.body.getReader(),text=new TextDecoder()
