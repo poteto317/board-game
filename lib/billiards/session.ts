@@ -1,9 +1,10 @@
-import {other,type Side} from '../common.ts'
-import {newResultId,type Finish} from '../results.ts'
+import type {Side} from '../common.ts'
+import type {Finish} from '../results.ts'
+import {endRound,finishRound,type Outcome} from '../tableRound.ts'
 import {placed,rack,shoot,validMove,type Game} from './game.ts'
 import type {Balls,Shot} from './physics.ts'
 
-export type Outcome={winner:Side|null;reason:string}
+export type {Outcome} from '../tableRound.ts'
 // `before` already holds the placed cue ball, so it replays the shot alone.
 export type Last={before:Balls;shot:Shot;n:number}
 export type Round={
@@ -20,23 +21,14 @@ export function newRound(round:number):Round{
     round,votes:[],last:undefined,finished:undefined}
 }
 
-function finish(r:Round,at:number,outcome:Outcome):Round{
-  return {...r,game:{kind:'billiards',outcome},finished:{id:newResultId(),at}}
-}
-
 export function act(r:Round,op:string,move:unknown,seat:Side,now:number):Round|'conflict'|'turn'|'invalid'{
-  if(r.game.outcome){
-    if(op!=='rematch')return 'invalid'
-    if(r.votes.includes(seat))return r
-    return r.votes.length?newRound(r.round+1):{...r,votes:[seat]}
-  }
-  if(op==='resign')return finish(r,now,{winner:other(seat),reason:'投了'})
-  if(op!=='move')return 'invalid'
+  const ended=endRound(r,op,seat,now,newRound)
+  if(ended!=='move')return ended
   if(seat!==r.match.turn)return 'turn'
   if(!validMove(r.match,move))return 'invalid'
   const before=placed(r.match.balls,move)
   const shot={dx:move.dx,dy:move.dy,power:move.power}
   const match=shoot(r.match,move)!.game
   const next={...r,match,last:{before,shot,n:match.shots}}
-  return match.over?finish(next,now,{winner:match.winner,reason:'8番'}):next
+  return match.over?finishRound(next,now,{winner:match.winner,reason:'8番'}):next
 }
