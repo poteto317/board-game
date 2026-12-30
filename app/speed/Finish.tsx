@@ -39,7 +39,7 @@ export function Finish({board,seat,duo,opponent,row,reason,again,close,menu,busy
   const draw=board.winner==='draw',won=board.winner===seat
   const title=draw?'引き分け':duo?(won?'赤':'黒')+'の勝ち！':won?'あなたの勝ち！':'相手の勝ち'
   const note=!status?duo?'1台の対戦は記録に残りません。':'ゲストの対戦は記録に残りません。':
-    status==='saved'?'対戦成績に保存しました':status==='saving'?'成績を保存中…':'保存できませんでした。通信を確認してください。'
+    status==='saved'?'対戦成績に保存しました':status==='saving'?'成績を保存中…':'通信を確認して再保存してください。'
   function leave(){
     if(pending)ask(true)
     else close()
@@ -56,11 +56,13 @@ export function Finish({board,seat,duo,opponent,row,reason,again,close,menu,busy
         <div>{duo?'赤':'あなた'}<b>残り {left(board,seat)} 枚</b></div>
         <div><bdi>{duo?'黒':opponent}</bdi><b>残り {left(board,other(seat))} 枚</b></div>
       </div>
-      <small role="status">{note}</small>
-      {(status==='failed'||status==='retry')&&row&&<button className="link" onClick={()=>{
-        saveSpeed(row)
-        void activeBook()?.flush()
-      }}><RefreshCw size={16}/>再保存</button>}
+      <div className={status?'sp-save':undefined}>
+        <small role="status">{note}</small>
+        {(status==='failed'||status==='retry')&&row&&<button className="link" onClick={()=>{
+          saveSpeed(row)
+          void activeBook()?.flush()
+        }}><RefreshCw size={16}/>再保存</button>}
+      </div>
       {message&&<p role="alert">{message}</p>}
       {rematch==='waiting'&&<SeatNotice/>}
       {rematch&&<small>{rematchNotices[rematch]}</small>}

@@ -134,6 +134,9 @@ button.sp-card,.sp-pile button{touch-action:none;transition:transform .13s ease-
 .sp-end .sp-result{display:grid;text-align:center;justify-items:center;grid-template-columns:minmax(0,1fr);gap:12px}
 .sp-result h3{font-size:1.72rem;color:#fff1ba}
 .sp-result small{color:#deddee}
+/* Leave room for a retry without shifting the controls on each sync. */
+.sp-save{display:flex;align-items:center;justify-content:center;gap:8px;min-height:3rem;width:100%;line-height:1.4;text-wrap:balance}
+.sp-save .link{flex:none}
 .sp-score{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:8px}
 .sp-score div{background:#131723;border-radius:13px;padding:14px 8px;min-width:0}
 .sp-score bdi{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
