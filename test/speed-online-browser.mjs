@@ -40,16 +40,26 @@ async function qr(page){
   return {url,code}
 }
 
-async function enter(a,b,useLink){
+async function inbox(a){
+  await a.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{
+    origin:location.origin,data:{type:'banbiyori-open-friends'}
+  })))
+  const notice=a.getByRole('dialog',{name:'フレンドからのお知らせ'})
+  await notice.waitFor()
+  return notice
+}
+
+async function enter(a,b,useLink,whileWaiting){
   await speed(a).click()
   await choice(a,'部屋をつくる').click()
   const {code,url}=await qr(a)
+  await whileWaiting?.()
   if(useLink)await b.goto(url)
   const form=b.locator((useLink?'dialog[open]':'.lobby')+' .join-form')
   if(!useLink)await form.locator('input').fill(code)
   else assert.equal(await form.locator('input').inputValue(),code)
   await form.locator('button').click()
-  await ready(a).waitFor()
+  await a.locator('.sp-online').waitFor()
   await ready(b).waitFor()
 }
 
@@ -187,15 +197,7 @@ async function members(){
     return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
   }),'recovered result is on top')
   assert.ok(await button(a,'再戦する').isDisabled())
-  async function inbox(){
-    await a.evaluate(()=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{
-      origin:location.origin,data:{type:'banbiyori-open-friends'}
-    })))
-    const notice=a.getByRole('dialog',{name:'フレンドからのお知らせ'})
-    await notice.waitFor()
-    return notice
-  }
-  const pending=await inbox()
+  const pending=await inbox(a)
   assert.match(await pending.innerText(),/保存が終わっていません/)
   assert.equal(await pending.getByText('一覧を開く').count(),0)
   await pending.getByText('結果に戻る').click()
@@ -218,7 +220,7 @@ async function members(){
   },true))
   await button(a,'再保存').click()
   await end(a).getByText(/対戦成績に保存/).waitFor()
-  const complete=await inbox()
+  const complete=await inbox(a)
   assert.doesNotMatch(await complete.innerText(),/保存が終わっていません|引き続き札/)
   await complete.getByText('あとで').click()
   for(const [page,who] of [[a,'勝ち'],[b,'負け']]){
@@ -328,6 +330,35 @@ async function seatSync(aa,bb){
   console.log('Seat retries, conflict warning, independent scores and rematch waiting OK')
 }
 
+async function waitingDialogs(){
+  for(const name of ['設定','ヘルプ']){
+    const a=await scene.device(),b=await scene.device()
+    const close=a.locator('dialog[open]:not(.sp-game) [aria-label="閉じる"]')
+    let notice
+    await enter(a,b,false,async()=>{
+      await button(a,name).click()
+      await close.waitFor()
+      if(name==='ヘルプ')notice=await inbox(a)
+    })
+    await ready(b).click()
+    await a.locator('.sp-format .live').waitFor()
+    async function dismiss(el){
+      assert.ok(await el.evaluate(button=>{
+        const rect=button.getBoundingClientRect()
+        return button.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))
+      }),name+' can be closed above the table')
+      await el.click()
+    }
+    if(notice)await dismiss(notice.getByText('あとで',{exact:true}))
+    await dismiss(close)
+    await ready(a).click()
+    await Promise.all([a,b].map(p=>p.locator('.sp-field').waitFor()))
+    await samePiles(a,b)
+    await Promise.all([a.close(),b.close()])
+  }
+  console.log('Settings, help and notification stay operable through pairing OK')
+}
+
 async function byNumber(){
   let writes=0
   const a=await scene.device(null,390,844,{after(data,res){
@@ -346,8 +377,9 @@ async function byNumber(){
   console.log('6-digit code, lost reply without duplicate submission OK')
 }
 try{
-  if(!process.argv.includes('member'))await guest()
-  if(!process.argv.includes('guest')){
+  if(!process.argv.includes('member')&&!process.argv.includes('dialogs'))await guest()
+  if(!process.argv.includes('guest'))await waitingDialogs()
+  if(!process.argv.includes('guest')&&!process.argv.includes('dialogs')){
     await members()
     await byNumber()
   }
