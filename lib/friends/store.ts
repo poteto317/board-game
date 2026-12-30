@@ -1,4 +1,4 @@
-import {liveOffers,ongoing} from './active.ts'
+import {liveOffers,ongoingSql} from './active.ts'
 import {isPlayer,type Player} from '../player/identity.ts'
 import type {Contact,Invitation} from './types.ts'
 
@@ -16,7 +16,7 @@ export async function contacts(db:D1Database,tag:string,now:number){
       r.guest IS NOT NULL AS paired, json_extract(r.state,'$.hostPlayer.tag') AS inviter,
       json_extract(r.state,'$.game.kind') AS kind, json_extract(r.state,'$.game.go.n') AS size
     FROM friendships f JOIN players p ON p.tag=CASE WHEN f.a=? THEN f.b ELSE f.a END
-    LEFT JOIN rooms r ON r.friendship=f.id AND r.expires>? AND ${ongoing}
+    LEFT JOIN rooms r ON r.friendship=f.id AND r.expires>? AND ${ongoingSql()}
     WHERE f.a=? OR f.b=?
     ORDER BY r.expires DESC,f.created DESC,f.id
   `).bind(tag,now,tag,tag).all<Row>()

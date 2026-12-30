@@ -4,7 +4,7 @@ import type {Player} from '../player/identity.ts'
 import {act,addMember,catchUp,createTag,full,pendingOffers,validKey,validMove,type TagRoom} from './session.ts'
 
 import type {Notify} from '../push/types.ts'
-import {available,pairArgs} from '../friends/active.ts'
+import {availableSql,pairArgs} from '../friends/active.ts'
 import {addOffer,offer,ping,relation,relationArgs,writeOffer} from './invites.ts'
 import {tagSnapshot} from './view.ts'
 export {type TagSnapshot} from './view.ts'
@@ -17,7 +17,7 @@ export async function newTagRoom(db:D1Database,cmd:Command,id:string,profile:Pla
   const first=invited&&profile&&cmd.friendId?offer(cmd.friendId,invited,now):null
   r.privateRoom=!!first
   if(first)r.offers.push(first)
-  const guard=first?' AND '+relation+' AND '+available:''
+  const guard=first?' AND '+relation+' AND '+availableSql():''
   const args=first?[...relationArgs(first,profile!),...pairArgs(first.friend,now)]:[]
   // A second attempt after a lost response returns the first room. The
   // random key is scoped to the authorized host and never leaves their tab.
