@@ -4,35 +4,48 @@
 .modes.memory.billiards .mode-list>button:first-child{background:linear-gradient(108deg,#1f6b4a,#24493c);box-shadow:inset 0 0 0 1px #8fe3b450}
 .modes.billiards .mm-note,.modes.billiards .solo-setup small{color:#cfe6da}
 
-dialog.mm-game.bl-game{background:linear-gradient(160deg,#10291f,#0d1a16 80%);--mm-gold:#ffdc94;--mm-ink:#bfe8d3}
+dialog.mm-game.bl-game{
+  background:radial-gradient(ellipse at 50% 43%,#1c473b,#0c211c 65%,#071612);
+  --mm-gold:#ffdc94;--mm-ink:#bfe8d3;--shot-accent:#83edc4
+}
 .bl-game>.modal-panel:before{display:none}
-.bl-game .modal-head{background:#12261ee8}
-.bl-game .mm-score>span{background:#1e3a2f}
-.bl-game .mm-score>span.current{background:#2f5141}
-.bl-game .mm-score small{font-size:.8em;color:#cfe6da}
-.bl-play{display:flex;flex:1;flex-direction:column;min-height:0;gap:4px;padding:clamp(6px,1.4dvh,16px) clamp(8px,2vw,30px) clamp(8px,2dvh,24px)}
+.bl-game .modal-head{background:#0b1e19}
+.bl-play{display:flex;flex:1;flex-direction:column;min-height:0;gap:6px;padding:clamp(6px,1.5dvh,18px) clamp(8px,2vw,30px)}
+.bl-play .mm-score>span{background:#17362e;border-color:#91dfc433;color:#daeee8;padding:7px 18px;gap:10px}
+.bl-play .mm-score>span.current{background:#24473a;color:#ffe5a7}
+.bl-play .mm-score small{font-size:.8em;color:#cfe6da}
+.bl-play .mm-score strong{padding:2px 6px;background:var(--mm-gold);color:#302715;border-radius:5px;font-size:12px}
+.bl-play .mm-status{min-height:28px;font-size:clamp(13px,1.3vw,17px);color:#dcf7ee;align-self:stretch}
 .bl-space{flex:1;min-height:0;position:relative}
 .bl-table{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 .bl-table.active{touch-action:none;cursor:crosshair}
 .bl-table:focus-visible{outline:3px solid #fff49f;outline-offset:-3px}
-.bl-wood{fill:#6b4128}
-.bl-cushion{fill:#12573a}
-.bl-felt{fill:#1c7a53}
-.bl-mark{stroke:#fff3;stroke-width:2}
-.bl-pocket{fill:#06100b}
-.bl-guide{stroke:#fff;stroke-width:3;fill:none;opacity:.65;pointer-events:none}
-.bl-guide path{stroke-dasharray:10 12}
-.bl-controls{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-.bl-controls label{display:flex;align-items:center;gap:8px;flex:1;max-width:360px;min-width:170px;font-weight:600}
-.bl-controls input{flex:1;min-width:0;accent-color:#ffd47e;height:36px}
-.bl-controls b{min-width:2.4em;text-align:right;font-variant-numeric:tabular-nums}
-.bl-controls button{width:auto;min-height:44px;margin:0;gap:6px}
-.bl-controls .primary{padding-inline:28px}
+.bl-guide{stroke:#fff;stroke-width:3;fill:#ffffff23;pointer-events:none}
+.bl-guide path{stroke-dasharray:9 10;stroke-linecap:round}
+.bl-controls{align-self:center;width:min(100%,680px);grid-template-columns:1fr 26%}
+.bl-controls:has(.sub){grid-template-columns:auto 1fr 24%}
+.bl-controls .sub{background:#ffffff12;color:#fff}
 .bl-controls button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--mm-gold)}
+@media(max-width:650px),(max-height:460px){
+  .bl-play .mm-score.count-2>span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px;padding:4px 8px;flex:1}
+  .bl-play .mm-score.count-2 small{grid-column:1/-1;margin:0;font-size:11px}
+  .bl-play .mm-score strong{font-size:10px}
+  .bl-play .mm-score.count-1>span{padding:6px 10px;gap:5px}
+  .bl-play .mm-status{min-height:20px;padding:0}
+}
+@media(max-width:540px){
+  .bl-controls{grid-template-columns:1fr auto}
+  .bl-controls:has(.sub){grid-template-columns:auto 1fr auto}
+  .bl-controls .sub svg{display:none}
+  .bl-controls:has(.sub) button{padding-inline:8px;font-size:13px}
+}
 @media(max-height:460px) and (orientation:landscape){
-  .bl-play{display:grid;grid-template-columns:minmax(150px,24%) 1fr;grid-template-rows:auto auto 1fr;gap:6px;padding:6px 10px}
+  .bl-play{display:grid;grid-template-columns:clamp(150px,26%,220px) 1fr;grid-template-rows:auto 1fr auto;gap:4px 10px;padding:5px 10px}
   .bl-space{grid-column:2;grid-row:1/4}
-  .bl-play .mm-score{flex-direction:column}
-  .bl-controls{align-self:end}
+  .bl-play .mm-score{flex-direction:column;gap:4px}
+  .bl-play .mm-score>span{width:100%}
+  .bl-play .mm-score.count-1>span{padding-block:3px}
+  .bl-controls,.bl-controls:has(.sub){grid-template-columns:1fr;gap:4px;padding:5px 10px}
+  .bl-controls:has(.sub) button{min-height:34px}
 }
 @media(prefers-reduced-motion:reduce){.cover.billiards>svg{transition:none}}

@@ -38,3 +38,10 @@ export function useReplay<F>(n:number,build:()=>F[],paused:boolean,cue:(frames:F
 
   return frames&&!done?frames[i]:null
 }
+
+/** Keep the last visible turn and score until the replay reaches its final frame. */
+export function useSettledGame<T extends object>(game:T,playing:boolean){
+  const [settled,setSettled]=useState(game)
+  if(!playing&&settled!==game)setSettled(game)
+  return playing?settled:game
+}

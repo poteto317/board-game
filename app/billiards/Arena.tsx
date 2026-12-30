@@ -2,6 +2,8 @@ import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {ArrowLeft,CircleDot,CircleHelp,Flag,House,Move,RotateCcw,Trophy,Volume2,VolumeX} from 'lucide-react'
 import {legalFirst,onTable,type Game,type Move as GameMove} from '../../lib/billiards/game'
 import type {Balls,Point} from '../../lib/billiards/physics'
+import {useSettledGame} from '../useReplay'
+import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
 import {towards,type Direction} from './geometry'
@@ -28,9 +30,9 @@ type Props={
 function guidance(g:Game,names:string[],playing:boolean,seat?:number){
   if(playing)return '球が動いています'
   const foul=g.hand?'反則！ ':''
-  if(names.length===1)return foul+(g.hand?'手球を好きな場所に置けます':'ねらいを決めて打とう')
+  if(names.length===1)return foul+(g.hand?'手球を好きな場所に置けます':'台をなぞって向きを決めよう')
   if(g.hand)return foul+names[g.turn]+'は手球を置いて打てます'
-  return seat===undefined||g.turn===seat?names[g.turn]+'の番':names[g.turn]+' がねらっています'
+  return seat===undefined||g.turn===seat?names[g.turn]+'の番 · 台をなぞってねらおう':names[g.turn]+' がねらっています'
 }
 
 function Scoreboard({game:g,names}:{game:Game;names:string[]}){
@@ -42,7 +44,8 @@ function Scoreboard({game:g,names}:{game:Game;names:string[]}){
     const group=g.groups[i]
     const left=group?onTable(g.balls,group):null
     return <span key={i} className={g.turn===i?'current':''}>
-      <span>{name}</span>
+      <span title={name}>{name}</span>
+      {g.turn===i&&<strong>手番</strong>}
       <small>{group?groupNames[group]+(left?' 残り'+left:' 次は8番'):'グループ未定'}</small>
     </span>
   })}</div>
@@ -64,7 +67,8 @@ function newTurn(game:Game,hint?:GameMove){
     power:hint?.power??(game.shots?45:90),placed:null as Point|null,placing:false}
 }
 
-function Play({game,balls,playing,names,locked,seat,instruction,hint,shoot}:Props){
+function Play({game:result,balls,playing,names,locked,seat,instruction,hint,shoot}:Props){
+  const game=useSettledGame(result,playing)
   const active=!locked&&!playing
   // Aim, strength and placement belong to one turn. Reset the values, not the
   // elements, so keyboard focus and the status region survive every shot.
@@ -83,17 +87,16 @@ function Play({game,balls,playing,names,locked,seat,instruction,hint,shoot}:Prop
   }
   return <div className="bl-play" ref={root}>
     <Scoreboard game={game} names={names}/>
-    <div className="mm-status" role="status" aria-atomic="true">{instruction??guidance(game,names,playing,seat)}</div>
+    <div className="mm-status" role="status" aria-atomic="true">{placing&&active?'手球を配置中 · 位置を決めたら「手球を置く」で戻る':instruction??guidance(game,names,playing,seat)}</div>
     <div className="bl-space">
       <Table balls={balls} cue={cue} aim={aim} active={active} placing={placing&&game.hand} hand={game.hand}
         onAim={aim=>set({aim})} onPlace={placed=>set({placed})} onPlaced={()=>set({placing:false})} onPower={change} onShoot={fire}/>
     </div>
-    <div className="bl-controls">
+    <div className="bl-controls shot-controls">
       {game.hand&&<button className="sub" aria-pressed={placing} disabled={!active} onClick={()=>set({placing:!placing})}>
         <Move size={17}/>手球を置く
       </button>}
-      <label>強さ<input type="range" min="1" max="100" value={power} disabled={!active}
-        onChange={e=>set({power:Number(e.target.value)})}/><b>{power}</b></label>
+      <ShotSlider value={power} disabled={!active} onChange={power=>set({power})}/>
       <button className="primary" disabled={!active} onClick={fire}><CircleDot size={19}/>打つ</button>
     </div>
   </div>

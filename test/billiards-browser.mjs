@@ -47,13 +47,30 @@ async function lesson(){
   await lobby(p).click()
   await p.locator('.modes.billiards').getByRole('button',{name:'チュートリアル'}).click()
   assert.equal(await p.locator('.bl-ball').count(),3)
+  assert.equal(await p.locator('.bl-cue').count(),1)
   await capture(p,'lesson')
   await shootButton(p).click()
+  assert.equal(await p.locator('.bl-cue').count(),0)
   // Nothing else can be done while the balls roll.
   assert.equal(await shootButton(p).isDisabled(),true)
   await p.getByText('練習クリア！').waitFor()
   await p.locator('.mm-summary').getByText('ホーム',{exact:true}).click()
   await lobby(p).waitFor()
+  await p.close()
+}
+
+async function turnDuringReplay(){
+  const p=await f.device(null,390,844,{motion:true})
+  await open(p,'1台で遊ぶ')
+  // Too short to reach the rack. The foul must not appear before the stop.
+  await p.locator('.bl-controls input').fill('30')
+  const before=await score(p)
+  await shootButton(p).click()
+  await p.getByText('球が動いています').waitFor()
+  assert.equal(await score(p),before)
+  assert.equal(await button(p,'手球を置く').count(),0)
+  await p.getByText('反則！ 2番は手球を置いて打てます').waitFor()
+  assert.match(await p.locator('.mm-score .current').innerText(),/2番/)
   await p.close()
 }
 
@@ -84,6 +101,7 @@ async function shared(){
   const slider=p.locator('.bl-controls input')
   await p.keyboard.press('ArrowDown')
   assert.equal(await slider.inputValue(),'85')
+  assert.equal(await p.locator('.bl-controls label b').innerText(),'85')
   // A weak shot reaches nothing: a foul that hands over the cue ball.
   await slider.fill('1')
   await table(p).focus()
@@ -98,6 +116,8 @@ async function shared(){
   const home=await cue()
   await button(p,'手球を置く').click()
   await table(p).focus()
+  assert.equal(await p.locator('.bl-cue').count(),0)
+  assert.match(await p.locator('.bl-play .mm-status').innerText(),/配置中/)
   await p.keyboard.press('ArrowUp')
   assert.notEqual(await cue(),home)
   for(let i=0;i<80;i++)await p.keyboard.press('ArrowLeft')
@@ -203,6 +223,7 @@ async function memberRecord(){
 }
 
 try{
+  await turnDuringReplay()
   await memberRecord()
   await lesson()
   await shared()
