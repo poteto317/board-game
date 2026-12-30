@@ -63,7 +63,7 @@ self.addEventListener('fetch',event=>{
 self.addEventListener('push',event=>{
   let data
   try{data=event.data?.json()}catch{}
-  const games={reversi:'リバーシ',chess:'チェス',go:'囲碁',gomoku:'五目並べ',shogi:'将棋',mahjong:'麻雀',daifugo:'大富豪',poker:'ポーカー',hockey:'エアホッケー',tag:'鬼ごっこ',speed:'スピード',billiards:'ビリヤード',bowling:'ボウリング',memory:'神経衰弱'}
+  const games={reversi:'リバーシ',chess:'チェス',go:'囲碁',gomoku:'五目並べ',shogi:'将棋',mahjong:'麻雀',daifugo:'大富豪',poker:'ポーカー',hockey:'エアホッケー',tag:'鬼ごっこ',speed:'スピード',billiards:'ビリヤード',bowling:'ボウリング',memory:'神経衰弱',uno:'UNO'}
   const game=Object.prototype.hasOwnProperty.call(games,data?.game)?games[data.game]:''
   const request=data?.type==='request',invite=data?.type==='invite',test=data?.type==='test'
   const kind=request?'request':invite?'invite':test?'test':'friends'
