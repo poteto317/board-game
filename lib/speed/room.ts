@@ -1,6 +1,6 @@
 import type {Player} from '../player/identity.ts'
 import type {Notify} from '../push/types.ts'
-import {available,pairArgs} from '../friends/active.ts'
+import {availableSql,pairArgs} from '../friends/active.ts'
 import {duration,failure,reply,type Row,type Command} from '../roomHttp.ts'
 import {commitRoom} from '../roomTable.ts'
 import {act,advanceRoom,createSpeed,validKey,validMove,type SpeedRoom} from './session.ts'
@@ -12,7 +12,7 @@ export async function newSpeedRoom(db:D1Database,cmd:Command,id:string,profile:P
   const room=createSpeed(cmd.key,profile,invited)
   const friend=invited&&profile?cmd.friendId:null
   const args=friend?[friend,profile!.tag,profile!.tag,...pairArgs(friend,now)]:[]
-  const guard=friend?` AND EXISTS(SELECT 1 FROM friendships WHERE id=? AND accepted=1 AND (a=? OR b=?)) AND ${available}`:''
+  const guard=friend?` AND EXISTS(SELECT 1 FROM friendships WHERE id=? AND accepted=1 AND (a=? OR b=?)) AND ${availableSql()}`:''
   // The retry key belongs to this host. The table ID is separate and public.
   const own="host=? AND expires>? AND json_extract(state,'$.sp')=1 AND json_extract(state,'$.key')=?"
   for(let i=0;i<6;i++){

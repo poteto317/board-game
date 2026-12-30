@@ -1,4 +1,4 @@
-import {available,pairArgs} from '../friends/active.ts'
+import {availableSql,pairArgs} from '../friends/active.ts'
 import {friend,withinLimit} from '../friends/store.ts'
 import {validId} from '../friends/types.ts'
 import type {Player} from '../player/identity.ts'
@@ -39,7 +39,7 @@ export async function addOffer(db:D1Database,row:Row,r:TagRoom,cmd:Command,id:st
   if(r.members.some(m=>m.profile?.tag===target.tag))return failure('alreadyInvited',409)
   const o=offer(cmd.friendId,target,now)
   r.offers.push(o)
-  const saved=await writeOffer(db,row,r,now,'AND '+relation+' AND '+available,
+  const saved=await writeOffer(db,row,r,now,'AND '+relation+' AND '+availableSql(),
     [...relationArgs(o,profile),...pairArgs(o.friend,now)])
   if(!saved)return failure('alreadyInvited',409)
   await ping(o,profile,notify)
