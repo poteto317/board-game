@@ -2,9 +2,9 @@ import {ChevronRight,Crown,FastForward,Flag,History,House,Lock,RotateCcw,RotateC
 import {levelNames} from '../../lib/cpu/level'
 import {face,suits} from '../../lib/daifugo/cards'
 import {active,titleOf} from '../../lib/daifugo/ranks'
-import {reversed,sequence} from '../../lib/daifugo/model'
-import {presetTitle} from '../../lib/daifugo/rules'
-import type {View} from '../../lib/daifugo/view'
+import {reversed,sequence,type Cleared} from '../../lib/daifugo/model'
+import {cutName,presetTitle} from '../../lib/daifugo/rules'
+import {latestClear,type View} from '../../lib/daifugo/view'
 import {Notice} from '../Match'
 import {usePlayer} from '../usePlayer'
 import {Card,Cards} from './Cards'
@@ -18,8 +18,15 @@ function seatState(v:View,i:number){
   if(v.losers.includes(i))return (v.count-v.losers.indexOf(i))+'位'
   return v.passed.includes(i)?'パス':i===v.turn?'手番':''
 }
+function ClearedPile({cut,names}:{cut:Cleared;names:string[]}){
+  return <div className="df-cleared">
+    <div className="df-pile">{cut.cards.map(id=><Card id={id} key={id}/>)}</div>
+    <strong>{cutName(cut.rule)} ・ 流れた札（{names[cut.owner]}）</strong>
+  </div>
+}
 function Felt({v,names,shared}:{v:View;names:string[];shared:boolean}){
   const {lock,pile,direction}=v
+  const cut=latestClear(v)
   const last=v.log.at(-1)
   const marks=lock.suits??lock.required
   const alerts=[v.rev?'革命':v.custom?'特別な強さ':'',v.back?'11バック':'',v.frozen?'革命不可':'',
@@ -46,6 +53,8 @@ function Felt({v,names,shared}:{v:View;names:string[];shared:boolean}){
     <div className="df-center" key={pile?.key??'free'}>
       {pile?<><div className="df-pile">{pile.cards.map(id=><Card id={id} key={id}/>)}</div>
         <small>{names[v.owner!]} ・ {playName(v,pile)}</small></>:
+        cut?<><ClearedPile cut={cut} names={names}/>
+          <small>場は空です{!v.waiting&&' ・ '+names[v.turn]+'から'}</small></>:
         <><Crown size={36} strokeWidth={1.35}/><b>{v.waiting==='exchange'?'札を交換中':names[v.turn]+'から'}</b></>}
     </div>
     <div className="df-last" aria-live="polite">{last?<>{names[last.seat]}　{last.text}</>:'全員に手札を配りました'}</div>
@@ -81,6 +90,7 @@ export function DaifugoTable({t}:DfProps){
   if(!v||!options)return null
   const round=live?.round??session!.round
   const enabled=v.seat===v.turn&&!thinking&&!v.order&&!comment&&!df.curtain
+  const cut=latestClear(v)
   const stage=df.curtain?'curtain':comment?'note':v.order?'end':enabled?v.ask?'ask':'play':'wait'
   const canSpeed=!shared&&session?.mode==='cpu'&&!v.order
   return <main className="df-table" data-ply={v.ply} data-stage={stage} data-round={round}>
@@ -95,6 +105,7 @@ export function DaifugoTable({t}:DfProps){
     {df.failed&&<p className="df-warning">設定または結果をアカウントに保存できませんでした。</p>}
     {df.error&&<p className="df-warning" role="alert">{df.error} <button onClick={df.retry}>再試行</button></p>}
     {df.curtain?<section className="df-curtain">
+      {cut&&<ClearedPile cut={cut} names={names}/>}
       <Lock size={36}/><h2>{names[v.turn]}の番です</h2><p>次の人に端末を渡してください。<br/>ほかの人に見えないように開きましょう。</p>
       <button className="primary" onClick={df.openHand}>手札を見る</button>
     </section>:stage==='end'?<End t={t}/>:<>

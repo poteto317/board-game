@@ -47,6 +47,13 @@ button.df-tag{padding:10px 13px;min-height:42px;font-size:.9rem;font-weight:650;
 }
 .df-center>svg{color:#ffdf88;filter:drop-shadow(0 2px 3px #16232244)}
 .df-center small,.df-last{text-align:center;color:#f3fff8;overflow-wrap:anywhere}
+.df-cleared{display:grid;justify-items:center;gap:7px;text-align:center;overflow-wrap:anywhere;max-width:100%}
+.df-cleared strong{padding:3px 12px;border-radius:16px;color:#ffe5a2;background:#082f32;font-size:.88rem}
+.df-cleared .df-face{width:clamp(39px,11vw,57px)}
+@media (prefers-reduced-motion:no-preference){
+  .df-cleared .df-pile{animation:df-cut .32s ease-out}
+  @keyframes df-cut{from{transform:translateY(12px) scale(.9)}}
+}
 .df-pile{flex-wrap:wrap;max-width:100%}
 .df-last{border-top:1px solid #9fdfc83b;padding:10px 4px 0;font-size:.92rem;font-weight:650;line-height:1.5}
 .df-tools{flex-wrap:wrap;gap:4px 22px;margin-top:7px}

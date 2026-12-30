@@ -7,6 +7,7 @@ import {readRules,recordResult,saveRules} from '../../lib/daifugo/records'
 import type {DaifugoSnapshot,Options} from '../../lib/daifugo/room'
 import {deal,step} from '../../lib/daifugo/round'
 import type {Rules} from '../../lib/daifugo/rules'
+import {cpuDelay} from './timing'
 import {view} from '../../lib/daifugo/view'
 
 export type DfPanel='df'|'df-cpu'|'df-coach'|'df-shared'|'df-room'|'df-friend'|'df-guide'|'df-learn'|'df-rules'|'df-leave'|'df-resign'|'df-log'
@@ -82,7 +83,7 @@ export function useDaifugo(blocked:boolean){
         const next=step(m,m.turn,advice.move)
         update({...session,match:next},mode==='coach'?explainCpu(v,advice):undefined)
       }catch{notify('CPUの手を計算できませんでした。')}
-    },fast?120:720)
+    },cpuDelay(session.match,fast))
     return ()=>clearTimeout(timer)
   })
   const names=live?.names??(session?Array.from({length:session.options.count},(_,i)=>
