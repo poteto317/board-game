@@ -1,6 +1,6 @@
 import {UsersRound} from 'lucide-react'
 import type {Options} from '../../lib/uno/room'
-import {LevelPicker} from '../Solo'
+import {LevelPicker} from '../LevelPicker'
 
 export type SetupMode='cpu'|'shared'|'room'|'friend'
 const seats=[2,3,4] as const

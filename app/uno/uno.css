@@ -1,4 +1,6 @@
 .uno{--color:#ff8f70;--base:#c84336}
+.past-game.uno .past-info small{white-space:normal;line-height:1.6}
+.result-game.uno,.record-view.uno{--color:#ff8f70}
 .uno-form{display:grid;gap:12px}
 .uno-form fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
 .uno-form legend{font-size:.94rem;font-weight:700;color:#dedcf2;margin-bottom:2px}
