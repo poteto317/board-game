@@ -31,6 +31,7 @@
 @import "./tag/arena.css";
 @import "./tag/online.css";
 @import "./speed/speed.css";
+@import "./memory/memory.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
