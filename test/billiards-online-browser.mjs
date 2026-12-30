@@ -119,6 +119,8 @@ async function votes(){
     return route.fallback()
   })
   await button(b,'もう一度').click()
+  // Wait for the failure to show before waiting for it to clear.
+  await b.locator('.mm-alert').getByText(/再接続/).waitFor()
   await b.locator('.mm-alert').getByText(/再接続/).waitFor({state:'detached'})
   await button(b,'もう一度').click()
   await b.getByText('相手の返事を待っています').waitFor()
