@@ -1,6 +1,9 @@
 import type {RoomKind} from './roomKinds.ts'
 import type {MemorySnapshot} from './memory/room.ts'
 import type {BilliardsSnapshot} from './billiards/room.ts'
+import type {UnoSnapshot} from './uno/room.ts'
+import {saveUno} from './uno/records.ts'
+import {unoPrefix} from './uno/result.ts'
 import type {BowlingSnapshot} from './bowling/room.ts'
 import {resultFor as bowlingResult,saveBowling} from './bowling/records.ts'
 import {bowlingPrefix} from './bowling/result.ts'
@@ -21,7 +24,7 @@ import {resultFor,saveTag} from './tag/records.ts'
 
 export type Resume={code:string;expires:number;game:{kind:RoomKind};token?:string;inviteId?:string;table?:string}
 export type RoomTarget=Partial<Pick<Resume,'code'|'table'|'inviteId'|'token'>>
-type Live=(Snapshot|BowlingSnapshot|BilliardsSnapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
+type Live=(Snapshot|UnoSnapshot|BowlingSnapshot|BilliardsSnapshot|MemorySnapshot|SpeedSnapshot|TagSnapshot|HockeySnapshot|MahjongSnapshot|DaifugoSnapshot|PokerSnapshot)&{token:string}
 export const seatKey='banbiyori-seat-v1'
 
 // A score can finish saving after navigation back to the lobby.
@@ -113,7 +116,11 @@ export function clearRoom(target:RoomTarget){
     if(saved.inviteId!==target.inviteId)return true
   }else if(!target.code||saved.code!==target.code||saved.table!==target.table||
     (saved.token&&saved.token!==target.token))return true
-  if(player)return player.write(seatKey,null)
+  if(player){
+    cancelTableRelease()
+    return player.write(seatKey,null)
+  }
+  cancelTableRelease()
   guest=null
   voting=null
   return true
@@ -164,22 +171,28 @@ function saveTableScore(room:TableSnapshot){
   const row=billiardsResult(room.board,seat,'online',finished!,outcome)
   return saveBilliards(row)?billiardsPrefix+row.id:null
 }
+function watchScoreRelease(room:Live,book:NonNullable<ReturnType<typeof activeBook>>,key:string){
+  cancelTableRelease()
+  if(!keepSeat(room))return false
+  const target=roomData(room,true)
+  stopRelease=watchPlayer(()=>{
+    if(book.changed(key))return
+    cancelTableRelease()
+    if(book===activeBook()&&book.read(key)&&!book.hasConflict(key))clearRoom(target)
+  })
+  return true
+}
+function keepGuestVote(room:(UnoSnapshot|PokerSnapshot)&{token:string}){
+  guest=roomData(room,false)
+  voting={round:room.round,seat:room.seat}
+}
 function rememberTableFinish(room:TableSnapshot){
   const book=activeBook()
   if(!room.finished||!room.game.outcome)return false
   if(book){
     const key=saveTableScore(room)
     if(!key)return false
-    if(book.changed(key)&&!tableVotePending(room)){
-      if(!keepSeat(room))return false
-      const target=roomData(room,true)
-      stopRelease=watchPlayer(()=>{
-        if(book.changed(key))return
-        cancelTableRelease()
-        if(book===activeBook()&&book.read(key)&&!book.hasConflict(key))clearRoom(target)
-      })
-      return true
-    }
+    if(book.changed(key)&&!tableVotePending(room))return watchScoreRelease(room,book,key)
   }
   return tableVotePending(room)?keepSeat(room):clearRoom(room)
 }
@@ -191,16 +204,51 @@ export function keepSpeedSeat(room:SpeedSnapshot&{token:string}){
 export function hockeyVotePending(room:Live){
   return 'hk' in room&&room.status==='over'&&room.votes.includes(room.seat)
 }
+export function unoVotePending(room:Live){
+  return 'un' in room&&!!room.game.outcome&&!room.record?.quit&&room.votes.includes(room.seat)
+}
+export function keepUnoSeat(room:UnoSnapshot&{token:string}){
+  if(activeBook()){
+    cancelTableRelease()
+    return room.game.outcome&&!room.record?.quit?keepSeat(room):true
+  }
+  if(room.game.outcome&&!room.record?.quit)keepGuestVote(room)
+  return true
+}
+export function rejectUnoRematch(room:UnoSnapshot&{token:string}){
+  cancelTableRelease()
+  const book=activeBook()
+  if(book){
+    if(room.record){
+      const key=unoPrefix+room.record.id
+      if(book.changed(key))return watchScoreRelease(room,book,key)
+    }
+    return clearRoom(room)
+  }
+  voting=null
+  return clearRoom(room)
+}
+function rememberUnoFinish(room:UnoSnapshot&{token:string}){
+  cancelTableRelease()
+  const book=activeBook()
+  if(room.record&&book){
+    const key=unoPrefix+room.record.id
+    if(!saveUno(room.record))return false
+    if(book.changed(key)&&!unoVotePending(room))return watchScoreRelease(room,book,key)
+  }
+  if(!book&&room.game.outcome&&!room.record?.quit&&voting&&voting.round===room.round&&voting.seat===room.seat&&
+    guest?.table===room.table&&guest?.code===room.code&&guest.token===room.token)return true
+  if(room.game.outcome&&unoVotePending(room))return keepSeat(room)
+  if(room.game.outcome||room.record)return clearRoom(room)
+  return keepSeat(room)
+}
 export function pokerVotePending(room:Live){
   return 'pk' in room&&!!room.game.outcome&&room.votes.includes(room.seat)
 }
 // Keep the seat while the vote is in flight in case the response is lost.
 // On resume the server must confirm the vote or a new live hand.
 export function keepPokerSeat(room:PokerSnapshot&{token:string}){
-  if(room.game.outcome&&!activeBook()){
-    guest=roomData(room,false)
-    voting={round:room.round,seat:room.seat}
-  }
+  if(room.game.outcome&&!activeBook())keepGuestVote(room)
 }
 // A lost reply can hide a successful rematch. Members keep only the room
 // coordinates. Guest tickets stay in memory and cannot reopen a past score.
@@ -229,6 +277,7 @@ export function rememberRoom(room:Live){
     cancelTableRelease()
     if(room.game.outcome)return rememberTableFinish(room)
   }
+  if('un' in room)return rememberUnoFinish(room)
   if('sp' in room&&room.game.outcome){
     if(activeBook()){
       if(!room.board||!room.finished)return false
