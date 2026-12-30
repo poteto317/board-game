@@ -74,6 +74,18 @@ test('the 8 wins only after the whole group and without a foul',()=>{
   const open=shoot(game({...lined(8),4:rest[4]}),up)
   assert.equal(open.game.winner,1)
 })
+test('a foul or a ball left before the shot decides the 8',()=>{
+  // The own group is cleared but the cue reaches the other ball first.
+  const fouled=shoot(game({0:{x:500,y:300},12:{x:500,y:200},8:{x:500,y:60}},{groups}),{dx:0,dy:-1,power:40})
+  assert.deepEqual([fouled.foul,fouled.game.balls[8],fouled.game.winner],[true,null,1])
+  // The last own ball and the 8 drop on the same shot.
+  const move={dx:0.9728062146853668,dy:-0.23162052730603971,power:90}
+  const last={0:{x:260,y:130},4:{x:860,y:30},8:{x:500,y:20}}
+  const both=shoot(game({...last,12:{x:900,y:400}},{groups}),move)
+  assert.deepEqual([both.foul,both.trace.potted,both.game.winner],[false,[8,4],1])
+  const solo=shoot(game(last,{players:1}),move)
+  assert.deepEqual([solo.foul,solo.game.over],[false,true])
+})
 test('the 8 on the break is spotted again',()=>{
   const {game:next}=shoot(game({...lined(8),3:{x:500,y:240},4:rest[4]},{shots:0}),{dx:0,dy:-1,power:45})
   assert.equal(next.over,false)
