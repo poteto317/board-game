@@ -143,6 +143,7 @@ async function trial(member){
   assert.equal(await data('it'),'1')
   for(let n=0;n<80&&await data('it')==='1';n++)await p.clock.fastForward(200)
   assert.equal(await data('it'),'0')
+  assert.match(await game.locator('.tg-message').innerText(),/足止め あと[01]\.[0-9]秒/)
   await shot(p,'tagged')
   await tap(game,'一時停止')
   await tap(top(p),'設定に戻る')

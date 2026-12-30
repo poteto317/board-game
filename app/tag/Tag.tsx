@@ -16,7 +16,7 @@ type Props={t:ReturnType<typeof useTable>;initial:TagPanel;close:()=>void;blocke
 function Guide(){
   return <div className="tg-guide">
     <TagArt/>
-    <p><Trophy/><span><b>最後に鬼だった人が負け</b>赤い「鬼」がついたら相手にタッチ。鬼が交代します。交代直後は1.2秒間タッチできません。前の鬼とは一度離れましょう。</span></p>
+    <p><Trophy/><span><b>最後に鬼だった人が負け</b>赤い「鬼」がついたら相手にタッチ。鬼が交代します。新しい鬼は1秒間動けず、交代から1.2秒間はタッチできません。前の鬼とは一度離れましょう。</span></p>
     <p><Zap/><span><b>曲がる前に指を離して減速</b>左スティックかマップをドラッグして移動。ダッシュは押している間だけ。疲れたら歩いて回復できます。PCでは矢印かWASDと、Shiftかスペースを使います。</span></p>
     <div className="tg-hazards"><span><TrapArt kind="pit"/>落とし穴<b>1.4秒</b></span>
       <span><TrapArt kind="web"/>クモの巣<b>0.9秒</b></span></div>
