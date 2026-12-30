@@ -1,8 +1,12 @@
 'use client'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
+import {isUnconfirmedUnoResolved,pollDelayFor,type UnconfirmedUno} from './roomPoll'
 import type {TagPanel} from './tag/Tag'
 import type {BilliardsPanel} from './billiards/Billiards'
 import type {Move as BilliardsMove} from '../lib/billiards/game'
+import type {UnoPanel} from './uno/Uno'
+import type {Options as UnoOptions} from '../lib/uno/room'
+import type {Move as UnoMove} from '../lib/uno/game'
 import type {BowlingPanel} from './bowling/Bowling'
 import type {Shot as BowlingShot} from '../lib/bowling/game'
 import type {MemoryPanel} from './memory/Memory'
@@ -23,20 +27,20 @@ import type {Opponent} from '../lib/cpu/level'
 import {startThinking} from './cpuTurn'
 import {localResult,newResultId,onlineResult} from '../lib/results'
 import {activeBook} from '../lib/player/book'
-import {RoomError,request,type LiveBowling,type LiveBilliards,type LiveMemory,type LiveSpeed,type LiveHockey,type LiveTag,type Connection} from './roomClient'
+import {RoomError,request,type LiveUno,type LiveBowling,type LiveBilliards,type LiveMemory,type LiveSpeed,type LiveHockey,type LiveTag,type Connection} from './roomClient'
 import type {RoomKind} from '../lib/roomKinds'
 import {rememberOpponent,savedShared,savedSoloGames,saveSuspended} from '../lib/player/localGames'
 import {useResults} from './useResults'
-import {cancelSeat,clearRoom,isTableRoom,keepTableSeat,tableVotePending,hockeyVotePending,speedVotePending,keepPokerSeat,pokerVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,watchSeatRemoval,type RoomSummary,type RoomTarget} from '../lib/roomResume'
+import {cancelSeat,clearRoom,isTableRoom,keepTableSeat,tableVotePending,hockeyVotePending,speedVotePending,keepPokerSeat,pokerVotePending,keepUnoSeat,rejectUnoRematch,unoVotePending,loadRoom,rememberRoom,rememberTicket,roomSummary,ticketFor,watchSeatRemoval,type RoomSummary,type RoomTarget} from '../lib/roomResume'
 import type { Snapshot } from '../lib/rooms'
 import {validId,type FriendRoomAction} from '../lib/friends/types'
 
 export type Live = Snapshot & { token:string }
-export type Panel = BowlingPanel|'bw-friend'|BilliardsPanel|'bl-friend'|MemoryPanel|'mm-friend'|SpeedPanel|'sp-friend'|TagPanel|'tg-friend'|HockeyPanel|'hk-friend'|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
+export type Panel = UnoPanel|'un-friend'|BowlingPanel|'bw-friend'|BilliardsPanel|'bl-friend'|MemoryPanel|'mm-friend'|SpeedPanel|'sp-friend'|TagPanel|'tg-friend'|HockeyPanel|'hk-friend'|PokerPanel|DfPanel|MahjongPanel|'jigsaw'|'settings'|'tutorial'|'learn'|'friends'|'notifications'|'chooseFriend'|'account'|'daily'|'weakness'|'drill'|'practice'|'results'|'cpu-list'|'cpu'|'coach'|'pick'|'help'|'install'|'rules'|'join'|'leave'|'resign'|null
 function token() {
   return Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('')
 }
-async function agreeNext(now:LiveDaifugo|LivePoker,isCurrent:()=>boolean){
+async function agreeNext(now:LiveDaifugo|LivePoker|LiveUno,isCurrent:()=>boolean){
   const {code,table,token,seat}=now
   const book=activeBook()
   const valid=()=>isCurrent()&&book===activeBook()
@@ -47,7 +51,7 @@ async function agreeNext(now:LiveDaifugo|LivePoker,isCurrent:()=>boolean){
     }catch(e){
       if(!(e instanceof RoomError&&e.code==='conflict')||!valid())throw e
       const latest=await request('read',token,{code,table})
-      if(!valid()||!('df' in latest||'pk' in latest)||latest.game.kind!==now.game.kind||
+      if(!valid()||!('df' in latest||'pk' in latest||'un' in latest)||latest.game.kind!==now.game.kind||
         latest.code!==code||latest.table!==table||latest.seat!==seat)throw e
       if(latest.round!==now.round||latest.votes.includes(seat))return latest
       if(!canRenewVote(sent,latest))throw e
@@ -93,6 +97,7 @@ export function useTable(externalDialog=false) {
   const [selected,setSelected]=useState<Kind>('reversi')
   const [goSize,setGoSize]=useState<GoSize>(9)
   const [tag,setTag]=useState<LiveTag|null>(null)
+  const [uno,setUno]=useState<LiveUno|null>(null)
   const [bowling,setBowling]=useState<LiveBowling|null>(null)
   const [billiards,setBilliards]=useState<LiveBilliards|null>(null)
   const [memory,setMemory]=useState<LiveMemory|null>(null)
@@ -117,6 +122,7 @@ export function useTable(externalDialog=false) {
   const {epoch,suspended,invalidate}=useRoomLifetime()
   const previous=useRef<Exclude<Connection,LiveTag>|null>(null)
   const unconfirmedVote=useRef<LiveMemory|LiveBilliards|LiveBowling|null>(null)
+  const unconfirmedUno=useRef<UnconfirmedUno|null>(null)
   const dialogOpen=!!panel||externalDialog
   const pk=usePoker(dialogOpen||busy)
   const {accept:acceptPoker,leave:leavePoker}=pk
@@ -135,8 +141,9 @@ export function useTable(externalDialog=false) {
   const home=useCallback(()=>{
     invalidate()
     unconfirmedVote.current=null
+    unconfirmedUno.current=null
     leavePoker();leaveDaifugo();leaveMahjong();previous.current=null
-    setTag(null);setBowling(null);setBilliards(null);setMemory(null);setSpeed(null);setHockey(null);setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
+    setTag(null);setUno(null);setBowling(null);setBilliards(null);setMemory(null);setSpeed(null);setHockey(null);setLive(null);setLocal(null);setPanel(null);setError('');setOffline(false);setRoomURL()
     setCode('')
     setResume(roomSummary());setSavedLocal(savedShared())
     setSolos(savedSoloGames());setCpuFailed(false)
@@ -183,8 +190,9 @@ export function useTable(externalDialog=false) {
   },[local,thinking,dialogOpen,saveLocal,cpuFailed])
   const accept=useCallback((next:Connection)=>{
     const old=previous.current
-    if(old?.token===next.token && old.code===next.code && old.version>next.version)return
-    if(old?.token===next.token&&old.round!==next.round)setPanel(null)
+    const sameTable=old&&'table' in old&&'table' in next?old.table===next.table:true
+    if(old?.token===next.token && old.code===next.code && sameTable && old.version>next.version)return
+    if(old?.token===next.token&&(old.round!==next.round||!sameTable))setPanel(null)
     // A resignation is confirmed for a specific position. Discard a stale
     // confirmation if a recovered response or another device advanced it.
     if(old&&'df' in old&&'df' in next&&(old.table!==next.table||old.seat!==next.seat||
@@ -193,8 +201,8 @@ export function useTable(externalDialog=false) {
     }
     // After a guest leaves the table, only the renewed seat may be
     // restored. Keep later votes from rebuilding the finished hand.
-    if('pk' in next&&pokerVotePending(next)&&!activeBook()&&
-      (!old||'pk' in old&&old.game.outcome&&!old.view)){
+    if(('pk' in next&&pokerVotePending(next)||'un' in next&&unoVotePending(next))&&!activeBook()&&
+      (!old||('pk' in old||'un' in old)&&old.game.outcome&&!old.view)){
       next={...next,view:undefined,record:undefined}
     }
     setOffline(false)
@@ -204,6 +212,7 @@ export function useTable(externalDialog=false) {
       return
     }
     unconfirmedVote.current=null
+    unconfirmedUno.current=null
     if(old!==next)previous.current=next
     if('sp' in next){
       flagRoom(!rememberRoom(next))
@@ -217,6 +226,7 @@ export function useTable(externalDialog=false) {
       return
     }
     flagRoom(!rememberRoom(next))
+    if('un' in next){setUno(next);return}
     if('bw' in next){setBowling(next);return}
     if('bl' in next){setBilliards(next);return}
     if('mm' in next){setMemory(next);return}
@@ -235,14 +245,21 @@ export function useTable(externalDialog=false) {
       // A table action may have reached the room even if its reply was
       // lost. Ignore polls that started before this failure.
       const current=previous.current
-      if(current&&target===current&&isTableRoom(current)&&e instanceof RoomError&&e.code==='noRematch'){
+      if(current&&target===current&&'un' in current&&e instanceof RoomError&&e.code==='noRematch'){
+        flagRoom(!rejectUnoRematch(current))
+      }else if(current&&target===current&&isTableRoom(current)&&e instanceof RoomError&&e.code==='noRematch'){
         // A definitive refusal does not advance the server revision. Undo
         // the provisional seat now, even if subsequent polls are unchanged.
         flagRoom(!rememberRoom(current))
       }else if(target===current&&target.table){
-        invalidate()
-        if(isTableRoom(current)&&current.game.outcome)unconfirmedVote.current=current
-        setOffline(true)
+        const unknownOutcome=!(e instanceof RoomError)||['network','unavailable'].includes(e.code)
+        // Definitive UNO rejections (400/403/409) must not mark the room offline or start re-read reconciliation.
+        if(!('un' in current)||unknownOutcome){
+          invalidate()
+          if(isTableRoom(current)&&current.game.outcome)unconfirmedVote.current=current
+          if('un' in current)unconfirmedUno.current={version:current.version,table:current.table,round:current.round,ply:current.view?.ply??-1}
+          setOffline(true)
+        }
       }
       if(e instanceof RoomError&&['missing','denied','inviteGone'].includes(e.code)){
         clearRoom(target)
@@ -279,7 +296,7 @@ export function useTable(externalDialog=false) {
     }
     // A guest may return to a game still in progress, but cannot retrieve
     // a record after leaving the table. Live polling still shows the finish.
-    if(!activeBook()&&(op==='join'||op==='read')&&next.game.outcome&&!pokerVotePending(next)&&!hockeyVotePending(next)&&!speedVotePending(next)&&!tableVotePending(next)){
+    if(!activeBook()&&(op==='join'||op==='read')&&next.game.outcome&&!pokerVotePending(next)&&!unoVotePending(next)&&!hockeyVotePending(next)&&!speedVotePending(next)&&!tableVotePending(next)){
       clearRoom(next)
       home()
       setError('この部屋の対局は終了しました。')
@@ -288,11 +305,11 @@ export function useTable(externalDialog=false) {
     previous.current=null;accept(next);setPanel(null)
     // Guest seats live only in this page. Never reopen an old joining form
     // from browser history after the ticket has been discarded.
-    if(('sp' in next||isTableRoom(next))&&!owner)setRoomURL()
+    if(('sp' in next||'un' in next||isTableRoom(next))&&!owner)setRoomURL()
     else if('tg' in next)setRoomURL(owner&&!next.privateRoom?next.code:undefined)
     else setRoomURL(next.code,next.invitation?.id)
   },{...fields,token:key}),[accept,epoch,home,run])
-  function invite(friendId:string,kind:RoomKind,options?:RoomOptions|DfOptions|PkOptions){
+  function invite(friendId:string,kind:RoomKind,options?:RoomOptions|DfOptions|PkOptions|UnoOptions){
     return connect('invite','',{friendId,kind,...options,size:kind==='go'?goSize:undefined})
   }
   function invited(op:FriendRoomAction,inviteId:string,kind?:RoomKind){
@@ -308,6 +325,10 @@ export function useTable(externalDialog=false) {
   function resumeMahjong(s:Parameters<typeof mj.resume>[0]){
     show(null)
     if(!mj.resume(s))setError('中断した麻雀が変更されたため、一覧を更新しました。')
+  }
+  function createUno(options:UnoOptions){void connect('create',token(),{kind:'uno',...options})}
+  function submitUno(op:'move'|'resign'|'next',move?:UnoMove){
+    return submitTable(uno,op,{move})
   }
   function createBowling(){void connect('create',token(),{kind:'bowling'})}
   function submitBowling(op:'move'|'resign'|'rematch',move?:BowlingShot){
@@ -340,7 +361,7 @@ export function useTable(externalDialog=false) {
       setResume(roomSummary(current))
       return
     }
-    if(current.game.kind!=='tag'&&(current.game.kind!=='speed'&&current.game.kind!=='memory'&&current.game.kind!=='billiards'&&current.game.kind!=='bowling'||activeBook()))setRoomURL(current.code,current.inviteId)
+    if(current.game.kind!=='tag'&&(current.game.kind!=='speed'&&current.game.kind!=='memory'&&current.game.kind!=='billiards'&&current.game.kind!=='bowling'&&current.game.kind!=='uno'||activeBook()))setRoomURL(current.code,current.inviteId)
     if(current.inviteId)void invited('openInvite',current.inviteId)
     else void connect('read',current.token??'',{code:current.code,table:current.table})
   }
@@ -353,13 +374,14 @@ export function useTable(externalDialog=false) {
   function submitMahjong(op:'move'|'cancel'|'resign'|'next'|'rematch',key?:string){
     return submitTable(mj.live,op,{key})
   }
-  function submitTable(now:LiveBowling|LiveBilliards|LiveMemory|LiveSpeed|LiveHockey|LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove|BilliardsMove|BowlingShot|number;key?:string}){
+  function submitTable(now:LiveUno|LiveBowling|LiveBilliards|LiveMemory|LiveSpeed|LiveHockey|LiveDaifugo|LivePoker|LiveMahjong|null,op:string,fields:{move?:Move|PokerMove|UnoMove|BilliardsMove|BowlingShot|number;key?:string}){
     if(!now||now!==previous.current)return
     return run(async()=>{
       const id=epoch.current
       if(op==='rematch'&&isTableRoom(now))flagRoom(!keepTableSeat(now))
+      if(op==='next'&&'un' in now)flagRoom(!keepUnoSeat(now))
       if(op==='next'&&'pk' in now)keepPokerSeat(now)
-      const next=op==='next'&&('df' in now||'pk' in now)?
+      const next=op==='next'&&('df' in now||'pk' in now||'un' in now)?
         await agreeNext(now,()=>epoch.current===id&&!suspended.current):
         op==='cancel'&&now.invitation?
         await request('cancelInvite',now.token,{inviteId:now.invitation.id}):
@@ -437,7 +459,7 @@ export function useTable(externalDialog=false) {
     })
     return ()=>{active=false}
   },[connect,refreshMahjong])
-  const online=live??mj.live??df.live??pk.live??hockey??speed??memory??billiards??bowling
+  const online=live??mj.live??df.live??pk.live??hockey??speed??memory??billiards??bowling??uno
   // Once everyone is seated the real-time game owns the only polling loop.
   const room=speed?.paired||hockey?.paired?undefined:online?.code,key=online?.token,table=online&&'table' in online?online.table:undefined
   useEffect(()=>{
@@ -453,7 +475,7 @@ export function useTable(externalDialog=false) {
         const prev=previous.current
         // Another participant may have advanced the CPUs, or our response
         // may be lost. Read the new revision before attempting another tick.
-        const tick=!!prev&&'tick' in prev&&prev.tick&&!lock.current&&!readNext
+        const tick=!!prev&&'tick' in prev&&prev.tick&&!lock.current&&!readNext&&!unconfirmedUno.current
         readNext=tick
         const next=await request(tick?'tick':'read',key,{code:room,table,version:prev?.version})
         readNext=false
@@ -469,7 +491,11 @@ export function useTable(externalDialog=false) {
         // Reconcile a failed replay once, after a fresh read. A request
         // dropped before delivery leaves the server version unchanged.
         const verifyVote=prev&&prev===unconfirmedVote.current&&!lock.current
-        if(previous.current?.version!==next.version||verifyVote){accept(next);setError('')}
+        const verifyUno=isUnconfirmedUnoResolved(unconfirmedUno.current,next,lock.current)
+        if(previous.current?.version!==next.version||verifyVote||verifyUno){
+          if(verifyUno&&!activeBook()&&'un' in next&&next.game.outcome&&!unoVotePending(next))flagRoom(!rejectUnoRematch(next))
+          accept(next);setError('')
+        }
         else setOffline(false)
         failures=0
       }catch(e){
@@ -485,9 +511,7 @@ export function useTable(externalDialog=false) {
       }finally{
         fetching=false
         const snapshot=previous.current
-        const delay=failures?Math.min(10000,failures*1800):snapshot&&('hk' in snapshot||'sp' in snapshot)?950:snapshot&&'table' in snapshot?snapshot.tick?450:
-          isTableRoom(snapshot)?750:'df' in snapshot||'pk' in snapshot?snapshot.view?.turn===snapshot.seat?2400:950:snapshot.view?.options.length?2400:1250:
-          snapshot?.paired&&snapshot.side===snapshot.game.turn&&!snapshot.game.outcome?3200:1450
+        const delay=pollDelayFor(snapshot,failures,!!snapshot&&isTableRoom(snapshot))
         if(!disposed&&!suspended.current&&!document.hidden)timer=window.setTimeout(poll,delay)
       }
     }
@@ -502,7 +526,7 @@ export function useTable(externalDialog=false) {
     return 'table' in online?submitTable(online,'cancel',{}):submit('cancel')
   }
   function retryRoom(){const room=online??tag;if(room)flagRoom(!rememberRoom(room))}
-  return {pos,live,local,mj,df,pk,billiards,createBilliards,submitBilliards,bowling,createBowling,submitBowling,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!bowling||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
+  return {pos,live,local,mj,df,pk,uno,createUno,submitUno,billiards,createBilliards,submitBilliards,bowling,createBowling,submitBowling,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!uno||!!bowling||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
     join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }
