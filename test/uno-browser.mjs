@@ -106,6 +106,7 @@ async function sharedCurtainAndViewports(){
   await p.locator('.uno-options button').filter({hasText:'3人'}).click()
   await button(p,'ゲーム開始').click()
   await p.clock.install()
+  await p.clock.pauseAt((await p.evaluate(()=>Date.now()))+1000)
   let sawCpu=false
   for(let step=0;step<12;step++){
     if(await p.locator('.uno-curtain').count()>0)await button(p,'手札を見る').click()
@@ -125,7 +126,6 @@ async function sharedCurtainAndViewports(){
     }else{
       await button(p,'山札から引く').click()
     }
-    await p.clock.runFor(50)
   }
   assert.equal(sawCpu,true,'shared 3p game must reach CPU turn')
   await p.close()
@@ -139,25 +139,54 @@ async function cpuFocusPauseAndRecord(){
   await modes(p).getByText('CPUと対戦',{exact:true}).click()
   await button(p,'ゲーム開始').click()
   await p.locator('.uno-table').waitFor()
-  // あなたの手番: 1手動かすとフォーカスは .uno-table 内に維持される（L-416）
+  await p.clock.pauseAt((await p.evaluate(()=>Date.now()))+1000)
+  // あなたの手番: CPU 手番になるまで進めてフォーカス維持と一時停止を確認（L-416 / L-580）
   const playable=p.locator('.uno-card-btn[data-playable=true]')
-  if(await playable.count()>0){
-    const first=playable.first()
-    await first.click()
-    if(await p.locator('.uno-colors').count()>0)await p.locator('.uno-colors button.uno-red').click()
-    else await p.locator('.uno-actions .primary').click()
-  }else{
-    await button(p,'山札から引く').click()
+  let cpuTurnReady=false
+  for(let k=0;k<12;k++){
+    if((await p.locator('.uno-status').innerText()).includes('CPU')){cpuTurnReady=true;break}
+    if(await playable.count()>0){
+      await playable.first().click()
+      if(await p.locator('.uno-colors').count()>0)await p.locator('.uno-colors button.uno-red').click()
+      else await p.locator('.uno-actions .primary').click()
+    }else if(await p.getByRole('button',{name:'パス（手札に残す）'}).count()>0){
+      await p.getByRole('button',{name:'パス（手札に残す）'}).click()
+    }else{
+      await button(p,'山札から引く').click()
+    }
+    if(k===0)assert.ok(await p.evaluate(()=>!!document.activeElement?.closest('.uno-dialog')),'focus stays in dialog')
+    if((await p.locator('.uno-status').innerText()).includes('CPU')){cpuTurnReady=true;break}
   }
-  assert.ok(await p.evaluate(()=>!!document.activeElement?.closest('.uno-dialog')),'focus stays in dialog')
+  assert.equal(cpuTurnReady,true,'must reach CPU turn before checking pause')
   // ダイアログ表示中は CPU タイマーが止まる（L-580）
   await p.locator('.uno-dialog .modal-head [aria-label="遊び方"]').click()
   const pausedStatus=await p.locator('.uno-status').innerText()
-  await p.clock.fastForward(2500)
+  assert.ok(pausedStatus.includes('CPU'),'must pause on CPU turn')
+  const pausedLog=await p.locator('.uno-log').innerText()
+  await p.clock.runFor(2500)
   assert.equal(await p.locator('.uno-status').innerText(),pausedStatus)
+  assert.equal(await p.locator('.uno-log').innerText(),pausedLog)
   await button(topDialog(p),'戻る').click()
-  // 閉じた後に時間を進めると CPU が進む
-  await p.clock.fastForward(1200)
+  // 400ms 経過時点でタブ非表示にすると停止し、復帰後は残り時間(450ms)で進む
+  await p.clock.runFor(400)
+  assert.equal(await p.locator('.uno-log').innerText(),pausedLog)
+  await p.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>true})
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await p.locator('.player-guard').waitFor()
+  await p.clock.runFor(2500)
+  assert.equal(await p.locator('.uno-status').textContent(),pausedStatus)
+  assert.equal(await p.locator('.uno-log').textContent(),pausedLog)
+  await p.evaluate(()=>{
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await p.locator('.player-guard').waitFor({state:'detached'})
+  await p.clock.runFor(250)
+  assert.equal(await p.locator('.uno-log').innerText(),pausedLog)
+  await p.clock.runFor(250)
+  await p.locator('.uno-log').getByText(/^CPU 1/).waitFor({timeout:3000})
   // 完走するまで進めて成績保存と決着後即退出（L-8562）を確認
   for(let i=0;i<220;i++){
     if(await p.locator('.uno-summary').count()>0)break
@@ -177,9 +206,10 @@ async function cpuFocusPauseAndRecord(){
         await p.getByRole('button',{name:'山札から引く'}).click()
       }
     }
-    await p.clock.fastForward(950)
+    await p.clock.runFor(950)
   }
   await p.locator('.uno-summary').waitFor()
+  await p.clock.resume()
   await p.getByText(/対戦成績を保存/).waitFor()
   const saved=await f.db.prepare("SELECT key FROM player_records WHERE key LIKE 'banbiyori-uno-v1-%'").all()
   assert.equal(saved.results.length,1)
