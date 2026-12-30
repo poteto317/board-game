@@ -1,0 +1,29 @@
+.shot-slider{display:grid;min-width:0;align-content:center;gap:1px;font-size:14px;font-weight:650}
+.shot-slider>span{display:flex;align-items:baseline;justify-content:space-between;line-height:1.25;white-space:nowrap}
+.shot-slider b{color:var(--shot-accent);font-variant-numeric:tabular-nums}
+.shot-slider input{
+  appearance:none;width:100%;height:28px;cursor:pointer;margin:0;padding:0;border:0;min-width:0;
+  --track:#ffffff38;
+  background:linear-gradient(to right,var(--track) var(--from),var(--shot-accent) var(--from) var(--to),var(--track) var(--to)) center/100% 6px no-repeat
+}
+.shot-slider input::-webkit-slider-thumb{
+  appearance:none;width:19px;height:19px;border-radius:50%;background:var(--shot-accent);border:3px solid #fff;box-shadow:0 2px 6px #0007
+}
+.shot-slider input::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--shot-accent);border:3px solid #fff}
+.shot-slider input:focus-visible{outline:2px solid white;outline-offset:1px;border-radius:5px}
+.shot-slider:has(input:disabled){opacity:.58}
+.shot-slider input:disabled{cursor:default}
+.shot-controls{
+  display:grid;align-items:center;flex:none;gap:clamp(12px,2vw,24px);padding:10px 16px;
+  background:#ffffff0b;border:1px solid #ffffff20;border-radius:18px;box-shadow:0 8px 24px #0002
+}
+.shot-controls button.primary,.shot-controls button.sub{margin:0;min-height:48px;gap:7px;padding:0 20px;border-radius:13px;white-space:nowrap}
+.shot-controls button.primary{background:var(--shot-accent);color:#101d26;font-weight:800;font-size:17px;box-shadow:inset 0 1px 0 #fff6,0 3px 10px #0003}
+.shot-controls button.primary:enabled:hover{filter:brightness(1.1)}
+.shot-controls button.primary:enabled:active{transform:translateY(1px)}
+.shot-controls button:focus-visible{outline:2px solid white;outline-offset:3px}
+@media(max-width:540px),(max-height:520px){
+  .shot-controls{padding:7px 10px;gap:10px;border-radius:14px}
+  .shot-controls button.primary,.shot-controls button.sub{min-height:44px;font-size:15px;padding:0 12px}
+  .shot-slider{font-size:13px}
+}

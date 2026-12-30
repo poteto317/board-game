@@ -32,6 +32,7 @@
 @import "./tag/online.css";
 @import "./speed/speed.css";
 @import "./memory/memory.css";
+@import "./shot.css";
 @import "./billiards/billiards.css";
 @import "./bowling/bowling.css";
 :root {
