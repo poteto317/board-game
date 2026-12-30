@@ -221,12 +221,7 @@ button.sp-card,.sp-pile button{touch-action:none;transition:transform .13s ease-
 @media(prefers-reduced-motion:reduce){
   .sp-field *,.sp-count b,.cover.speed svg{animation:none;transition:none}
 }
-.sp-seat-notice{
-  display:flex;flex:none;align-items:center;justify-content:center;gap:10px;padding:5px 10px;
-  background:#45341d;color:#ffe5a8;font-size:13px;line-height:1.4;text-align:left;text-wrap:balance
-}
-.sp-seat-notice button{flex:none;background:#ffe5a8;color:#302314;font-weight:700;border-radius:8px;padding:0 12px;min-height:36px}
-.sp-break .sp-seat-notice,.sp-result .sp-seat-notice{border-radius:10px}
+.sp-break .seat-notice,.sp-result .seat-notice{border-radius:10px}
 .sp-online .sp-format{display:flex;align-items:center;gap:6px;letter-spacing:.025em}
 .sp-online .sp-format i{display:block;width:7px;height:7px;border-radius:50%;background:#faca79}
 .sp-online .sp-format i.live{background:#76f6bb;box-shadow:0 0 10px #68f6bcaa}

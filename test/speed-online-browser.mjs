@@ -301,7 +301,7 @@ async function waitingTab(actor){
 
 async function seatSync(aa,bb){
   const a=await scene.device(aa),b=await scene.device(bb)
-  const notice=p=>p.locator('.sp-seat-notice')
+  const notice=p=>p.locator('.seat-notice')
   let conflicts=0
   for(const p of [a,b]){
     // Fail only the seat, leaving room reads and finished scores online.
@@ -318,7 +318,7 @@ async function seatSync(aa,bb){
     })
   }
   await a.evaluate(()=>document.addEventListener('click',e=>{
-    if(e.target.closest('.sp-seat-notice button'))window.seatRetry=true
+    if(e.target.closest('.seat-notice button'))window.seatRetry=true
   },true))
   async function retry(){
     await notice(a).getByText('再試行').click()
@@ -326,13 +326,13 @@ async function seatSync(aa,bb){
     await a.waitForFunction(()=>window.seatRetry)
   }
   await enter(a,b,false)
-  await notice(b).getByText(/別の画面/).waitFor()
+  await notice(b).getByText(/この部屋に戻れない/).waitFor()
   assert.equal(await notice(b).locator('button').count(),0)
   await screenshot(a,'seat-retry')
   await screenshot(b,'seat-conflict')
   await retry()
   await menu(b).click()
-  await b.locator('.sp-break .sp-seat-notice').waitFor()
+  await b.locator('.sp-break .seat-notice').waitFor()
   assert.doesNotMatch(await b.locator('.sp-break').innerText(),/ホームから試合に戻れます/)
   await button(b,'試合に戻る').click()
   await start(a,b)
@@ -343,7 +343,7 @@ async function seatSync(aa,bb){
   await a.evaluate(()=>{window.seatRetry=false})
   await button(a,'再戦する').click()
   await button(a,'再戦待ち').waitFor()
-  await end(a).locator('.sp-seat-notice').waitFor()
+  await end(a).locator('.seat-notice').waitFor()
   await retry()
   await end(a).getByText(/対戦成績に保存/).waitFor()
   await Promise.all([a.close(),b.close()])
