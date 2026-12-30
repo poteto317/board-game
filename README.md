@@ -31,7 +31,7 @@
 
 1. ホームの「鬼ごっこ」で「チュートリアル」から操作を確認できます。ひとりなら「CPUと対戦」を押し、キャラ、マップ、参加人数（自分を含めて2〜4人）、制限時間（30・60・90秒）、強さ（3段階）を選びます。初めてならキツネと「風の牧場」がおすすめです。
 2. 3秒のカウントダウンで最初の鬼を確認します。左のスティックかマップをドラッグして移動し、ダッシュを押し続けるとスタミナを使って速く走れます。PCでは矢印キーかWASD、ダッシュはShiftかスペースです。ダッシュをやめると回復します。急な角の手前で一度減速すると曲がりやすくなります。
-3. 鬼が相手に触れると鬼が交代します。交代直後の鬼は0.4秒足止めされ、交代から1.2秒間はタッチできません。前の鬼にタッチするにはいったん離れる必要があります。壁越しにはタッチできません。
+3. 鬼が相手に触れると鬼が交代します。交代直後の鬼は1秒足止めされ、交代から1.2秒間はタッチできません。前の鬼にタッチするにはいったん離れる必要があります。壁越しにはタッチできません。
 4. 落とし穴に入ると1.4秒、クモの巣にかかると0.9秒、移動やタッチができません。逃げる側は止まっている間も狙われます。星が消えたらそのまま抜け出せます。外へ出て再び踏むまで同じ罠は発動しません。
 
 | キャラ | 走り方 | 得意な場面 |
@@ -373,7 +373,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 
 1. npm ci で依存関係を導入します。
 2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦・分析・ヒントのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
-3. npm run build でWeb版を生成します。PC単体版は手順2の後で `node scripts/standalone.mjs` を実行し、`outputs/board-game-1-31-0.html` をブラウザで開きます。
+3. npm run build でWeb版を生成します。PC単体版は手順2の後で `node scripts/standalone.mjs` を実行し、`outputs/board-game-1-31-1.html` をブラウザで開きます。
 4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行し、続けて同じコマンドのファイルを drizzle/0001_lively_captain_flint.sql、drizzle/0002_superb_garia.sql、drizzle/0003_chemical_star_brand.sql、drizzle/0004_jigsaw_art.sql、drizzle/0005_jigsaw_cleanup.sql の順に替えて実行します。すでに適用したファイルは再実行しません。画像生成はビルド後に `node test/jigsaw-worker.mjs` で確認できます。このテストは一時DBと外部APIの模擬応答だけを使います。
 5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
