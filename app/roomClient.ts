@@ -2,12 +2,14 @@ import type {Snapshot} from '../lib/rooms'
 import type {PokerSnapshot} from '../lib/poker/room'
 import type {DaifugoSnapshot} from '../lib/daifugo/room'
 import type {MahjongSnapshot} from '../lib/mahjong/room'
+import type {SpeedSnapshot} from '../lib/speed/view'
 import type {TagSnapshot} from '../lib/tag/room'
 import type {HockeySnapshot} from '../lib/hockey/room'
 import {activeBook} from '../lib/player/book.ts'
 import {profileHeader} from '../lib/player/identity.ts'
 
-type State=Snapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot|TagSnapshot
+type State=Snapshot|PokerSnapshot|DaifugoSnapshot|MahjongSnapshot|HockeySnapshot|TagSnapshot|SpeedSnapshot
+export type LiveSpeed=SpeedSnapshot&{token:string}
 export type LiveTag=TagSnapshot&{token:string}
 export type Connection=State&{token:string}
 export type LiveHockey=HockeySnapshot&{token:string}
@@ -24,7 +26,7 @@ export async function request(op:string,ticket:string,fields:Record<string,unkno
     const headers=new Headers({'Content-Type':'application/json'})
     if(player)headers.set(profileHeader,player.state.profile.tag)
     const res=await fetch('/api/room',{method:'POST',cache:'no-store',signal:controller.signal,headers,
-      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1})})
+      body:JSON.stringify({...fields,op,token:player?undefined:ticket,edition:2,mj:1,df:1,pk:1,hk:1,tg:1,sp:1})})
     const data=await res.json() as State & {error:string;message:string}
     if(player&&[401,403].includes(res.status)&&['changed','signed_out','no_profile'].includes(data.error)){
       player.close()
