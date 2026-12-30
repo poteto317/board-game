@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {openBook,activeBook} from '../lib/player/book.ts'
-import {unoPrefix,isUnoResult,parseUno,validUnoEntry} from '../lib/uno/result.ts'
+import {validEntry} from '../lib/player/records.ts'
+import {guestRecordKey} from '../lib/player/guestCleanup.ts'
+import {unoPrefix,isUnoResult,parseUno} from '../lib/uno/result.ts'
 import {resultFor,saveUno,unoSaveStatus,readUno,unoSummary} from '../lib/uno/records.ts'
 import {deal,step,resignMatch} from '../lib/uno/game.ts'
 import {cardOf,deckSize} from '../lib/uno/cards.ts'
@@ -45,10 +47,14 @@ test('成績の9キー固定検証と整合性',()=>{
   assert.equal(isUnoResult({...sample,quit:true,mode:'cpu',place:null,result:'loss',score:0}),false)
   assert.equal(isUnoResult({...sample,quit:true,mode:'online',place:2,result:'loss',score:0}),false)
   assert.equal(isUnoResult({...sample,quit:true,mode:'online',place:null,result:'win',score:0}),false)
-  assert.equal(validUnoEntry({key:unoPrefix+idA,value:JSON.stringify(sample),revision:0}),true)
-  assert.equal(validUnoEntry({key:unoPrefix+idA,value:JSON.stringify(sample),revision:1}),false)
-  assert.equal(validUnoEntry({key:unoPrefix+idB,value:JSON.stringify(sample),revision:0}),false)
-  assert.equal(validUnoEntry({key:unoPrefix+idA,value:' '.repeat(513),revision:0}),false)
+  assert.equal(validEntry({key:unoPrefix+idA,value:JSON.stringify(sample),revision:0}),true)
+  assert.equal(validEntry({key:unoPrefix+idA,value:JSON.stringify(sample),revision:1}),false)
+  assert.equal(validEntry({key:unoPrefix+idB,value:JSON.stringify(sample),revision:0}),false)
+  assert.equal(validEntry({key:unoPrefix+idA,value:' '.repeat(513),revision:0}),false)
+  const seat={code:'123456',table:idA,game:{kind:'uno'},expires:Date.now()+60000}
+  assert.equal(validEntry({key:'banbiyori-seat-v1',value:JSON.stringify(seat),revision:0}),true)
+  assert.equal(validEntry({key:'banbiyori-seat-v1',value:JSON.stringify({...seat,extra:1}),revision:0}),false)
+  assert.equal(guestRecordKey(unoPrefix+idA),true)
   assert.equal(parseUno(JSON.stringify(sample))?.id,idA)
 })
 
