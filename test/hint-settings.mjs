@@ -52,7 +52,7 @@ async function settingsFlow(p){
   assert.equal(await p.evaluate(()=>localStorage.getItem('banbiyori-audio')),'on')
 }
 async function boards(p){
-  for(const name of ['オセロ','チェス','五目並べ','囲碁','将棋','麻雀']){
+  for(const name of ['リバーシ','チェス','五目並べ','囲碁','将棋','麻雀']){
     await begin(p,name)
     await none(p)
     assert.equal(await button(p,'ヒント').count(),0)
@@ -76,7 +76,7 @@ async function boards(p){
     await leave(p)
     console.log(name,'OFF → ON → advice → OFF')
   }
-  await tap(p,'オセロ')
+  await tap(p,'リバーシ')
   await p.locator('.coach-entry').click()
   await p.locator('.start-coach').click()
   await p.locator('.cell.enabled').first().click()
@@ -172,7 +172,7 @@ async function tabs(p){
       terminate(){window.terminated=true}
     }
   })
-  await begin(p,'オセロ')
+  await begin(p,'リバーシ')
   await tap(p,'ヒント')
   await p.waitForFunction(()=>!!window.delayed)
   await enable(false)

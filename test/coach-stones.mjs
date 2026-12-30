@@ -44,7 +44,7 @@ test('全5種・全強さで、着手者と選択方法に合う解説と盤上�
   }
 })
 
-test('オセロの囲んだ石、方向、角、パス、最終枚数',()=>{
+test('リバーシの囲んだ石、方向、角、パス、最終枚数',()=>{
   const p=initial('reversi')
   const first=lesson('reversi','first')
   assert.match(first,/1枚/)

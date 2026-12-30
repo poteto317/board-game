@@ -278,7 +278,7 @@ async function openLibrary(p){
   const shelf=p.locator('.drill-dialog.shelf')
   await shelf.waitFor()
   assert.equal(await button(shelf,'ポーカー').count(),1)
-  assert.equal(await button(shelf,'オセロ').count(),1)
+  assert.equal(await button(shelf,'リバーシ').count(),1)
   await tap(shelf,'ポーカー')
   return shelf
 }
@@ -309,7 +309,7 @@ async function samples(p){
   await answer('best')
   await tap(quiz,'まとめを見る')
   await tap(quiz,'練習を終える')
-  await tap(shelf,'オセロ')
+  await tap(shelf,'リバーシ')
   await pack.waitFor({state:'detached'})
   await tap(shelf,'閉じる')
   await p.locator('.game-card.poker').click()

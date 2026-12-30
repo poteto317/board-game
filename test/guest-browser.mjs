@@ -187,7 +187,7 @@ async function lateRoom(op){
   await (await reply).finished()
   await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
   assert.equal(new URL(p.url()).searchParams.has('room'),false)
-  await start(p,'オセロ')
+  await start(p,'リバーシ')
   await home(p)
   await tap(p,'戻る')
   await clean(p)
@@ -209,10 +209,10 @@ try{
   const saves=[]
   p.on('request',r=>{if(new URL(r.url()).pathname==='/api/player')saves.push('player')})
   await resultStudy(p)
-  for(const game of ['オセロ','五目並べ','チェス','囲碁','将棋','麻雀']){
+  for(const game of ['リバーシ','五目並べ','チェス','囲碁','将棋','麻雀']){
     await start(p,game)
     const mj=game==='麻雀'
-    if(game==='オセロ'){
+    if(game==='リバーシ'){
       await p.locator('.cell.enabled').first().click()
       await p.locator('.hint-button:enabled').waitFor()
     }
@@ -223,7 +223,7 @@ try{
     await tap(p,mj?'牌譜と分析':'棋譜再生')
     await p.locator('dialog[open]').waitFor()
     await close(p)
-    if(game==='オセロ'){
+    if(game==='リバーシ'){
       await p.locator('.review-button').click()
       await p.locator('dialog[open]').waitFor()
       await close(p)
