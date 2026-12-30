@@ -47,7 +47,8 @@ async function results(p,n){
   // The shared totals wait for asynchronous mahjong records as well.
   await tick(p,140)
   const games=p.locator('.result-game')
-  assert.equal(await games.count(),12)
+  assert.equal(await games.count(),13)
+  assert.equal(await p.locator('.result-game.memory').count(),1)
   assert.equal(await p.locator('.result-game.speed').count(),1)
   assert.equal(await p.locator('.result-game.tag').count(),1)
   assert.equal(await games.evaluateAll(b=>new Set(b.map(x=>x.offsetTop)).size),2)
