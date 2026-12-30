@@ -213,8 +213,28 @@ async function members(){
     assert.ok(await button(p,'再戦する').isDisabled())
     assert.equal(await p.locator('.sp-online [aria-label="対戦メニュー"]').count(),0)
   }
-  await button(a,'ホームに戻る').click()
-  await button(a,'結果に戻る').click()
+  // Hold an automatic save between pressing Home and releasing it.
+  // Its center must remain under the pointer even when Retry disappears.
+  await button(a,'再保存').waitFor()
+  const reject=options.rejectSave
+  let release
+  const hold=new Promise(resolve=>{release=resolve})
+  options.rejectSave=async()=>{await hold;return true}
+  try{
+    const home=button(a,'ホームに戻る')
+    const box=await home.boundingBox()
+    await screenshot(a,'save-failed')
+    await a.mouse.move(box.x+box.width/2,box.y+box.height/2)
+    await a.mouse.down()
+    await end(a).getByText('成績を保存中…',{exact:true}).waitFor({timeout:32000})
+    const now=await home.boundingBox()
+    await a.mouse.up()
+    assert.ok(Math.abs(now.y-box.y)<2,'Home stays under the pointer during automatic retry')
+    await button(a,'結果に戻る').click()
+  }finally{
+    options.rejectSave=reject
+    release()
+  }
   await a.evaluate(()=>document.addEventListener('click',e=>{
     if(e.target.closest('button')?.textContent==='再保存')window.speedRetry=true
   },true))
