@@ -55,3 +55,10 @@ export function marks(frame:number[],index:number):string[]{
     return pins?String(pins):'-'
   })
 }
+
+/** One-based position for the scorecard, including the tenth frame's bonus balls. */
+export function nextThrow(rolls:number[]){
+  const list=frames(rolls),last=list.at(-1)
+  if(last&&!frameDone(last,list.length-1))return {frame:list.length,ball:last.length+1}
+  return list.length===10?null:{frame:list.length+1,ball:1}
+}

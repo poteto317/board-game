@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {finished,frames,marks,total,totals} from '../lib/bowling/score.ts'
+import {nextThrow,finished,frames,marks,total,totals} from '../lib/bowling/score.ts'
 
 const all=(n,pins)=>Array(n).fill(pins)
 
@@ -40,4 +40,13 @@ test('score sheet symbols',()=>{
   assert.deepEqual(marks([10,9,1],9),['X','9','/'])
   assert.deepEqual(marks([9,1,10],9),['9','/','X'])
   assert.deepEqual(marks([10,0,10],9),['X','-','/'])
+})
+test('next throw follows frame boundaries and stops after the tenth',()=>{
+  const nine=all(18,0)
+  assert.deepEqual(nextThrow([]),{frame:1,ball:1})
+  assert.deepEqual(nextThrow([7]),{frame:1,ball:2})
+  assert.deepEqual(nextThrow([10]),{frame:2,ball:1})
+  assert.deepEqual(nextThrow([...nine,10]),{frame:10,ball:2})
+  for(const last of [[10,10],[8,2]])assert.deepEqual(nextThrow([...nine,...last]),{frame:10,ball:3})
+  for(const last of [[10,10,10],[8,2,9],[9,0]])assert.equal(nextThrow([...nine,...last]),null)
 })
