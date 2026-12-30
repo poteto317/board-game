@@ -154,7 +154,9 @@ async function members(){
   let code
   const options={
     rejectSave:p=>p.evaluate(()=>!window.speedRetry),
-    after(data){if(data.op==='read')code=data.code}
+    // Resuming an invitation claims the seat before the first timed read.
+    // The player may leave again before that poll ever runs.
+    after(data){if(data.op==='speed'&&data.move?.type==='take')code=data.code}
   }
   const old=await scene.device(aa),b=await scene.device(bb)
   let a=old
