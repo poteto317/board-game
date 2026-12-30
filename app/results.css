@@ -42,6 +42,8 @@ dialog.result-book{
 .result-modes button[aria-pressed=true]{background:#40395f;color:#f3eeff;box-shadow:inset 0 0 0 1px #bba2ff56}
 .result-modes button .bot{width:24px}
 .record-view .result-games{grid-template-columns:repeat(6,minmax(0,1fr))}
+.result-game.speed,.record-view.speed{--color:#74dfd2}
+.past-game.speed .past-info small{white-space:normal;line-height:1.6}
 .result-game.tag,.record-view.tag{--color:#8ee9c0}
 .past-game.tag .past-info small{white-space:normal;line-height:1.6}
 .result-games{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:18px 0}
