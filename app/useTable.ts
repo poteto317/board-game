@@ -379,9 +379,27 @@ export function useTable(externalDialog=false) {
     return run(async()=>{
       const id=epoch.current
       if(op==='rematch'&&isTableRoom(now))flagRoom(!keepTableSeat(now))
-      if(op==='next'&&'un' in now)flagRoom(!keepUnoSeat(now))
+      if(op==='next'&&'un' in now){
+        flagRoom(!keepUnoSeat(now))
+        let next:Connection
+        try{
+          next=await agreeNext(now,()=>epoch.current===id&&!suspended.current)
+        }catch(e){
+          // Definitive failures (400 invalid, !canRenewVote 409 conflict, etc.)
+          // never trigger verifyUno reconciliation; roll back keepUnoSeat now.
+          if(epoch.current===id&&now===previous.current&&!unoVotePending(now)&&e instanceof RoomError&&
+            !['network','unavailable','missing','denied','inviteGone','noRematch'].includes(e.code)){
+            flagRoom(!rejectUnoRematch(now))
+          }
+          throw e
+        }
+        if(epoch.current!==id)return
+        setPanel(null)
+        accept(next)
+        return
+      }
       if(op==='next'&&'pk' in now)keepPokerSeat(now)
-      const next=op==='next'&&('df' in now||'pk' in now||'un' in now)?
+      const next=op==='next'&&('df' in now||'pk' in now)?
         await agreeNext(now,()=>epoch.current===id&&!suspended.current):
         op==='cancel'&&now.invitation?
         await request('cancelInvite',now.token,{inviteId:now.invitation.id}):
