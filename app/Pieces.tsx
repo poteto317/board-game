@@ -2,6 +2,7 @@ import {PokerArt} from './poker/Art'
 import {CardArt} from './daifugo/Cards'
 import {MahjongArt} from './mahjong/Tile'
 import type {RoomKind} from '../lib/roomKinds'
+import {SpeedArt} from './speed/Art'
 import {TagArt} from './tag/Art'
 import {HockeyArt} from './hockey/Art'
 
@@ -25,6 +26,7 @@ export function Chessman({piece}:{piece:string}){
 }
 
 export function Art({kind}:{kind:RoomKind}) {
+  if(kind==='speed')return <SpeedArt/>
   if(kind==='tag')return <TagArt/>
   if(kind==='hockey')return <HockeyArt/>
   return <span className={'cover '+kind} aria-hidden="true">
