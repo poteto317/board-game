@@ -4,7 +4,7 @@ import {suspendedKey} from './suspended.ts'
 // some of the same names on the server and must never be passed here.
 export function guestRecordKey(key:string){
   return suspendedKey(key)||key==='banbiyori-seat-v1'||/^seat-\d{6}$/.test(key)||
-    /^banbiyori-(?:result|speed|tag|hockey|hk-film|drill(?:-stats|-seat)?)-v1-/.test(key)||
+    /^banbiyori-(?:result|memory|speed|tag|hockey|hk-film|drill(?:-stats|-seat)?)-v1-/.test(key)||
     key==='banbiyori-drill-daily-v1-last'||
     /^banbiyori-(?:tutorial|drill-daily)-v1-(?:reversi|chess|gomoku|go|shogi)$/.test(key)||
     /^banbiyori-mj-v1-(?:(?:shared|cpu|practice|coach|study|lessons)$|result-|seat-)/.test(key)
