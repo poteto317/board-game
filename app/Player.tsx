@@ -7,6 +7,8 @@ import {nameFor,nameHelp,tagText,type Player} from '../lib/player/identity'
 import {activeBook} from '../lib/player/book'
 import {PlayerError,changeName} from '../lib/player/client'
 import {PlayerLocked,usePlayer,usePlayerGate,useSessionGuard,beginExit,guestHome,logoutPath,loginPath} from './usePlayer'
+import {roomKinds} from '../lib/roomKinds'
+import {unoRecordHelpSuffix} from './uno/uiBridge'
 
 function Portrait({profile}:{profile?:Player}){
   return <span aria-hidden="true" className={'player-portrait'+(profile?' personal':'')}>
@@ -116,7 +118,7 @@ function SyncInfo(){
   </div>
 }
 
-const recordHelp='15種類の対戦ゲームの成績を保存します。UNOはCPU戦とオンライン対戦の勝敗・順位・獲得点を保存します。ボウリングはCPU戦とオンライン対戦の勝敗と得点を保存します。ビリヤードはCPU戦とオンライン対戦の勝敗と落とした球の数を保存します。神経衰弱はCPU戦とオンライン対戦の勝敗と獲得した組数を保存します。スピードはCPU戦とオンライン対戦の勝敗と残り枚数を保存します。鬼ごっこは勝敗、キャラ、マップ、人数とタッチ数を保存します。エアホッケーは最後まで遊んだCPU戦とオンライン対戦の得点とリプレイを保存します。'
+const recordHelp=`${roomKinds.length}種類の対戦ゲームの成績を保存します。${unoRecordHelpSuffix}ボウリングはCPU戦とオンライン対戦の勝敗と得点を保存します。ビリヤードはCPU戦とオンライン対戦の勝敗と落とした球の数を保存します。神経衰弱はCPU戦とオンライン対戦の勝敗と獲得した組数を保存します。スピードはCPU戦とオンライン対戦の勝敗と残り枚数を保存します。鬼ごっこは勝敗、キャラ、マップ、人数とタッチ数を保存します。エアホッケーは最後まで遊んだCPU戦とオンライン対戦の得点とリプレイを保存します。`
 
 export function PlayerDialog({close}:{close:()=>void}){
   const player=usePlayer()

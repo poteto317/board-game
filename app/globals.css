@@ -34,7 +34,6 @@
 @import "./memory/memory.css";
 @import "./billiards/billiards.css";
 @import "./bowling/bowling.css";
-@import "./uno/uno.css";
 :root {
   color-scheme:dark;
   --sky:#141522;

@@ -1,10 +1,13 @@
 import {suspendedKey} from './suspended.ts'
+import {unoGuestKeyPattern} from '../uno/clientBridge.ts'
+
+const gameRecordKey=new RegExp('^banbiyori-(?:result|bowling|billiards|'+unoGuestKeyPattern+'memory|speed|tag|hockey|hk-film|drill(?:-stats|-seat)?)-v1-')
 
 // This list refers exclusively to keys on the device. Account books use
 // some of the same names on the server and must never be passed here.
 export function guestRecordKey(key:string){
   return suspendedKey(key)||key==='banbiyori-seat-v1'||/^seat-\d{6}$/.test(key)||
-    /^banbiyori-(?:result|bowling|billiards|uno|memory|speed|tag|hockey|hk-film|drill(?:-stats|-seat)?)-v1-/.test(key)||
+    gameRecordKey.test(key)||
     key==='banbiyori-drill-daily-v1-last'||
     /^banbiyori-(?:tutorial|drill-daily)-v1-(?:reversi|chess|gomoku|go|shogi)$/.test(key)||
     /^banbiyori-mj-v1-(?:(?:shared|cpu|practice|coach|study|lessons)$|result-|seat-)/.test(key)

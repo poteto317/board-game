@@ -7,7 +7,7 @@ import {MahjongLesson} from './mahjong/Lessons'
 import {allCourses as courses} from '../lib/tutorial/courses'
 import {firstOpen,toSummary} from '../lib/tutorial/progress'
 import {completeLesson,progressConflict,readDone} from '../lib/tutorial/storage'
-import {UnoArt} from './uno/Art'
+import {UnoTutorialCourse} from './uno/uiBridge'
 import {BowlingArt} from './bowling/Art'
 import {BilliardsArt} from './billiards/Art'
 import {MemoryArt} from './memory/Art'
@@ -51,11 +51,7 @@ function Courses({all,choose,hockey,tag,speed,memory,billiards,bowling,uno}:{all
       </span>
       <ChevronRight size={20}/>
     </button>)}
-    <button data-course="uno" className="tutorial-course uno" onClick={uno}>
-      <UnoArt/>
-      <span className="tutorial-course-label"><b>UNO</b><small>色と数字・ワイルド・UNO宣言</small></span>
-      <ChevronRight size={20}/>
-    </button>
+    <UnoTutorialCourse open={uno}/>
     <button data-course="bowling" className="tutorial-course bowling" onClick={bowling}>
       <BowlingArt/>
       <span className="tutorial-course-label"><b>ボウリング</b><small>ねらう・曲げる・投げる</small></span>

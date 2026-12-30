@@ -2,6 +2,7 @@ import {useState,type ReactNode} from 'react'
 import {Bell,Check,LoaderCircle,RefreshCw,Send,UserMinus,UserPlus,UsersRound} from 'lucide-react'
 import type {Contact,FriendAction,FriendRoomAction} from '../lib/friends/types'
 import type {RoomKind} from '../lib/roomKinds'
+import {isUnoGameKind} from '../lib/uno/clientBridge'
 import {AddFriend,InviteGame,MyNumber,Person,gameLabel,type Props} from './FriendControls'
 import {Modal} from './Modal'
 import {SignIn} from './Player'
@@ -110,7 +111,7 @@ export function FriendDialog({t,friends:f}:Props){
   }
   async function choose(kind:RoomKind,format?:import('../lib/mahjong/model').Format,options?:import('../lib/daifugo/room').Options|import('../lib/poker/room').Options|import('../lib/uno/room').Options){
     if(!current||f.busy)return
-    await t.invite(current.id,kind,kind==='uno'||kind==='daifugo'||kind==='poker'?options:kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
+    await t.invite(current.id,kind,isUnoGameKind(kind)||kind==='daifugo'||kind==='poker'?options:kind==='mahjong'?{people:2,level:'normal',format:format??'single'}:undefined)
     void f.refresh()
   }
   return <Modal className="friends-dialog" title={title} key={view.page} close={close} icon={view.page==='notifications'?<Bell size={22}/>:<UsersRound size={23}/>}

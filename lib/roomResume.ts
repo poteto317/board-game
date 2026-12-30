@@ -1,9 +1,8 @@
-import type {RoomKind} from './roomKinds.ts'
+import {isEnabledRoomKind,type RoomKind} from './roomKinds.ts'
 import type {MemorySnapshot} from './memory/room.ts'
 import type {BilliardsSnapshot} from './billiards/room.ts'
 import type {UnoSnapshot} from './uno/room.ts'
-import {saveUno} from './uno/records.ts'
-import {unoPrefix} from './uno/result.ts'
+import {saveUno,unoEnabledFlag,unoPrefix,unoRoomIsUno} from './uno/clientBridge.ts'
 import type {BowlingSnapshot} from './bowling/room.ts'
 import {resultFor as bowlingResult,saveBowling} from './bowling/records.ts'
 import {bowlingPrefix} from './bowling/result.ts'
@@ -92,6 +91,7 @@ export function updateSpeedSeat(previous:SpeedSeat,room:SpeedSeat){
 
 export function loadRoom(){
   const resume=lastRoom()
+  if(resume&&!isEnabledRoomKind(resume.game.kind))return {resume:null}
   if(resume&&!(resume.expires>Date.now())){
     clearRoom(resume)
     return {resume:null}
@@ -102,7 +102,7 @@ export function loadRoom(){
 // React only needs the label and deadline. Re-read the current ticket on use.
 export type RoomSummary=Omit<Resume,'token'>
 export function roomSummary(room=loadRoom().resume):RoomSummary|null{
-  if(!room)return null
+  if(!room||!isEnabledRoomKind(room.game.kind))return null
   const {code,game,expires,inviteId,table}=room
   return {code,game,expires,...(inviteId?{inviteId}:{}),...(table?{table}:{})}
 }
@@ -205,9 +205,10 @@ export function hockeyVotePending(room:Live){
   return 'hk' in room&&room.status==='over'&&room.votes.includes(room.seat)
 }
 export function unoVotePending(room:Live){
-  return 'un' in room&&!!room.game.outcome&&!room.record?.quit&&room.votes.includes(room.seat)
+  return unoRoomIsUno(room)&&!!room.game.outcome&&!room.record?.quit&&room.votes.includes(room.seat)
 }
 export function keepUnoSeat(room:UnoSnapshot&{token:string}){
+  if(!unoEnabledFlag)return false
   if(activeBook()){
     cancelTableRelease()
     return room.game.outcome&&!room.record?.quit?keepSeat(room):true
@@ -216,6 +217,7 @@ export function keepUnoSeat(room:UnoSnapshot&{token:string}){
   return true
 }
 export function rejectUnoRematch(room:UnoSnapshot&{token:string}){
+  if(!unoEnabledFlag)return false
   cancelTableRelease()
   const book=activeBook()
   if(book){
@@ -268,6 +270,7 @@ function keepSeat(room:Live){
   return true
 }
 export function rememberRoom(room:Live){
+  if(!isEnabledRoomKind(room.game.kind))return false
   // Pending invitations can be reopened in Friends. Keep the previous game
   // and any outstanding release of its seat after the score is saved.
   if('invitation' in room&&room.invitation&&!room.paired)return true
@@ -277,7 +280,7 @@ export function rememberRoom(room:Live){
     cancelTableRelease()
     if(room.game.outcome)return rememberTableFinish(room)
   }
-  if('un' in room)return rememberUnoFinish(room)
+  if(unoRoomIsUno(room))return rememberUnoFinish(room)
   if('sp' in room&&room.game.outcome){
     if(activeBook()){
       if(!room.board||!room.finished)return false
