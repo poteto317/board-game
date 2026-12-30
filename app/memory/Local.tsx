@@ -1,23 +1,10 @@
 import {useState} from 'react'
 import {levelNames} from '../../lib/cpu/level'
 import {winners} from '../../lib/memory/game'
-import {memoryPrefix} from '../../lib/memory/result'
-import {saveMemory,type MemoryResult} from '../../lib/memory/records'
-import {activeBook} from '../../lib/player/book'
 import type {GameSound} from '../hockey/useRink'
-import {usePlayer} from '../usePlayer'
 import {Arena,Summary,type Overlay} from './Arena'
+import {RecordStatus} from './RecordStatus'
 import {useLocal,type Options} from './useLocal'
-
-function RecordStatus({row}:{row:MemoryResult}){
-  const player=usePlayer()
-  const book=activeBook(),key=memoryPrefix+row.id
-  if(!book||book.hasConflict(key))return <p role="alert">対戦成績を保存できませんでした。</p>
-  if(!book.read(key)||player?.sync==='retry'&&book.changed(key))return <p role="alert">対戦成績を保存できませんでした。
-    <button className="link" onClick={()=>{if(saveMemory(row))void book.flush()}}>再試行</button>
-  </p>
-  return <p role="status">{book.changed(key)?'対戦成績を保存中…':'対戦成績を保存しました'}</p>
-}
 
 type Props={options:Options;blocked:boolean;sound:GameSound;home:()=>void;again:()=>void;menu:()=>void}
 export function Local({options,blocked,sound,home,again,menu}:Props){

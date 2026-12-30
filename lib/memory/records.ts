@@ -12,12 +12,21 @@ export function resultFor(board:Board,seat:Side,level:MemoryResult['level'],fini
     result:winner===null?'draw':winner===seat?'win':'loss'}
 }
 
-export function saveMemory(row:MemoryResult){
+export function memorySaveStatus(row:MemoryResult){
   const book=activeBook(),key=memoryPrefix+row.id
-  if(!book||!isMemoryResult(row)||book.hasConflict(key))return false
-  if(book.read(key)===null)return book.write(key,JSON.stringify(row))
-  const current=parseMemory(book.read(key))
-  return !!current&&Object.entries(row).every(([k,v])=>current[k as keyof MemoryResult]===v)
+  if(!book||!isMemoryResult(row)||book.hasConflict(key))return 'conflict'
+  const raw=book.read(key)
+  if(raw===null)return 'missing'
+  const current=parseMemory(raw)
+  if(!current||Object.entries(row).some(([k,v])=>current[k as keyof MemoryResult]!==v))return 'conflict'
+  if(!book.changed(key))return 'saved'
+  return book.state.sync==='retry'?'retry':'saving'
+}
+
+export function saveMemory(row:MemoryResult){
+  const status=memorySaveStatus(row)
+  if(status==='missing')return !!activeBook()?.write(memoryPrefix+row.id,JSON.stringify(row))
+  return status!=='conflict'
 }
 
 export function readMemory(mode?:Mode){

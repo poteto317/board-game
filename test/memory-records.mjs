@@ -4,7 +4,7 @@ import {validEntry} from '../lib/player/records.ts'
 import {openBook,activeBook} from '../lib/player/book.ts'
 import {guestRecordKey} from '../lib/player/guestCleanup.ts'
 import {clearGuestSeats,loadRoom,rememberRoom,keepMemorySeat,seatKey,watchSeatRemoval} from '../lib/roomResume.ts'
-import {readMemory,resultFor,saveMemory,memorySummary} from '../lib/memory/records.ts'
+import {readMemory,resultFor,saveMemory,memorySaveStatus,memorySummary} from '../lib/memory/records.ts'
 import {memoryPrefix,isMemoryResult} from '../lib/memory/result.ts'
 import {storage} from './room-db.mjs'
 import {playerApi} from '../lib/player/api.ts'
@@ -73,6 +73,10 @@ test('signed seats omit credentials and retries cannot duplicate or overwrite sc
   const book=activeBook()
   try{
     assert.ok(saveMemory(loss)&&saveMemory(loss)&&saveMemory(draw))
+    assert.equal(memorySaveStatus(win),'saved')
+    assert.equal(memorySaveStatus(loss),'saving')
+    assert.equal(memorySaveStatus({...win,pairs:4,rival:2}),'conflict')
+    assert.equal(memorySaveStatus(row),'missing')
     assert.equal(saveMemory({...loss,pairs:3,rival:23}),false)
     assert.deepEqual(readMemory('cpu'),[draw,loss,win])
     assert.deepEqual(memorySummary(readMemory()),{played:3,wins:1,losses:1,draws:1,rate:0.5})
@@ -81,6 +85,7 @@ test('signed seats omit credentials and retries cannot duplicate or overwrite sc
     assert.equal(memorySummary(readMemory(),'hard').rate,0)
     assert.ok(rememberRoom(room))
     await book.flush()
+    assert.equal(memorySaveStatus(loss),'saved')
     const {resume}=loadRoom()
     assert.ok(!resume.token)
     const valid=data=>validEntry({key:seatKey,revision:0,value:JSON.stringify(data)})

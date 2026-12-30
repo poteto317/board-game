@@ -90,25 +90,31 @@ async function guests(){
   console.log('guest code, resume, resign OK')
 }
 
-async function seatConflict(actor){
-  // The first write commits but loses its response. The join changes the
-  // expiry before the retry, so the new value conflicts at the old revision.
+async function seatConflict(actor,loseReply){
+  // Either the first answer is lost or a second screen updates the saved
+  // seat. In both cases the join changes the expiry at an old revision.
   const release=gate()
-  let first=true
+  let first=true,seatRejected=false
   const a=await f.device(actor,390,844,{async after(data,res){
     if(first&&data.op==='save'&&data.entries.some(e=>e.key==='banbiyori-seat-v1'&&e.value)){
       first=false
       assert.equal(res.status,200)
+      if(!loseReply){
+        await f.db.prepare('UPDATE player_records SET revision=revision+1 WHERE owner=? AND key=?')
+          .bind(actor.owner,'banbiyori-seat-v1').run()
+        return
+      }
       await release.promise
       return 'drop'
     }
+    if(data.op==='save'&&data.entries.some(e=>e.key==='banbiyori-seat-v1')&&res.status===409)seatRejected=true
   }})
   const b=await f.device()
   try{
     await numbered(a,b)
-    const conflict=a.waitForResponse(r=>r.url().endsWith('/api/player')&&r.status()===409)
     release.resolve()
-    await conflict
+    await a.locator('.mm-game').getByText(/この部屋に戻れない/).waitFor()
+    assert.ok(seatRejected)
     await close(a)
     const confirm=a.getByRole('dialog',{name:'ホームに戻りますか？'})
     assert.doesNotMatch(await confirm.innerText(),/ホームから.*戻れます/)
@@ -117,7 +123,20 @@ async function seatConflict(actor){
     await a.locator('.mm-game').getByText(/この部屋に戻れない/).waitFor()
     await card(a,0).click()
     await faces(b,1)
-    console.log('seat conflict warns before exit without blocking play')
+    await button(b,'投了').click()
+    await button(b,'投了する').click()
+    await a.locator('.mm-summary').getByText('対戦成績を保存しました').waitFor()
+    const arena=a.locator('.mm-game')
+    assert.doesNotMatch(await arena.innerText(),/保存できませんでした|再試行/)
+    await arena.getByText(/復帰先/).waitFor()
+    await a.route('**/api/room',route=>route.request().postDataJSON().op==='rematch'
+      ?route.fulfill({status:409,json:{error:'noRematch',message:'再戦できません。'}})
+      :route.fallback())
+    await button(a,'もう一度').click()
+    await arena.getByText('再戦できません。').waitFor()
+    await arena.getByText('対戦成績を保存しました').waitFor()
+    assert.equal(await arena.getByText(/復帰先/).count(),1)
+    console.log('seat conflict, saved score and replay refusal stay independent')
   }finally{release.resolve();await a.close();await b.close()}
 }
 
@@ -270,5 +289,6 @@ try{
   await guests()
   const [a,b]=await f.friends()
   await members(a,b)
-  await seatConflict(a)
+  await seatConflict(a,true)
+  await seatConflict(b,false)
 }finally{clearTimeout(deadline);await f.close()}
