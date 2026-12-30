@@ -1,21 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {isUnconfirmedUnoResolved,pollDelayFor} from '../app/roomPoll.ts'
+import {pollDelayFor} from '../app/roomPoll.ts'
+import {unoPollResolved} from '../lib/uno/clientBridge.ts'
 import {nextTimerState,remainingAfterPause} from '../app/uno/usePausedTimer.ts'
 import {resultFor,unoSummary} from '../lib/uno/result.ts'
 import {deal,step} from '../lib/uno/game.ts'
 
-test('isUnconfirmedUnoResolvedは最小型table/version/round/plyの前進条件で解除判定する',()=>{
+test('unoPollResolvedは最小型table/version/round/plyの前進条件で解除判定する',()=>{
   const u={version:5,table:'t1',round:2,ply:10}
-  assert.equal(isUnconfirmedUnoResolved(null,{un:1,table:'t1',version:5,round:2,view:{ply:10}},false),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:10}},true),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{mm:1,table:'t1',version:6,round:2,view:{ply:10}},false),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t2',version:6,round:2,view:{ply:10}},false),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t1',version:4,round:2,view:{ply:10}},false),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:9}},false),false)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:10}},false),true)
-  assert.equal(isUnconfirmedUnoResolved(u,{un:1,table:'t1',version:6,round:3,view:{ply:0}},false),true)
+  assert.equal(unoPollResolved(null,{un:1,table:'t1',version:5,round:2,view:{ply:10}},false),false)
+  assert.equal(unoPollResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:10}},true),false)
+  assert.equal(unoPollResolved(u,{mm:1,table:'t1',version:6,round:2,view:{ply:10}},false),false)
+  assert.equal(unoPollResolved(u,{un:1,table:'t2',version:6,round:2,view:{ply:10}},false),false)
+  assert.equal(unoPollResolved(u,{un:1,table:'t1',version:4,round:2,view:{ply:10}},false),false)
+  assert.equal(unoPollResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:9}},false),false)
+  assert.equal(unoPollResolved(u,{un:1,table:'t1',version:5,round:2,view:{ply:10}},false),true)
+  assert.equal(unoPollResolved(u,{un:1,table:'t1',version:6,round:3,view:{ply:0}},false),true)
 })
 
 test('pollDelayForは失敗バックオフ・種別・手番に応じた間隔を返す',()=>{

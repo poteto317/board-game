@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {fixture,button,wk} from './speed-browser-tools.mjs'
 
-const f=await fixture()
+const f=await fixture({includeUno:true})
 const card=p=>p.locator('.game-card.uno')
 const modes=p=>p.locator('.modes.uno')
 const capture=async(p,name)=>{

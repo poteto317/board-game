@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${BANBIYORI_ENABLE_UNO:-}" == "1" ]]; then
+  echo "BANBIYORI_ENABLE_UNO=1 is forbidden for public builds." >&2
+  exit 1
+fi
+unset BANBIYORI_ENABLE_UNO
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if [[ "${SITES_ENV_READY:-}" != "1" ]]; then

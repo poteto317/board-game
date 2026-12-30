@@ -287,7 +287,7 @@ async function members(aa,bb){
       await p.locator('.past-game.memory').first().waitFor()
       assert.equal(await p.locator('.past-game.memory').count(),2)
       assert.match(await p.locator('.result-scope span').innerText(),/2試合/)
-      assert.equal(await p.locator('.result-games button').count(),16)
+      assert.equal(await p.locator('.result-games button').count(),15)
       assert.equal(await p.locator('.result-games button').evaluateAll(els=>new Set(els.map(e=>e.offsetTop)).size),2)
       await capture(p,p===a?'results-phone':'results-pc')
       await p.close()

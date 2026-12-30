@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {fixture,button,wk} from './speed-browser-tools.mjs'
 
-const f=await fixture()
+const f=await fixture({includeUno:true})
 const capture=async(p,name)=>{
   if(!process.argv.includes('capture'))return
   await mkdir('work/uno-qa',{recursive:true})
