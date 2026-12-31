@@ -338,3 +338,51 @@ test('the shipped levels and score sheet are regenerated from the confirmed tour
   assert.throws(()=>publication({...data,edges:data.edges.slice(1)},direct))
   assert.throws(()=>publication(data,{...direct,order:direct.order.toReversed()}))
 })
+
+// The timed set is an independent example on one device. Its moves can
+// be checked against the ordinary rules without relying on a clock speed.
+test('timed comparisons cover both seats and finish legally for all three upper opponents',async()=>{
+  const {initial,legal,play}=await import('../lib/game.ts')
+  const {publishedOrder}=await import('../scripts/reversi/publication.mjs')
+  const read=file=>JSON.parse(readFileSync(new URL('../scripts/reversi/results/'+file+'.json',import.meta.url)))
+  const {round,games:rows}=read('clock-games')
+  const reversiOrder=publishedOrder(read('evidence'),round)
+  assert.equal(rows.length,48)
+  assert.equal(reversiOrder[69],'hard')
+  const seen=new Set()
+  for(const {level,id,seat,n,key,moves,elapsed,score} of rows){
+    assert.ok([71,85,100].includes(level)&&[0,1].includes(seat))
+    assert.ok(Number.isInteger(n)&&n>=0&&n<8)
+    assert.equal(id,reversiOrder[level-1])
+    assert.equal(key,'reversi-52-v2/live/'+id+'/hard')
+    seen.add([level,n,seat].join('/'))
+    let pos=initial('reversi')
+    const count=[0,0]
+    for(const to of moves){
+      assert.ok(!pos.outcome&&legal(pos).includes(to))
+      count[pos.turn===seat?0:1]++
+      pos=play(pos,{to})
+    }
+    assert.ok(pos.outcome)
+    assert.equal(score,pos.outcome.winner===null?.5:Number(pos.outcome.winner===seat))
+    assert.deepEqual(elapsed.map(times=>times.length),count)
+    assert.ok(elapsed.flat().every(t=>Number.isFinite(t)&&t>=0))
+  }
+  assert.equal(seen.size,48)
+})
+
+test('timed records belong to their release, even if a later Lv.85 chooses a different policy',async()=>{
+  const {publishedOrder}=await import('../scripts/reversi/publication.mjs')
+  const read=file=>JSON.parse(readFileSync(new URL('../scripts/reversi/results/'+file+'.json',import.meta.url)))
+  const {round,games}=read('clock-games')
+  const data=read('evidence')
+  assert.equal(round,3)
+  const original=publishedOrder(data,round)
+  const id=games.find(g=>g.level===85).id
+  const next={plan:{round:4,order:original.with(84,'v2-21953'),previous:[...data.plan.previous.slice(0,2),original]},
+    releasedRounds:[2,3]}
+  assert.equal(publishedOrder(next,round)[84],id)
+  assert.notEqual(publishedOrder(next,4)[84],id)
+  assert.throws(()=>publishedOrder(next,1),/unpublished/i)
+  assert.throws(()=>publishedOrder(next,5),/unpublished/i)
+})
