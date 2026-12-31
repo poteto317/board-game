@@ -4,25 +4,30 @@
 .modes.memory.billiards .mode-list>button:first-child{background:linear-gradient(108deg,#1f6b4a,#24493c);box-shadow:inset 0 0 0 1px #8fe3b450}
 .modes.billiards .mm-note,.modes.billiards .solo-setup small{color:#cfe6da}
 
+/* Pool hall */
 dialog.mm-game.bl-game{
-  background:radial-gradient(ellipse at 50% 43%,#1c473b,#0c211c 65%,#071612);
-  --mm-gold:#ffdc94;--mm-ink:#bfe8d3;--shot-accent:#83edc4
+  background:radial-gradient(ellipse at 50% 43%,#1c473e 3%,#0b2826 56%,#061414 94%);
+  --mm-gold:#ffdc9a;--mm-ink:#ceecdd;--shot-accent:#93f4cb;--shot-glow:#46f5be80
 }
-.bl-game>.modal-panel:before{display:none}
-.bl-game .modal-head{background:#0b1e19}
+.bl-game .modal-head{background:linear-gradient(100deg,#102c26,#091915);border-color:#d5b98240}
+.bl-game>.modal-panel:before{
+  display:block;opacity:.38;
+  background:repeating-linear-gradient(45deg,transparent 0 26px,#76c9af0e 27px 28px),repeating-linear-gradient(-45deg,transparent 0 26px,#76c9af0e 27px 28px)
+}
 .bl-play{display:flex;flex:1;flex-direction:column;min-height:0;gap:6px;padding:clamp(6px,1.5dvh,18px) clamp(8px,2vw,30px)}
-.bl-play .mm-score>span{background:#17362e;border-color:#91dfc433;color:#daeee8;padding:7px 18px;gap:10px}
+.bl-play .mm-score>span{background:#0c2321c9;box-shadow:inset 0 1px 0 #a8ebc01c;border-radius:10px;border-color:#91dfc433;color:#daeee8;padding:7px 18px;gap:10px}
 .bl-play .mm-score>span.current{background:#24473a;color:#ffe5a7}
 .bl-play .mm-score small{font-size:.8em;color:#cfe6da}
 .bl-play .mm-score strong{padding:2px 6px;background:var(--mm-gold);color:#302715;border-radius:5px;font-size:12px}
 .bl-play .mm-status{min-height:28px;font-size:clamp(13px,1.3vw,17px);color:#dcf7ee;align-self:stretch}
-.bl-space{flex:1;min-height:0;position:relative}
-.bl-table{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+.bl-space{flex:1;min-height:0;position:relative;filter:drop-shadow(0 10px 11px #0007)}
+.bl-table{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .bl-table.active{touch-action:none;cursor:crosshair}
-.bl-table:focus-visible{outline:3px solid #fff49f;outline-offset:-3px}
-.bl-guide{stroke:#fff;stroke-width:3;fill:#ffffff23;pointer-events:none}
-.bl-guide path{stroke-dasharray:9 10;stroke-linecap:round}
-.bl-controls{align-self:center;width:min(100%,680px);grid-template-columns:1fr 26%}
+.bl-table:focus{outline:none}
+.bl-table:focus-visible .bl-focus{stroke:#ffe2a6;stroke-width:3;vector-effect:non-scaling-stroke}
+.bl-guide{stroke:#edfffb;stroke-width:2.7;fill:#ffffff22;pointer-events:none}
+.bl-guide path{stroke-dasharray:5 10;stroke-linecap:round}
+.bl-controls{align-self:center;width:min(100%,750px);grid-template-columns:1fr 26%;background:linear-gradient(170deg,#163e36,#0b211e);border-color:#a8e5c73b}
 .bl-controls:has(.sub){grid-template-columns:auto 1fr 24%}
 .bl-controls .sub{background:#ffffff12;color:#fff}
 .bl-controls button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--mm-gold)}
@@ -30,7 +35,7 @@ dialog.mm-game.bl-game{
   .bl-play .mm-score.count-2>span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px;padding:4px 8px;flex:1}
   .bl-play .mm-score.count-2 small{grid-column:1/-1;margin:0;font-size:11px}
   .bl-play .mm-score strong{font-size:10px}
-  .bl-play .mm-score.count-1>span{padding:6px 10px;gap:5px}
+  .bl-play .mm-score.count-1>span{gap:5px}
   .bl-play .mm-status{min-height:20px;padding:0}
 }
 @media(max-width:540px){
@@ -39,7 +44,7 @@ dialog.mm-game.bl-game{
   .bl-controls .sub svg{display:none}
   .bl-controls:has(.sub) button{padding-inline:8px;font-size:13px}
 }
-@media(max-height:460px) and (orientation:landscape){
+@media(max-height:460px) and (orientation:landscape) and (min-width:410px),(max-height:430px) and (orientation:portrait){
   .bl-play{display:grid;grid-template-columns:clamp(150px,26%,220px) 1fr;grid-template-rows:auto 1fr auto;gap:4px 10px;padding:5px 10px}
   .bl-space{grid-column:2;grid-row:1/4}
   .bl-play .mm-score{flex-direction:column;gap:4px}
@@ -49,3 +54,49 @@ dialog.mm-game.bl-game{
   .bl-controls:has(.sub) button{min-height:34px}
 }
 @media(prefers-reduced-motion:reduce){.cover.billiards>svg{transition:none}}
+
+.bl-play .mm-score{column-gap:clamp(7px,1.4vw,22px)}
+.bl-play .mm-score.count-1>span{background:transparent;border:none;box-shadow:none;padding:3px 2px;color:#b8d4ce}
+.bl-play .mm-score.count-1>span:first-child{padding-right:clamp(7px,1.4vw,22px);border-right:1px solid #d7ffea42;border-radius:0}
+.bl-play .mm-score.count-1 .mm-left{color:var(--mm-gold)}
+.bl-remaining{width:clamp(176px,30vw,412px);min-width:0;flex-shrink:1;padding:2px 6px;background:#041918;border:1px solid #81ccaf40;border-radius:99px}
+.count-2 .bl-remaining{width:clamp(96px,12vw,174px)}
+.bl-play .mm-status.ready{color:var(--shot-accent)}
+.bl-guide line{stroke:#ffe598;stroke-width:4;stroke-linecap:round}
+.bl-table.armed .bl-guide path{stroke:#fff1b4;stroke-width:3.7}
+.bl-controls button.primary{background:linear-gradient(105deg,#aaf4c9,#62dbbb)}
+@media(min-width:651px) and (min-height:461px){
+  .bl-play .mm-score{min-height:37px}
+  .bl-play .mm-score.count-2>span{gap:9px;padding:6px 14px}
+  .bl-play .mm-score.count-2>span>span{max-width:9em}
+}
+@media(max-width:700px),(max-height:460px){
+  .bl-play .mm-score.count-2 .bl-remaining{display:none}
+}
+@media(max-width:540px){
+  .bl-play{padding:7px 8px}
+  .bl-play .mm-score.count-1{width:100%;gap:7px}
+  .bl-play .mm-score.count-1>span{gap:4px}
+  .bl-play .mm-score.count-1 b{font-size:1.25em}
+  .bl-remaining{flex:1;max-width:245px;padding:2px 3px}
+}
+@media(max-width:359px),(max-height:460px){
+  .bl-play .mm-score .bl-remaining{display:none}
+}
+@media(max-height:460px) and (orientation:landscape) and (min-width:410px),(max-height:430px) and (orientation:portrait){
+  .bl-play .mm-score.count-1>span:first-child{border:0;padding-right:2px}
+  .bl-play .mm-score.count-1{gap:1px}
+  .bl-play .mm-score.count-1>span{padding-block:1px}
+}
+/* In a nearly square landscape window the table needs the full width. */
+@media(max-width:409px) and (orientation:landscape){
+  .bl-play{gap:3px;padding-block:4px}
+  .bl-play .mm-score{flex-direction:row;justify-content:center}
+  .bl-play .mm-score>span{width:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bl-table .bl-direction{animation:bl-stroke 1.8s ease-in-out infinite}
+  .bl-table.armed .bl-guide path{animation:bl-dots .7s linear infinite}
+}
+@keyframes bl-stroke{0%,60%,100%{transform:translateX(0)}32%{transform:translateX(13px)}}
+@keyframes bl-dots{to{stroke-dashoffset:-30}}
