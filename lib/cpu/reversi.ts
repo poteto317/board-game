@@ -1,18 +1,8 @@
 import type {Position} from '../game.ts'
 import type {Decision,Variation} from './decision.ts'
 import type {Search} from './search.ts'
+import {squares,weights} from './reversiSquares.ts'
 
-const weights=[
-  135,-26,18,7,7,18,-26,135,
-  -26,-58,-6,-5,-5,-6,-58,-26,
-  18,-6,12,3,3,12,-6,18,
-  7,-5,3,2,2,3,-5,7,
-  7,-5,3,2,2,3,-5,7,
-  18,-6,12,3,3,12,-6,18,
-  -26,-58,-6,-5,-5,-6,-58,-26,
-  135,-26,18,7,7,18,-26,135
-]
-const squares=Array.from({length:64},(_,i)=>i).sort((a,b)=>weights[b]-weights[a])
 const rays=weights.map((_,i)=>{
   const out:number[][]=[]
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
