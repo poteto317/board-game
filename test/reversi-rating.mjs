@@ -1,0 +1,187 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {shortlist,rank,planOrder,newEdge,observe,report,certify,stakes,trialKey,drawOpponent} from '../scripts/reversi/rating.mjs'
+import {freeze,nextBatches,verify,replayEdge} from '../scripts/reversi/verify.mjs'
+import {releaseCatalog,checkCatalog,verifyDirect,scoreLine} from '../scripts/reversi/publication.mjs'
+import {directTasks,directResults} from '../scripts/reversi/direct.mjs'
+import {runBatch} from '../scripts/reversi/batches.mjs'
+import {parallel} from '../scripts/reversi/parallel.mjs'
+
+const setup={panel:['easy','v1-6000','v1-8000','v1-20000'],limits:{normal:10,hard:12},seed:'example'}
+const roster=['easy',...Array.from({length:96},(_,i)=>'v1-'+(100*i+100)),'normal','v1-19000','hard']
+const pilot=roster.map((id,i)=>({id,vs:setup.panel.map(()=>[100-i,0,0,0,0,0,0,0,i])}))
+const plan={...setup,order:roster,round:1}
+const fill=(edge,count=24)=>{
+  for(let i=0;i<count;i++)observe(edge,i%4,[0,0],[2,2])
+  return edge
+}
+
+function winningEdge(plan,index){
+  const edge=newEdge(plan,index)
+  const key=trialKey(plan,index,edge.round)
+  for(let n=0;n<80;n++)observe(edge,drawOpponent(key,n,plan.panel.length),[0,0],[2,2])
+  return edge
+}
+
+test('measured scores insert or rerank strategies independently of IDs',()=>{
+  const [a,b,c]=[pilot[0],pilot[97],pilot[99]]
+  assert.deepEqual(shortlist(pilot,[]),roster)
+  assert.throws(()=>shortlist([a,b,c],[]),/100/)
+  assert.deepEqual(rank([c,a,b]),['easy','normal','hard'])
+  const candidate={...pilot[22],id:'v1-19700'}
+  assert.deepEqual(rank([a,b,c,candidate]),['easy','v1-19700','normal','hard'])
+  assert.deepEqual(rank([a,b,c,{...candidate,vs:pilot[98].vs}]),['easy','normal','v1-19700','hard'])
+  assert.throws(()=>rank([b,b]),/duplicate/i)
+  assert.deepEqual(planOrder(pilot,[...roster].reverse()),roster)
+  const other=[...pilot]
+  ;[other[0],other[1]]=[{...pilot[1],vs:pilot[0].vs},{...pilot[0],vs:pilot[1].vs}]
+  assert.throws(()=>planOrder(other,roster),/easy/)
+})
+
+test('a quartet is one bounded observation, draws count half and losses on one opponent are allowed',()=>{
+  const edge=newEdge(plan,0)
+  observe(edge,0,[0,1],[1,2])
+  const single=report(edge)
+  assert.equal(single.trials,1)
+  assert.equal(single.delta,.5)
+  assert.ok(Math.abs(single.logE-Math.log(stakes.reduce((a,b)=>a+1+b*.5,0)/stakes.length))<1e-12)
+  assert.equal(single.pass,false)
+  fill(edge,120)
+  for(let i=0;i<32;i++)observe(edge,3,[2,2],[0,0])
+  const out=report(edge)
+  assert.equal(out.pass,true)
+  assert.equal(out.games,153*4)
+  assert.equal(out.improved,3)
+  assert.equal(out.upper.win,241)
+  assert.equal(out.lower.draw,1)
+  assert.equal(out.threshold,3960)
+  assert.equal(report({...edge,round:2}).threshold,7920)
+})
+
+test('ties, reversed results and an improvement against just one opponent cannot qualify',()=>{
+  for(const outcomes of [[[1,1],[1,1]],[[2,2],[0,0]],[[0,0],[2,2]]]){
+    const e=newEdge(plan,0)
+    for(let i=0;i<80;i++)observe(e,0,...outcomes)
+    for(let i=1;i<4;i++)observe(e,i,[1,1],[1,1])
+    assert.equal(report(e).pass,false)
+  }
+})
+
+test('a single outlier cannot carry the panel even if another opponent is nominally positive',()=>{
+  const edge=newEdge(plan,0)
+  for(let i=0;i<80;i++)observe(edge,0,[0,0],[2,2])
+  observe(edge,1,[1,1],[1,2])
+  for(let j=2;j<4;j++)observe(edge,j,[1,1],[1,1])
+  const r=report(edge)
+  assert.ok(r.improved===2&&r.logE>Math.log(r.threshold))
+  assert.equal(r.pass,false)
+  assert.ok(r.minLogE<1)
+})
+
+test('the published catalog is reconstructed from accepted releases, never from its output file',()=>{
+  const first=['easy','v1-6000','normal','hard']
+  const declined=['easy','v1-700','normal','hard']
+  const next=['easy','v1-6200','normal','hard']
+  const data={plan:{order:next,previous:[first,declined],round:3},releasedRounds:[1]}
+  const expected=[...first,'v1-6200']
+  assert.deepEqual(releaseCatalog(data),expected)
+  assert.doesNotThrow(()=>checkCatalog(data,expected))
+  for(const invalid of [expected.toReversed(),expected.slice(1),[...expected,'v1-700']])
+    assert.throws(()=>checkCatalog(data,invalid))
+  for(const invalid of [[1,1],[0],[3],[2,1]])assert.throws(()=>releaseCatalog({...data,releasedRounds:invalid}))
+})
+
+test('publishing requires every adjacent comparison and the exact measured order and conditions',()=>{
+  const all=roster.slice(1).map((_,i)=>winningEdge(plan,i))
+  assert.deepEqual(certify(plan,pilot,all),roster)
+  assert.throws(()=>certify(plan,pilot,all.slice(1)))
+  assert.throws(()=>certify(plan,pilot,[all[1],...all.slice(1)]))
+  assert.throws(()=>certify(plan,pilot,[newEdge(plan,0),...all.slice(1)]))
+  assert.throws(()=>certify({...plan,round:2},pilot,all))
+  assert.throws(()=>certify({...plan,seed:'changed'},pilot,all))
+  assert.throws(()=>certify({...plan,limits:{normal:8,hard:12}},pilot,all))
+  assert.throws(()=>certify({...plan,panel:[...plan.panel].reverse()},pilot,all))
+  assert.throws(()=>certify({...plan,order:[...roster].reverse()},pilot,all))
+  const invalid=structuredClone(all)
+  invalid[0].vs[0][0]=-1
+  assert.throws(()=>certify(plan,pilot,invalid))
+})
+
+test('parallel and serial batches replay the same independent inputs',async()=>{
+  const tasks=[0,1,2].map(index=>({plan,index,from:10,count:8,kind:'verify'}))
+  assert.deepEqual(await parallel(tasks,2),tasks.map(runBatch))
+  assert.deepEqual(await parallel(tasks,1),tasks.map(runBatch))
+})
+
+test('a replacement retires both affected edges and preserves independent unchanged comparisons',()=>{
+  const extra={id:'v1-121',vs:setup.panel.map(()=>[197,0,0,0,0,0,0,0,3])}
+  const sample={experiment:setup,pilot:[...pilot,extra]}
+  const old=freeze(sample,roster)
+  old.edges=old.edges.map((_,i)=>winningEdge(old.plan,i))
+  const next=freeze(sample,roster.toSpliced(1,1,extra.id),old)
+  assert.deepEqual(next.plan.order.slice(0,3),['easy',extra.id,'v1-200'])
+  assert.equal(report(next.edges[0]).trials,0)
+  assert.equal(report(next.edges[1]).threshold,7920)
+  assert.equal(report(next.edges[2]).threshold,3960)
+  assert.deepEqual([...new Set(nextBatches(next,100).map(t=>t.index))],[1,0])
+  assert.throws(()=>certify(next.plan,next.pilot,next.edges))
+  for(const i of [0,1])next.edges[i]=winningEdge(next.plan,i)
+  assert.deepEqual(certify(next.plan,next.pilot,next.edges),next.plan.order)
+})
+
+test('an intact pairing shifted by an insertion resumes its original stream at its new level',()=>{
+  const added={id:'v1-175',vs:setup.panel.map(()=>[197,0,0,0,0,0,0,0,3])}
+  const sample={experiment:setup,pilot:[...pilot,added]}
+  const prev=freeze(sample,roster)
+  const batch=(data,index,from)=>runBatch({kind:'verify',plan:data.plan,index,from,count:8})
+  prev.edges[9]=batch(prev,9,0)
+  const changed=roster.toSpliced(1,0,added.id).toSpliced(40,1)
+  const next=freeze(sample,changed,prev)
+  assert.equal(next.edges[10].round,1)
+  assert.deepEqual(next.edges[10],prev.edges[9])
+  assert.deepEqual(batch(next,10,8),batch(prev,9,8))
+  assert.equal(next.edges[1].round,2)
+  assert.equal(next.edges[39].round,2)
+  assert.equal(next.edges[40].round,1)
+  const restored=freeze(sample,roster,next)
+  assert.equal(restored.edges[0].round,1)
+  assert.equal(restored.edges[1].round,3)
+  assert.equal(restored.edges[9].round,1)
+  assert.deepEqual(batch(restored,9,24),batch(prev,9,24))
+})
+
+test('confirmation resumes at the next trial, never reusing a completed range',async()=>{
+  const data=freeze({experiment:setup,pilot},roster)
+  for(const e of data.edges.slice(1))fill(e,36)
+  await verify(data,1,8,()=>{})
+  assert.equal(report(data.edges[0]).trials,8)
+  assert.equal(nextBatches(data,16)[0].from,8)
+  await verify(data,2,16,()=>{})
+  assert.deepEqual(data.edges[0],runBatch({kind:'verify',plan:data.plan,index:0,from:0,count:16}))
+  await replayEdge(data,2,2)
+  await assert.rejects(replayEdge(data,1,2),/level/)
+  data.edges[0].vs[0][0]++
+  await assert.rejects(replayEdge(data,2,2),/do not reproduce/)
+})
+
+test('each unordered pair gets both seats in the direct tournament',()=>{
+  const players=['easy','v1-2000','v1-5000','normal']
+  const tasks=directTasks(players,setup)
+  assert.equal(tasks.length,6)
+  assert.equal(new Set(tasks.map(t=>t.pair.join('/'))).size,6)
+  const matrix=directResults(players,tasks,tasks.map(runBatch))
+  const table={order:players,matrix}
+  verifyDirect(players,table)
+  assert.throws(()=>verifyDirect(players,{...table,order:[...players].reverse()}))
+  assert.throws(()=>verifyDirect(players,{...table,matrix:matrix.slice(1)}))
+  for(const invalid of [null,[1,3],[0],matrix[0][1].map(v=>(v+1)%3)]){
+    const copy=structuredClone(table)
+    copy.matrix[0][1]=invalid
+    assert.throws(()=>verifyDirect(players,copy))
+  }
+  assert.deepEqual(scoreLine([[0,1],null,[2,2],[1,0]]),{win:2,draw:2,loss:2})
+  for(const [i,row] of matrix.entries())for(const [j,games] of row.entries()){
+    if(i===j)assert.equal(games,null)
+    else assert.deepEqual(games,matrix[j][i].toReversed().map(points=>2-points))
+  }
+})
