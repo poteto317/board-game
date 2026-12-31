@@ -1,14 +1,29 @@
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {games,initial,legal,play,Illegal} from '../lib/game.ts'
 import {choose} from '../lib/cpu/engine.ts'
-import {levels,isOpponent} from '../lib/cpu/level.ts'
+import {levels} from '../lib/cpu/level.ts'
+import {isOpponent} from '../lib/cpu/opponent.ts'
 import {start,cpuTurn,takeBack,localTurn,surrender} from '../lib/local.ts'
 
 const seeded=(s=43)=>()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
 const config=(human=0,level='normal')=>({human,level})
 const calc=(pos,level='hard',time=200)=>choose(pos,level,{random:seeded(),time})
 const sequence=(kind,moves)=>moves.reduce((p,a)=>play(p,Array.isArray(a)?{from:a[0],to:a[1],promotion:a[2]}:a),initial(kind))
+
+test('ordinary CPU result validators load without the Reversi ranking or catalog',()=>{
+  const block=`export function resolve(id,context,next){
+    if(id.endsWith('/reversiOrder.ts')||id.endsWith('/reversiCatalog.json'))throw Error('Unexpected Reversi data dependency')
+    return next(id,context)
+  }`
+  execFileSync(process.execPath,['--experimental-strip-types','--input-type=module','-e',`
+    import {register} from 'node:module'
+    register('data:text/javascript,'+encodeURIComponent(${JSON.stringify(block)}))
+    await import('./lib/bowling/result.ts')
+    await import('./lib/memory/result.ts')
+  `],{cwd:new URL('../',import.meta.url),windowsHide:true})
+})
 
 test('Every CPU and level plays legal moves for both seats without mutating input',()=>{
   for(const kind of games)for(const level of levels){
