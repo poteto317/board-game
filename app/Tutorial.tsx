@@ -54,12 +54,12 @@ function Courses({all,choose,hockey,tag,speed,memory,billiards,bowling,uno}:{all
     <UnoTutorialCourse open={uno}/>
     <button data-course="bowling" className="tutorial-course bowling" onClick={bowling}>
       <BowlingArt/>
-      <span className="tutorial-course-label"><b>ボウリング</b><small>ねらう・曲げる・投げる</small></span>
+      <span className="tutorial-course-label"><b>ボウリング</b><small>上にスワイプして投げる</small></span>
       <ChevronRight size={20}/>
     </button>
     <button data-course="billiards" className="tutorial-course billiards" onClick={billiards}>
       <BilliardsArt/>
-      <span className="tutorial-course-label"><b>ビリヤード</b><small>ねらう・強さを決める・打つ</small></span>
+      <span className="tutorial-course-label"><b>ビリヤード</b><small>ねらう方向にスワイプして打つ</small></span>
       <ChevronRight size={20}/>
     </button>
     <button data-course="memory" className="tutorial-course memory" onClick={memory}>

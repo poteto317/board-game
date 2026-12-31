@@ -31,7 +31,7 @@
 ### ボウリング（1.34）
 
 1. ホームの「ボウリング」から、ひとり、CPU（3段階）、1台で2〜4人の遊び方を選びます。「チュートリアル」ではストライクの出る投球を試せます。
-2. レーンをなぞってねらいを決め、手前の球をつかんで立つ位置を動かします。曲がりと強さを選んで「投げる」を押します。点線は予定の軌道で、実際の投球は少しぶれます。強いほどピンは散り、ぶれも大きくなります。
+2. レーンでピンに向けてスワイプし、離すと投球します。長く動かすほど強く、始点に戻すとキャンセルできます。球を横にドラッグして立ち位置を変え、スライダーで曲がりを調整できます。レーンをタップでねらって真上にスワイプするか、強さを選んで「投げる」でも投げられます。点線は予定の軌道で、実際の投球は少しぶれます。強いほどピンは散り、ぶれも大きくなります。
 3. キーボードではレーンを選び、左右でねらい、Shiftと左右で立つ位置、上下で強さ、Enterで投げます。
 4. 10フレーム、通常の採点です。ストライク（X）とスペア（/）は次の投球の本数が加算され、10フレーム目は最大3投です。最高300点で、同点首位は引き分けです。
 5. フレンド招待や部屋番号で2人のオンライン対戦ができます。1フレームずつ交代し、部屋の作成者から始めて再戦では先手を交代します。ログイン中はCPU戦とオンラインの勝敗と得点が「対戦成績」に残ります。
@@ -39,9 +39,9 @@
 ### ビリヤード（1.33）
 
 1. ホームの「ビリヤード」から、ひとり、CPU（3段階）、1台で2人の遊び方を選びます。「チュートリアル」では1打で球を落とす練習ができます。
-2. 台をなぞって向きを決め、強さを選んで「打つ」を押します。台をなぞるだけでは打ちません。キーボードでは台を選び、左右で向き（Shiftで細かく）、上下で強さ、Enterで打ちます。
+2. 台の上でねらう方向にスワイプし、離すとショットします。長く動かすほど強く、始点に戻すと取り消せます。タップでねらってガイドに沿って動かすか、強さを選んで「打つ」でも打てます。キーボードでは台を選び、左右で向き（Shiftで細かく）、上下で強さ、Enterで打ちます。
 3. 対戦は8ボールです。ブレイクの後、最初に落とした球でソリッド（1〜7）かストライプ（9〜15）に分かれ、自分の球を落とすと続けて打てます。全部落としてから8番を落とせば勝ち、早く落とすと負けです。
-4. 手球が落ちる、何にも当たらない、違う球に先に当てると反則です。次の人は「手球を置く」か手球のドラッグで好きな場所から打てます。
+4. 手球が落ちる、何にも当たらない、違う球に先に当てると反則です。次の人は「手球を置く」を選んでから台をタップかドラッグすると、好きな場所に手球を置けます。その後のスワイプで打ちます。
 5. ひとりでは15球すべてを落とすまでの打数と反則数に挑戦します。
 6. フレンド招待や部屋番号で2人のオンライン対戦ができます。部屋の作成者のブレイクから始め、再戦では先手を交代します。ログイン中はCPU戦とオンラインの勝敗と落とした球の数が「対戦成績」に残ります。
 
@@ -436,6 +436,8 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 - UNO のテストは先に `$env:BANBIYORI_ENABLE_UNO='1'` を指定して実行します（配布内容を検査する `uno-release.mjs` と `uno-gate*.mjs` は指定なし）。
 - `node --experimental-strip-types --test test/uno-cards.mjs test/uno-game.mjs test/uno-cpu.mjs test/uno-records.mjs test/uno-rooms.mjs test/uno-srp.mjs` でUNOのカード・ルール・CPU・部屋・成績・共通補助と配布内容を検査します。
 - `node --experimental-strip-types test/uno-browser.mjs` でUNOの画面・チュートリアル・1台遊び・CPU戦、同じコマンドのファイル名を `uno-online-browser.mjs` に替えると2端末の対戦と通信復旧・フレンド招待、`uno-release-browser.mjs` で生成済みのPC単体版を検査します。各コマンドの末尾に `webkit` を付けるとWebKitを使用します。
+- `node --experimental-strip-types --test test/sports-swipe.mjs` でビリヤードとボウリングの方向・強さ・座標変換・練習補助を検査します。
+- `node --experimental-strip-types test/sports-swipe-browser.mjs` で両種目のマウス操作、途中取り消し、別の指やボタンとの競合、タッチ操作だけでの連続プレイを検査します。末尾に `webkit` を付けると WebKit でマウス操作と取り消しを検査します。タッチ入力には Chrome の開発者向けプロトコルを使います。
 - `node --experimental-strip-types --test test/bowling-score.mjs test/bowling-physics.mjs test/bowling-game.mjs test/bowling-cpu.mjs test/bowling-rooms.mjs test/bowling-records.mjs test/bowling-release.mjs test/table-round.mjs` でボウリングの採点・物理・ルール・CPU・部屋・成績と配布内容を検査します。
 - `node --experimental-strip-types test/bowling-browser.mjs` でボウリングの画面とCPU戦、同じコマンドのファイル名を `bowling-online-browser.mjs` に替えると2端末の対戦と通信復旧、`bowling-release-browser.mjs` で生成済みのPC単体版を検査します。各コマンドの末尾に `webkit` を付けるとWebKitを使用します。
 - `node --experimental-strip-types --test test/billiards-physics.mjs test/billiards-game.mjs test/billiards-cpu.mjs test/billiards-rooms.mjs test/billiards-records.mjs test/billiards-release.mjs test/table-round.mjs` でビリヤードの物理・ルール・CPU・部屋・成績と配布内容を検査します。
