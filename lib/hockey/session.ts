@@ -74,10 +74,14 @@ function stop(r:HockeyRoom,by?:Side){
   r.run++
 }
 
+export function timedOut(r:HockeyRoom,now:number){
+  return r.status==='playing'&&r.seen.some(t=>now-t>=timeout)
+}
+
 // A paused session retains only the common checkpoint. An old tab cannot
 // advance the new run with packets collected before the interruption.
 export function interrupted(r:HockeyRoom,now:number){
-  if(r.status!=='playing'||r.seen.every(t=>now-t<timeout))return false
+  if(!timedOut(r,now))return false
   stop(r)
   return true
 }
