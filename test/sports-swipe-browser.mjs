@@ -117,6 +117,9 @@ async function overlappingButton(game,mouseFirst,cancel=false){
   const order=cancel?'canceled swipe':mouseFirst?'mouse first':'touch first'
   assert.equal(await score(),afterSwipe,game.name+' extra turn: '+order)
   assert.equal(await ball(),position,game.name+' extra shot: '+order)
+  // A short, fast swipe must not swallow the next intentional button tap.
+  await fire.tap()
+  assert.notDeepEqual([await score(),await ball()],[afterSwipe,position],game.name+' missing tap: '+order)
   await p.close()
 }
 
