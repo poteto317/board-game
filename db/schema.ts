@@ -5,6 +5,9 @@ export const rooms = sqliteTable('rooms', {
   code: text('code').primaryKey(),
   host: text('host').notNull(),
   guest: text('guest'),
+  // Spectator consent changes independently of gameplay and never extends a room's lifetime.
+  audience: text('audience'),
+  audienceKey: text('audience_key'),
   state: text('state').notNull(),
   revision: integer('revision').notNull(),
   expires: integer('expires').notNull(),
@@ -13,6 +16,7 @@ export const rooms = sqliteTable('rooms', {
   invitation: text('invitation'),
 }, table => [
   index('rooms_expiry').on(table.expires),
+  uniqueIndex('rooms_audience_key').on(table.audienceKey),
   index('rooms_friendship').on(table.friendship),
   uniqueIndex('rooms_invitation').on(table.invitation),
 ])
