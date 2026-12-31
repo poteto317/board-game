@@ -138,7 +138,7 @@ export async function fixture({includeUno=false}={}){
       return route.fulfill({status:res.status,contentType:'application/json',body:await res.text()})
     })
     await p.goto(origin)
-    await p.locator('.game-card').first().waitFor()
+    await p.locator(options.entry??'.game-card').first().waitFor()
     return p
   }
   async function close(){

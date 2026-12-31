@@ -5,6 +5,21 @@ import {changedDaily} from '../lib/training/dailyStore'
 import {usePlayer} from './usePlayer'
 import type {useTable} from './useTable'
 
+// A guest's in-memory ticket can outlive the player UI, for example while
+// watching another room in this tab. Its lifetime follows the document.
+export function useGuestLifetime(){
+  useLayoutEffect(()=>{
+    function restore(event:PageTransitionEvent){
+      if(!event.persisted)return
+      clearGuestSeats()
+      clearGuestPractice()
+    }
+    // Clear before either screen handles the restoration.
+    window.addEventListener('pageshow',restore,true)
+    return ()=>window.removeEventListener('pageshow',restore,true)
+  },[])
+}
+
 // A page in the back/forward cache keeps its entire React tree. Hide even
 // top-layer dialogs before suspension and replace the tree before revealing it.
 export function GuestSession({children}:{children:ReactNode}){
@@ -16,10 +31,7 @@ export function GuestSession({children}:{children:ReactNode}){
       if(event.persisted)html.dataset.playerHidden='true'
     }
     function restore(event:PageTransitionEvent){
-      if(!event.persisted)return
-      clearGuestSeats()
-      clearGuestPractice()
-      reset(n=>n+1)
+      if(event.persisted)reset(n=>n+1)
     }
     window.addEventListener('pagehide',hide)
     window.addEventListener('pageshow',restore)
