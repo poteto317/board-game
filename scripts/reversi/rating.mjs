@@ -7,10 +7,10 @@ import {chance} from '../../lib/cpu/reversiProfile.ts'
 const pairCode=([b,w])=>3*b+w
 const points=n=>Math.floor(n/3)+n%3
 const count=row=>row.reduce((a,b)=>a+b,0)
-function checkRows(rows,n){
-  assert.ok(Array.isArray(rows)&&rows.length>=3)
+function checkRows(rows,n,min=3){
+  assert.ok(Array.isArray(rows)&&rows.length>=min)
   for(const bins of rows){
-    assert.equal(bins.length,n)
+    assert.ok(Array.isArray(bins)&&bins.length===n)
     assert.ok(bins.every(k=>Number.isSafeInteger(k)&&k>=0))
     assert.ok(Number.isSafeInteger(count(bins)))
   }
@@ -168,7 +168,7 @@ export function report(edge){
   // If at most one opponent benefits, one of these subpanels has mean <= 0.
   // Requiring *all* of them to reject controls that union null at the same level.
   const minLogE=Math.min(logE,...contributions.map(row=>logMean(logs.map((v,i)=>v-row[i]))))
-  const threshold=99*2**round/.05
+  const threshold=(edge.kind==='compare'?100:99)*2**round/.05
   const delta=trials?count(differences)/trials:0
   const improved=differences.filter(d=>d>0).length
   const pass=delta>0&&improved>=2&&vs.every(bins=>count(bins)>0)&&minLogE>=Math.log(threshold)
@@ -202,4 +202,23 @@ export function certify(plan,pilot,edges,pilotHistory=[]){
     checkDraws(plan,i,edge,trials)
   })
   return order
+}
+
+// A single direct opponent has no leave-one-out tests. The two colours
+// form one observation, D = 2 * score - 1, again within [-1, 1].
+export function championReport({vs,round}){
+  assert.equal(vs.length,1)
+  checkRows(vs,9,1)
+  assert.ok(Number.isSafeInteger(round)&&round>=3)
+  const trials=count(vs[0]),totals={win:0,draw:0,loss:0}
+  const logs=stakes.map(()=>0)
+  vs[0].forEach((k,i)=>{
+    tally(totals,i,k)
+    const d=points(i)/2-1
+    stakes.forEach((stake,j)=>{logs[j]+=k*Math.log1p(stake*d)})
+  })
+  const score=trials?(totals.win+totals.draw/2)/(2*trials):0
+  const logE=logMean(logs),threshold=100*2**round/.05
+  const pass=score>.5&&logE>=Math.log(threshold)
+  return {...totals,trials,games:2*trials,score,logE,threshold,pass}
 }
