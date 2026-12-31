@@ -45,6 +45,7 @@ export function useLink(initial:LiveTag,home:()=>void){
       }
       const now=performance.now()
       if(!game){
+        set(room)
         game=presentation(room,now)
         play(game)
       }

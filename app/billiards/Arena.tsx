@@ -5,6 +5,7 @@ import type {Balls,Point} from '../../lib/billiards/physics'
 import {practice} from '../../lib/billiards/lesson'
 import {ShotButton} from '../ShotButton'
 import {ShotSlider} from '../ShotSlider'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
 import {towards,type Direction} from './geometry'
@@ -124,6 +125,7 @@ export function Arena(props:Props){
     <Modal title="ビリヤード" className="mm-game bl-game" icon={<EightIcon/>} close={close}
       action={<div className="mm-actions">
         <span>{subtitle}</span>
+        <AudienceButton/>
         <button className="icon" aria-label="効果音" aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
         <button className="icon" aria-label="遊び方" onClick={()=>show('help')}><CircleHelp/></button>
         {resign&&!children&&<button className="icon" aria-label="投了" disabled={busy} onClick={()=>show('resign')}><Flag/></button>}

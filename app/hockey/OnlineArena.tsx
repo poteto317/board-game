@@ -4,6 +4,7 @@ import {hockeyVotePending} from '../../lib/roomResume'
 import {winning} from '../../lib/hockey/match'
 import type {LiveHockey} from '../roomClient'
 import {usePlayer} from '../usePlayer'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import {HockeySave} from './History'
 import type {GameSound} from './useRink'
@@ -73,6 +74,7 @@ export function OnlineArena({initial,close,sound,blocked}:Props){
     <div className="hk-arena hk-online" data-wide={wide} data-phase={display.phase} data-status={status}
       onKeyDownCapture={e=>{if(e.repeat&&['Enter',' ','Escape'].includes(e.key))e.preventDefault()}}>
       <header className="hk-hud">
+        <AudienceButton/>
         <button className="hk-icon" aria-label="一時停止" onClick={()=>submit('pause')} disabled={!playing}>
           <Pause size={20} fill="currentColor"/>
         </button>

@@ -100,6 +100,13 @@ async function restore(p){
   await clean(p)
   assert.equal(await p.locator('dialog[open],.match,.mj-table').count(),0)
 }
+// Reading the audience setting is independent of gameplay or rejoining.
+function audience(route,host=false){
+  assert.equal(route.request().postDataJSON().decision,undefined)
+  return route.fulfill({json:{host,phase:'off',started:!host,total:host?0:1,approved:0,answered:false,
+    room:'legacy-room',round:1,stamp:'initial'}})
+}
+
 // A damaged move list may still arrive with a valid final score.
 async function unreadableReplay(){
   const p=await device()
@@ -107,7 +114,9 @@ async function unreadableReplay(){
     game:initial('gomoku'),round:1,rematch:[]}
   let ended=false
   await p.route('**/api/room',async route=>{
-    if(route.request().postDataJSON().op==='resign')ended=true
+    const {op}=route.request().postDataJSON()
+    if(op==='audience')return audience(route)
+    if(op==='resign')ended=true
     await route.fulfill({json:ended?{...room,version:3,finished:{id:'a'.repeat(32),at:Date.now()},
       game:{...room.game,outcome:{winner:1,reason:'投了'}},line:{version:1,steps:[{by:2}]}}:room})
   })
@@ -130,12 +139,15 @@ async function expiredRoom(click){
   const now=Date.now(),requests=[]
   await p.clock.install({time:now})
   await p.route('**/api/room',async route=>{
-    requests.push(route.request().postDataJSON().op)
+    const {op}=route.request().postDataJSON()
+    requests.push(op)
+    if(op==='audience')return audience(route,true)
     await route.fulfill({json:{code:'406827',side:0,paired:false,version:1,expires:now+60000,game:initial('gomoku'),round:1,rematch:[]}})
   })
   await tap(p,'五目並べ')
   await p.locator('.mode.online').click()
   await p.locator('.invitation').waitFor()
+  await button(p,'観戦 OFF').waitFor()
   await home(p)
   const resume=p.locator('.resumes button')
   await resume.waitFor()
@@ -147,7 +159,7 @@ async function expiredRoom(click){
   await resume.waitFor({state:'detached',timeout:2500})
   await clean(p)
   assert.equal(new URL(p.url()).searchParams.has('room'),false)
-  assert.deepEqual(requests,['create'])
+  assert.deepEqual(requests,['create','audience'])
   await p.context().close()
   console.log('expired room hidden without reconnect',click)
 }
@@ -160,6 +172,7 @@ async function lateRoom(op){
   const release=Promise.withResolvers()
   await p.route('**/api/room',async route=>{
     const cmd=route.request().postDataJSON()
+    if(cmd.op==='audience')return audience(route)
     if(cmd.op==='join')tickets.push(cmd.token)
     if(tickets.length>1)return route.fulfill({status:404,json:{error:'missing',message:'部屋がありません'}})
     if(cmd.op===op)await release.promise

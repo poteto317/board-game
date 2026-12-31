@@ -7,6 +7,7 @@ import {GuestCleanup} from './GuestCleanup'
 import {leaveNotice,useGuestLifetime,useGuestPractice} from './Guest'
 import {useWatchLink} from './spectate/link'
 import {Spectator} from './spectate/Spectator'
+import {AudienceButton,AudienceContext} from './spectate/Controls'
 import { useTable } from './useTable'
 import {CurrentHistory} from './mahjong/History'
 import {MahjongStudy} from './mahjong/Study'
@@ -235,7 +236,8 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
   const [speedFinish,reportFinish]=useState<FinishState>(null)
   const [confirmFriends,prompt]=useState(false)
   const locked=useContext(PlayerLocked)
-  const t=useTable(locked||confirmFriends)
+  const [audienceOpen,blockAudience]=useState(false)
+  const t=useTable(locked||confirmFriends||audienceOpen)
   useGuestPractice(t)
   const friends=useFriends(t)
   const sound=useSound(t,audio)
@@ -279,14 +281,18 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
     return ()=>{delete window.banbiyoriBack}
   })
   const waiting=t.online&&!t.online.paired
+  const inArena=t.tag||(!waiting&&(t.memory||t.billiards||t.bowling||t.speed||t.hockey))
+  const blocked=locked||confirmFriends||audienceOpen||!!t.panel
   // Native dialogs stack in showModal order. Reopen overlays above every
   // newly mounted arena, including a memory rematch while a notice is open.
   const arenaLayer=t.uno?.paired?'uno-'+t.uno.table+'-'+t.uno.round:t.bowling?.paired?'bowling-'+t.bowling.table+'-'+t.bowling.round:t.billiards?.paired?'billiards-'+t.billiards.table+'-'+t.billiards.round:t.memory?.paired?'memory-'+t.memory.table+'-'+t.memory.round:t.speed?.paired?'speed-arena':'waiting'
-  return <HintsEnabled.Provider value={hints.enabled}><ReportFinish.Provider value={reportFinish}><div className="app">
+  return <HintsEnabled.Provider value={hints.enabled}><ReportFinish.Provider value={reportFinish}>
+    <AudienceContext.Provider value={{room:t.uno?null:t.tag??t.online,block:blockAudience}}><div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.active?' lobby-top':'')}>
         <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><BrandIcon/>ボードゲーム</button>
         <nav aria-label="設定">
+          {!inArena&&<AudienceButton/>}
           {!t.active&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
           {!t.active&&<FriendButton t={t} friends={friends}/>}
           {!t.active&&<button className="results-open" aria-label="対戦成績" disabled={t.busy} onClick={()=>t.show('results')}><Trophy size={18}/><span>対戦</span>成績</button>}
@@ -301,13 +307,13 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
       <span>部屋の情報を保存できませんでした。再読み込みや終了の前に、保存をやり直してください。</span>
       <button className="link" onClick={t.retryRoom}>再試行</button>
     </div>}
-    {t.tag?<TagOnline key={t.tag.table} initial={t.tag} t={t} friends={friends} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.uno?
-      <UnoOnline key={t.uno.table+t.uno.round} room={t.uno} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel} signedIn={!!player}/>:t.bowling?
-      <BowlingOnline key={t.bowling.table+t.bowling.round} room={t.bowling} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.billiards?
-      <BilliardsOnline key={t.billiards.table+t.billiards.round} room={t.billiards} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.memory?
-      <MemoryOnline key={t.memory.table+t.memory.round} room={t.memory} t={t} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.speed?
-      <SpeedOnline key={t.speed.table} initial={t.speed} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.hockey?
-      <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={locked||confirmFriends||!!t.panel}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
+    {t.tag?<TagOnline key={t.tag.table} initial={t.tag} t={t} friends={friends} sound={sound} blocked={blocked}/>:waiting?(t.online?.invitation?<FriendWaiting t={t}/>:<Waiting t={t}/>):t.uno?
+      <UnoOnline key={t.uno.table+t.uno.round} room={t.uno} t={t} sound={sound} blocked={blocked} signedIn={!!player}/>:t.bowling?
+      <BowlingOnline key={t.bowling.table+t.bowling.round} room={t.bowling} t={t} sound={sound} blocked={blocked}/>:t.billiards?
+      <BilliardsOnline key={t.billiards.table+t.billiards.round} room={t.billiards} t={t} sound={sound} blocked={blocked}/>:t.memory?
+      <MemoryOnline key={t.memory.table+t.memory.round} room={t.memory} t={t} sound={sound} blocked={blocked}/>:t.speed?
+      <SpeedOnline key={t.speed.table} initial={t.speed} close={t.home} sound={sound} blocked={blocked}/>:t.hockey?
+      <OnlineArena key={t.hockey.table} initial={t.hockey} close={t.home} sound={sound} blocked={blocked}/>:t.pk.active?<PokerTable t={t}/>:t.df.active?<DaifugoTable t={t}/>:t.mj.active?<MahjongTable t={t}/>:t.pos?<Match t={t} pos={t.pos}/>:<Lobby t={t} friends={friends}/>}
     {isUnoPanelName(t.panel)?
       <UnoPanelView panel={t.panel} t={t} sound={sound} blocked={locked||confirmFriends}/>:
       t.panel==='bowling'||t.panel==='bowling-cpu'||t.panel==='bowling-learn'?
@@ -335,5 +341,5 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
         <button className="primary" disabled={friends.busy} onClick={openInbox}>一覧を開く</button></div>
       </>}
     </Modal>}
-  </div></ReportFinish.Provider></HintsEnabled.Provider>
+  </div></AudienceContext.Provider></ReportFinish.Provider></HintsEnabled.Provider>
 }

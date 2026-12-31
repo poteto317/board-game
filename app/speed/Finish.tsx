@@ -4,6 +4,7 @@ import {left,type Board} from '../../lib/speed/match'
 import {saveSpeed,speedSaveStatus,type SpeedResult} from '../../lib/speed/records'
 import {other,type Side} from '../../lib/common'
 import {activeBook} from '../../lib/player/book'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import {SeatNotice} from '../SeatNotice'
 import {usePlayer} from '../usePlayer'
@@ -21,12 +22,13 @@ const rematchNotices={
 }
 
 type Props={
+  generation?:string
   board:Board;seat:Side;duo?:boolean;opponent:string;row?:SpeedResult;reason?:string
   again:()=>void;close:()=>void;menu?:()=>void;busy?:boolean
   rematch?:keyof typeof rematchNotices;message?:string;saved?:()=>void
 }
 
-export function Finish({board,seat,duo,opponent,row,reason,again,close,menu,busy,rematch,message,saved}:Props){
+export function Finish({generation,board,seat,duo,opponent,row,reason,again,close,menu,busy,rematch,message,saved}:Props){
   const player=usePlayer()
   const [confirm,ask]=useState(false)
   const status=player&&row?speedSaveStatus(row):null
@@ -48,7 +50,7 @@ export function Finish({board,seat,duo,opponent,row,reason,again,close,menu,busy
     if(row&&player&&status==='failed')saveSpeed(row)
   },[row,player,status])
   useLayoutEffect(()=>{if(status==='saved')saved?.()},[status,saved])
-  return <Modal title="試合結果" className="sp-end" close={leave}>
+  return <Modal title="試合結果" className="sp-end" close={leave} action={generation&&<AudienceButton generation={generation}/>}>
     <div className="sp-result">
       <Trophy aria-hidden="true"/><h3>{title}</h3>
       <p>{reason==='投了'?(won?'相手が投了しました':'投了しました'):draw?'最後の札を同時に出しました':'先にすべての札を出し切りました'}</p>
