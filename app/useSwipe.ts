@@ -10,6 +10,12 @@ type Contact<A>={
   read:(stroke:Stroke)=>A
 }
 
+// Chrome can consume the next button tap to stop a fast fling, even on a
+// touch-action:none surface. Only block native motion during an owned swipe.
+function preventFling(event:TouchEvent){
+  if(event.cancelable)event.preventDefault()
+}
+
 function sampler(e:Event){
   const svg=e.currentTarget,box=svg.viewBox.baseVal,matrix=svg.getScreenCTM()
   if(!matrix||!matrix.a||!matrix.d)return null
@@ -37,6 +43,7 @@ export function useSwipe<A>(active:boolean,turn:number,read:(stroke:Stroke)=>A,c
     if(!held)return
     contact.current=null
     setPreview(null)
+    if(held.pointerType==='touch')held.svg.removeEventListener('touchmove',preventFling)
     if(held.svg.hasPointerCapture(held.id))held.svg.releasePointerCapture(held.id)
   },[])
 
@@ -73,6 +80,7 @@ export function useSwipe<A>(active:boolean,turn:number,read:(stroke:Stroke)=>A,c
     if(!sample)return
     const svg=e.currentTarget
     svg.setPointerCapture(e.pointerId)
+    if(e.pointerType==='touch')svg.addEventListener('touchmove',preventFling,{passive:false})
     contact.current={svg,id:e.pointerId,pointerType:e.pointerType,sample,read}
     svg.focus({preventScroll:true})
     setPreview({action:null})
