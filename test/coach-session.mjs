@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {games,initial,legal,Illegal} from '../lib/game.ts'
 import * as local from '../lib/local.ts'
 import {decide} from '../lib/cpu/engine.ts'
+import {reversiAt} from '../lib/cpu/reversiLevels.ts'
+import {stages} from '../lib/cpu/reversiStages.ts'
 import {packGame,unpackGame,suspendedKey,validSave} from '../lib/player/suspended.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {localResult,byLevel} from '../lib/results.ts'
@@ -85,6 +87,37 @@ test('残り2マスを最後まで読んだリバーシでは、終局を比べ�
   assert.deepEqual(next.coach.note.reply,{to:3})
   assert.equal(next.coach.note.method,'endgame')
   assert.equal(decide(t.pos,'normal',{time:0}).method,'quick')
+})
+
+test('最強のリバーシが残り14〜16マスを読み切った手も、解説付き練習で適用して復元する',()=>{
+  // Random but repeatable openings, stopped on the CPU's turn.
+  function late(empty,seed){
+    let value=seed
+    const random=()=>(value=(value*48271)%2147483647)/2147483647
+    let t=local.startCoach('reversi',undefined,{...reversiAt(100),human:empty%2?0:1})
+    while(!t.pos.outcome&&t.pos.cells.filter(c=>!c).length>empty){
+      const moves=legal(t.pos),ai=local.cpuTurn(t)
+      t=advance(local.localTurn(t,{to:moves[Math.floor(random()*moves.length)]},ai,ai?'random':undefined))
+    }
+    return !t.pos.outcome&&local.cpuTurn(t)?t:undefined
+  }
+  const solve=t=>decide(t.pos,t.cpu.level,{reversiId:t.cpu.reversiId,random:()=>.5})
+  for(const empty of [14,15,16]){
+    let solved=0
+    for(let seed=1;seed<=40&&!solved;seed++){
+      const t=late(empty,seed)
+      const d=t&&solve(t)
+      if(d?.method!=='endgame')continue
+      solved++
+      assert.equal(restored(local.localTurn(t,d.move,true,d.method,d.reply)).coach.note.method,'endgame')
+    }
+    assert.equal(solved,1,'no solved position with '+empty+' empty squares')
+  }
+  // No CPU reads this far, so the reason must still be refused.
+  const beyond=Math.max(...stages.map(s=>s.end))+1
+  let early
+  for(let seed=1;!early;seed++)early=late(beyond,seed)
+  assert.throws(()=>local.localTurn(early,{to:legal(early.pos)[0]},true,'endgame'),Illegal)
 })
 
 test('自動パスでCPUが連続着手しても確認するまで次の手に移らない',()=>{
