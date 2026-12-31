@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium,webkit} from 'playwright-core'
-import {memberBook,readGame} from './member-book.mjs'
+import {memberBook,readGame,seedGame} from './member-book.mjs'
+import {legal} from '../lib/game.ts'
+import {continueCoach,cpuTurn,localTurn,startCoach} from '../lib/local.ts'
 import {reversiAt} from '../lib/cpu/reversiLevels.ts'
 
 const wk=process.argv.includes('webkit'),directory=process.argv[2]||'public'
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const origin='http://127.0.0.1:8820/'
 const errors=[]
+// A lesson against the strongest CPU, which solves these last 14 squares.
+function lateLesson(){
+  let t=startCoach('reversi',undefined,{...reversiAt(100),human:1})
+  while(t.pos.cells.filter(c=>!c).length>14){
+    const moves=legal(t.pos),ai=cpuTurn(t)
+    t=continueCoach(localTurn(t,{to:moves[(t.pos.ply*7)%moves.length]},ai,ai?'random':undefined))
+  }
+  assert.ok(cpuTurn(t)&&legal(t.pos).length>1)
+  return t
+}
 async function check(width,fallback){
   const page=await browser.newPage({viewport:{width,height:width<=340?655:850},locale:'ja-JP',hasTouch:width<800,serviceWorkers:'block'})
   page.setDefaultTimeout(9000)
@@ -181,6 +193,13 @@ async function check(width,fallback){
     await $('.match.coached').waitFor()
     await shot('coach-max')
     assert.match(await $('.match-mode').innerText(),/Lv\.100/)
+    const lesson=lateLesson()
+    await seedGame(page,'banbiyori-coach-v1-reversi',lesson)
+    await resume('.coach-continue',100)
+    await label(lesson.pos.ply+1+'手目')
+    const solved=await read('coach')
+    assert.equal(solved.pos.ply,lesson.pos.ply+1)
+    assert.equal(solved.coach.note.method,'endgame','the lesson accepts and explains the solved move')
     await page.reload({waitUntil:'domcontentloaded'})
     await config()
     await choose(99)

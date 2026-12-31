@@ -1,6 +1,7 @@
 import {Illegal,play,type Action,type Kind,type Position,type Side} from '../game.ts'
 import {fiveTactic} from '../cpu/gomoku.ts'
 import {isMethod,matchesDecision,type Method,type Variation} from '../cpu/decision.ts'
+import {stages} from '../cpu/reversiStages.ts'
 
 export type Note=Variation&{before:Position;move:Action;actor:Side;method?:Method}
 export type Coach={note?:Note}
@@ -8,11 +9,15 @@ export type SavedCoach=Variation&{paused:boolean;method?:Method}
 export const coachPrefix='banbiyori-coach-v1-'
 export const coachKey=(kind:Kind)=>coachPrefix+kind
 
+// The original strongest CPU solves the last 13 squares. Newer strategies
+// start earlier, so accept the widest range that any of them can solve.
+const solvable=Math.max(13,...stages.map(s=>s.end))
+
 function fitsPosition(p:Position,after:Position,a:Action,method?:Method){
   if(!matchesDecision(p.kind,a,method,p.ply,!!p.go?.passes))return false
   if(method==='win')return after.outcome?.winner===p.turn
   if(method==='block'||method==='fork')return fiveTactic(p,a.to,method)
-  if(method==='endgame')return p.cells.filter(c=>!c).length<=13
+  if(method==='endgame')return p.cells.filter(c=>!c).length<=solvable
   if(method==='longGame')return p.ply>p.cells.length*2
   return true
 }
