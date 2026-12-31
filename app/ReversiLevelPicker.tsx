@@ -1,12 +1,19 @@
-import {Check,Minus,Plus} from 'lucide-react'
+import {Minus,Plus} from 'lucide-react'
 import type {CSSProperties} from 'react'
 import {levels,levelNames,type Strength} from '../lib/cpu/level'
 import {reversiAt,reversiName,reversiRank} from '../lib/cpu/reversiLevels'
 import {reversiOrder} from '../lib/cpu/reversiOrder'
 import {Bot} from './LevelPicker'
 
+const max=reversiOrder.length
+const shortcuts=[
+  ...levels.map(level=>({level,name:levelNames[level],n:reversiRank({level})!})),
+  {level:'master',name:'最強',n:max},
+]
+const progress=(n:number)=>(n-1)/(max-1)*100+'%'
+
 export function ReversiLevelPicker({cpu,choose}:{cpu:Strength;choose:(value:Strength)=>void}){
-  const rank=reversiRank(cpu),max=reversiOrder.length
+  const rank=reversiRank(cpu)
   if(rank===null)return <div className="rv-picker rv-control">
     <div className="rv-readout"><Bot level={cpu.level}/><b>{reversiName(cpu)}</b></div>
     <p className="cpu-hint">以前の対戦相手です。そのまま対戦するか、現在のレベルから選び直せます。</p>
@@ -25,18 +32,18 @@ export function ReversiLevelPicker({cpu,choose}:{cpu:Strength;choose:(value:Stre
       </div>
       <input type="range" aria-label="CPUレベル" min={1} max={max} step={1} value={rank}
         aria-valuetext={'レベル'+rank} onChange={e=>update(e.currentTarget.valueAsNumber)}
-        style={{'--rv-progress':(rank-1)/(max-1)*100+'%'} as CSSProperties}/>
-      <div className="rv-scale" aria-hidden="true"><span>1</span><span>25</span><span>50</span><span>75</span><span>{max}</span></div>
+        style={{'--rv-progress':progress(rank)} as CSSProperties}/>
+      <div className="rv-scale" aria-hidden="true">
+        {shortcuts.map(({level,n})=><span key={level} style={{left:progress(n)}}>{n}</span>)}
+      </div>
     </div>
-    <div className="rv-classic">これまでの強さ</div>
-    <div className="levels" role="group" aria-label="これまでの強さから選ぶ">
-      {levels.map(level=>{
-        const n=reversiRank({level})
-        return <button key={level} className={'level '+level} aria-pressed={n===rank} onClick={()=>choose({level})}>
-          <span>{levelNames[level]}</span><small>Lv.{n}</small>
-          {rank===n&&<Check size={14} strokeWidth={3} aria-hidden="true"/>}
+    <div className="rv-classic">強さの目安</div>
+    <div className="levels" role="group" aria-label="強さの目安から選ぶ">
+      {shortcuts.map(({level,name,n})=>
+        <button key={level} className={'level '+level} aria-pressed={n===rank} onClick={()=>update(n)}>
+          <span>{name}</span><small>Lv.{n}</small>
         </button>
-      })}
+      )}
     </div>
   </div>
 }
