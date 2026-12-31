@@ -13,6 +13,7 @@ import {historyProfiles,reversiAt,reversiRank} from '../lib/cpu/reversiLevels.ts
 import {decide} from '../lib/cpu/engine.ts'
 import {duel,trialRandom} from '../scripts/reversi/match.mjs'
 import {experiment} from '../scripts/reversi/experiment.mjs'
+import {masterMove} from '../lib/cpu/reversiExpert.ts'
 import {policyMove} from '../lib/cpu/reversiPolicy.ts'
 
 const opponent=(n,human=0)=>({...reversiAt(n),human})
@@ -143,7 +144,8 @@ test('the engine uses the measured policy and leaves the 3 legacy engines intact
     const random=()=>.42
     const actual=decide(pos,cpu.level,{...cpu,random,time:0})
     assert.ok(legal(pos).includes(actual.move.to))
-    if(cpu.reversiId)assert.deepEqual(actual,policyMove(pos,Number(id.slice(3)),random))
+    if(id.startsWith('v2-'))assert.deepEqual(actual,masterMove(pos,Number(id.slice(3)),random))
+    else if(cpu.reversiId)assert.deepEqual(actual,policyMove(pos,Number(id.slice(3)),random))
     else assert.deepEqual(actual,decide(pos,id,{random,time:0}))
   }
 })
@@ -184,4 +186,11 @@ test('worker identifies a ranked reply and keeps legacy replies backward-compati
     if(self===undefined)delete globalThis.self
     else globalThis.self=self
   }
+})
+
+test('unreleased master IDs have no access to game or save slots',()=>{
+  const cpu={level:'hard',reversiId:'v2-19',human:1}
+  assert.ok(!isOpponent(cpu,'reversi'))
+  assert.throws(()=>decide(initial('reversi'),cpu.level,cpu))
+  assert.ok(!valid('banbiyori-settings-v1-reversi',cpu))
 })

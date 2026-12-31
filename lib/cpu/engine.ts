@@ -1,6 +1,7 @@
 import type {Position,Action} from '../game.ts'
 import type {Decision} from './decision.ts'
 import {tuning} from './reversiLevels.ts'
+import {masterMove} from './reversiExpert.ts'
 import {policyMove} from './reversiPolicy.ts'
 import type {Level} from './level.ts'
 import {budget,type Options} from './search.ts'
@@ -19,7 +20,9 @@ export function decide(pos:Position,level:Level,options:EngineOptions={}):Decisi
   if(pos.outcome||pos.go?.review)throw Error('The game is not waiting for a move')
   if(options.reversiId!==undefined){
     if(pos.kind!=='reversi')throw Error('Reversi strategy used in another game')
-    return policyMove(pos,tuning(options.reversiId,level),options.random??Math.random)
+    const profile=tuning(options.reversiId,level)
+    const random=options.random??Math.random
+    return profile.master===undefined?policyMove(pos,profile.rate,random):masterMove(pos,profile.master,random)
   }
   const search=budget(level,options)
   switch(pos.kind){
