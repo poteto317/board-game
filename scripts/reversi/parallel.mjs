@@ -1,28 +1,51 @@
 import {Worker} from 'node:worker_threads'
 
-// Workers receive closed trial ranges. Merge results in the original batch
-// order, independent of core count or which side finished first.
-export async function parallel(tasks,jobs,onResult=()=>{}){
+function execute(worker,task){
+  return new Promise((resolve,reject)=>{
+    function clear(){
+      worker.off('message',receive)
+      worker.off('error',fail)
+      worker.off('exit',stop)
+    }
+    function fail(error){clear();reject(error)}
+    function stop(code){fail(Error('Experiment worker exited before responding ('+code+')'))}
+    function receive(value){clear();resolve(value)}
+    worker.once('error',fail)
+    worker.once('exit',stop)
+    worker.once('message',receive)
+    worker.postMessage(task)
+  })
+}
+
+// Workers receive closed trial ranges. Only the parent can allocate a new
+// range or commit a result, including when a long experiment is resumed.
+export async function distribute(jobs,pull,accept){
   if(!Number.isSafeInteger(jobs)||jobs<1)throw Error('Invalid concurrency')
-  const results=Array(tasks.length)
-  let next=0
+  let failed=false
   async function run(){
+    let task=pull()
+    if(!task)return
     const worker=new Worker(new URL('./batches.mjs',import.meta.url))
     try{
-      while(next<tasks.length){
-        const i=next++
-        results[i]=await new Promise((resolve,reject)=>{
-          worker.once('error',reject)
-          worker.once('message',answer=>{
-            worker.removeListener('error',reject)
-            resolve(answer)
-          })
-          worker.postMessage(tasks[i])
-        })
-        onResult(results[i],i)
+      while(task){
+        const answer=await execute(worker,task)
+        if(failed)return
+        accept(answer,task)
+        task=pull()
       }
-    }finally{await worker.terminate()}
+    }catch(e){failed=true;throw e}
+    finally{await worker.terminate()}
   }
-  await Promise.all(Array.from({length:Math.min(jobs,tasks.length)},run))
+  await Promise.all(Array.from({length:jobs},run))
+}
+
+export async function parallel(tasks,jobs,onResult=()=>{}){
+  const results=Array(tasks.length)
+  let next=0
+  await distribute(jobs,()=>next<tasks.length?{...tasks[next],taskNumber:next++}:null,
+    (answer,{taskNumber:i})=>{
+      results[i]=answer
+      onResult(answer,i)
+    })
   return results
 }
