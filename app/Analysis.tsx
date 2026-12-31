@@ -170,6 +170,6 @@ function Report({r,frames,t,entries,index,setIndex,reverse,rotate}:ViewProps&{en
       </div>
       <p className="review-note">短い先読みによる評価です。目安としてお使いください。</p>
     </section>
-    {settings&&<Practice t={t} pos={before} human={item.side} level={r.level} close={()=>configure(false)}/>}
+    {settings&&<Practice t={t} pos={before} human={item.side} choice={r} close={()=>configure(false)}/>}
   </div>
 }

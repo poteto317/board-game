@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState,type CSSProperties} from 'react'
 import {createPortal} from 'react-dom'
 import {Clapperboard,ScanSearch,Gauge,GitBranch,Pause,Play,RotateCw,SkipBack,SkipForward,StepBack,StepForward} from 'lucide-react'
 import {sideName,titles,score,type Position} from '../lib/game'
-import {levelNames} from '../lib/cpu/level'
+import {strengthName} from '../lib/cpu/opponent'
 import {notation} from '../lib/notation'
 import {canPractice,replayPositions} from '../lib/replay'
 import type {Result} from '../lib/results'
@@ -89,7 +89,7 @@ function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
       marks={last&&last.to>=0?{view:'better',move:last,better:last}:undefined}/></div>
     <section className="replay-player" aria-label="棋譜の操作">
       <div className="replay-meta">
-        <span>{mode}{r.level?'・'+levelNames[r.level]:''}</span>
+        <span>{mode}{r.level?'・'+strengthName(r.kind,r):''}</span>
         <time dateTime={new Date(r.at).toISOString()}>{new Date(r.at).toLocaleDateString('ja-JP')}</time>
         {end>0&&<button className="replay-speed" title="再生速度を変える" aria-label={'再生速度 '+speed+'倍'} onClick={()=>setSpeed(speed===2?0.5:speed===1?2:1)}>
           <Gauge size={17}/>{speed}×
@@ -127,7 +127,7 @@ function Player({r,frames,t,index,setIndex,reverse,rotate}:ViewProps){
       {pos.go?.review&&<GoTotals pos={pos}/>}
       {!end&&first===0&&<p className="replay-hint">着手前に終局したため、初期局面のみ表示します。</p>}
     </section>
-    {settings&&<Practice t={t} pos={pos} level={r.level} close={()=>configure(false)}/>}
+    {settings&&<Practice t={t} pos={pos} choice={r} close={()=>configure(false)}/>}
   </div>
 }
 

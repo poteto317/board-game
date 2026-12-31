@@ -3,7 +3,7 @@ import {useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {CheckCircle2,ChevronRight,Eye,GitBranch,Hand,Puzzle,RotateCcw,Lightbulb,Trophy} from 'lucide-react'
 import {Illegal,play,sideName,titles,type Action,type Position} from '../lib/game'
 import {declarePoints} from '../lib/shogi'
-import {levelNames} from '../lib/cpu/level'
+import {strengthName} from '../lib/cpu/opponent'
 import {movePlaces,analysisPlaces} from '../lib/places'
 import {gradeNames,same} from '../lib/review/types'
 import type {Result} from '../lib/results'
@@ -34,7 +34,7 @@ export function timeLabel(r:Result){
   return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())
 }
 export function sourceLabel(r:Result){
-  return timeLabel(r)+'　'+modes[r.mode]+(r.level?'・'+levelNames[r.level]:'')
+  return timeLabel(r)+'　'+modes[r.mode]+(r.level?'・'+strengthName(r.kind,r):'')
 }
 
 type RoundProps={questions:Question[];t:Table;close:()=>void;focused?:boolean;daily?:Schedule}
@@ -178,7 +178,7 @@ function PuzzleBoard({q,pos,t,next,last,focused,daily}:PuzzleProps){
       </section>
     </div>}
     {volatile&&<p className="drill-alert" role="alert">進み具合を保存できません。画面を閉じると消えます。</p>}
-    {practice&&<Practice pos={pos} t={t} level={record?.level} human={turn} close={()=>playOn(false)}/>}
+    {practice&&<Practice pos={pos} t={t} choice={record} human={turn} close={()=>playOn(false)}/>}
   </div>
 }
 
