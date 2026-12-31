@@ -94,7 +94,7 @@ export function diskScores(pos:Position){
   return {exact,scores:scores.sort((a,b)=>b.value-a.value)}
 }
 
-export function reversi(pos:Position,search:Search):Decision{
+export function reversi(pos:Position,search:Search,fixedDepth?:3):Decision{
   const {root,spaces,side,solve,change}=tree(pos,search.check)
   if(!root.length)throw Error('No legal Reversi move')
   if(root.length===1)return {move:{to:root[0].to},method:'only'}
@@ -103,7 +103,7 @@ export function reversi(pos:Position,search:Search):Decision{
     const play=random?search.pick(root):search.pick(root.sort((a,b)=>b.flips.length-a.flips.length),2)
     return {move:{to:play.to},method:random?'random':'flips'}
   }
-  const depth=search.level==='normal'?2:spaces.length<=13?spaces.length:7
+  const depth=fixedDepth??(search.level==='normal'?2:spaces.length<=13?spaces.length:7)
   let reply:Variation['reply']
   const best=search.deepen(search.pick(root,Math.min(3,root.length)),1,depth,(d,last)=>{
     const first=root.indexOf(last)
