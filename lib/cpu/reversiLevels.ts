@@ -1,5 +1,5 @@
 import type {Level,Strength} from './level.ts'
-import {profileRate,profileStrength} from './reversiProfile.ts'
+import {profileRate,profileStrength,masterIndex} from './reversiProfile.ts'
 import {reversiOrder} from './reversiOrder.ts'
 import catalog from './reversiCatalog.json' with {type:'json'}
 
@@ -36,5 +36,5 @@ export function isProfile(id:unknown,level:unknown):id is string{
 
 export function tuning(id:string,level:Level){
   if(!isProfile(id,level))throw RangeError('Unknown Reversi strategy')
-  return profileRate(id)
+  return id.startsWith('v2-')?{master:masterIndex(id)}:{rate:profileRate(id)}
 }
