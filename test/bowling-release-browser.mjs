@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {standaloneFile} from '../scripts/standalone.mjs'
-import {testBrowser,button,wk} from './speed-browser-tools.mjs'
+import {testBrowser,wk} from './speed-browser-tools.mjs'
 
 const file=standaloneFile(readFileSync('android/AndroidManifest.xml','utf8'))
 const {browser,stop}=await testBrowser()
@@ -18,7 +18,12 @@ try{
   await page.goto(pathToFileURL(resolve(file)).href,{waitUntil:'domcontentloaded'})
   await page.locator('.game-card.bowling').click()
   await page.locator('.modes.bowling').getByRole('button',{name:'チュートリアル'}).click()
-  await button(page,'投げる').click()
+  const ball=await page.locator('.bw-ball').boundingBox()
+  const x=ball.x+ball.width/2,y=ball.y+ball.height/2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x,y-120,{steps:5})
+  await page.mouse.up()
   await page.getByText('ストライク！ 練習クリア').waitFor()
   assert.deepEqual(errors,[])
   console.log('bowling release browser: ok'+(wk?' (webkit)':''))
