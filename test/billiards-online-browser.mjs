@@ -38,11 +38,23 @@ async function resign(p){
 const resume=p=>p.locator('.resumes button').filter({hasText:'ビリヤード'}).first()
 
 async function play(){
-  const a=await f.device(null,390,844,{motion:true}),b=await f.device(null,844,390)
+  const sent=[]
+  const a=await f.device(null,390,844,{motion:true,after:async data=>{if(data.op==='move')sent.push(data.move)}})
+  const b=await f.device(null,844,390)
   const code=await numbered(a,b)
   assert.equal(await shootButton(b).isDisabled(),true)
   const rack=await layout(a)
-  await shootButton(a).click()
+  const ball=await a.locator('.bl-ball[data-ball="0"]').boundingBox()
+  const x=ball.x+ball.width/2,y=ball.y+ball.height/2
+  await a.mouse.move(x,y)
+  await a.mouse.down()
+  await a.mouse.move(x+64,y-25)
+  // Release at a new position with no intervening move. The server must
+  // get the vertical, full power stroke exactly once, even after native up.
+  await a.locator('.bl-table').dispatchEvent('pointerup',{
+    pointerType:'mouse',pointerId:1,isPrimary:true,button:0,buttons:0,clientX:x,clientY:55
+  })
+  await a.mouse.up()
   await a.getByText('球が動いています').waitFor()
   assert.equal(await shootButton(a).isDisabled(),true)
   await a.getByText('球が動いています').waitFor({state:'detached'})
@@ -50,6 +62,7 @@ async function play(){
   const after=await layout(a)
   assert.notEqual(after,rack)
   await sameAs(b,after)
+  assert.deepEqual(sent,[{dx:1,dy:0,power:100}])
   await capture(a,'online')
   // Leaving and returning shows the same table without replaying the shot.
   await a.locator('.bl-game .modal-head [aria-label="閉じる"]').click()
