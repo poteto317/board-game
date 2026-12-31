@@ -5,10 +5,10 @@ const cutoff=Symbol('budget')
 
 // Only completed iterations are used. This keeps the result valid even
 // when a slower device runs out of time halfway through a variation.
-export function budget(level:Level,options:Options={}){
+export function budget(level:Level,options:Options={},now=()=>performance.now()){
   const random=options.random??Math.random
-  const deadline=performance.now()+(options.time??(level==='hard'?840:level==='normal'?255:70))
-  const check=()=>{if(performance.now()>=deadline)throw cutoff}
+  const deadline=now()+(options.time??(level==='hard'?840:level==='normal'?255:70))
+  const check=()=>{if(now()>=deadline)throw cutoff}
   let completed=0
   function deepen<T>(best:T,first:number,last:number,step:(depth:number,previous:T)=>T){
     for(let depth=first;depth<=last;depth++){
@@ -21,6 +21,6 @@ export function budget(level:Level,options:Options={}){
     return best
   }
   const pick=<T>(items:T[],limit=items.length)=>items[Math.floor(random()*Math.min(limit,items.length))]
-  return {random,level,check,deepen,pick,get completed(){return completed},expired:()=>performance.now()>=deadline}
+  return {random,level,check,deepen,pick,get completed(){return completed},expired:()=>now()>=deadline}
 }
 export type Search=ReturnType<typeof budget>
