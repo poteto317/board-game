@@ -1,23 +1,16 @@
 import {ChevronRight,Crown,FastForward,Flag,History,House,Lock,RotateCcw,RotateCw,SlidersHorizontal,Trophy,UserRound} from 'lucide-react'
 import {levelNames} from '../../lib/cpu/level'
-import {face,suits} from '../../lib/daifugo/cards'
+import {suits} from '../../lib/daifugo/cards'
 import {active,titleOf} from '../../lib/daifugo/ranks'
-import {reversed,sequence,type Cleared} from '../../lib/daifugo/model'
+import {reversed,type Cleared} from '../../lib/daifugo/model'
 import {cutName,presetTitle} from '../../lib/daifugo/rules'
-import {latestClear,type View} from '../../lib/daifugo/view'
+import {latestClear,seatState,strength,type View} from '../../lib/daifugo/view'
 import {Notice} from '../Match'
 import {usePlayer} from '../usePlayer'
 import {Card,Cards} from './Cards'
 import {Controls,playName} from './Controls'
 import type {DfProps} from './Setup'
 
-function seatState(v:View,i:number){
-  if(v.winners.includes(i))return (v.winners.indexOf(i)+1)+'位'
-  if(v.resigned.includes(i))return '投了'
-  if(v.fallen===i)return '都落ち'
-  if(v.losers.includes(i))return (v.count-v.losers.indexOf(i))+'位'
-  return v.passed.includes(i)?'パス':i===v.turn?'手番':''
-}
 function ClearedPile({cut,names}:{cut:Cleared;names:string[]}){
   return <div className="df-cleared">
     <div className="df-pile">{cut.cards.map(id=><Card id={id} key={id}/>)}</div>
@@ -29,11 +22,11 @@ function Felt({v,names,shared}:{v:View;names:string[];shared:boolean}){
   const cut=latestClear(v)
   const last=v.log.at(-1)
   const marks=lock.suits??lock.required
-  const alerts=[v.rev?'革命':v.custom?'特別な強さ':'',v.back?'11バック':'',v.frozen?'革命不可':'',
+  const {flags,label:sequenceLabel}=strength(v)
+  const alerts=[...flags,
     marks?.length?marks.map(s=>suits[s]).join('')+(lock.suits?'縛り':'を含む'):'',
     lock.red!==undefined?'赤'+lock.red+'枚縛り':'',lock.gap?'数字 ＋'+lock.gap:'',lock.face?'絵札禁止':'',
     lock.sealed?'鉄壁':'',v.ace!==undefined?names[v.ace]+'が次の親':''].filter(Boolean)
-  const sequenceLabel=sequence(v).filter(n=>n!==16||v.rules.includes('joker')).map(n=>n===16?'★':face(n)).join(' ')
   return <section className="df-felt" aria-label="場">
     <div className="df-seats">
       {names.map((name,i)=>{
