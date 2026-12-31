@@ -2,7 +2,9 @@ import {useMemo,useState,type ReactNode} from 'react'
 import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy,Puzzle,Target} from 'lucide-react'
 import {titles,sideName} from '../lib/game'
 import {roomTitles,roomKinds,type RoomKind} from '../lib/roomKinds'
-import {levels,levelNames,type Level} from '../lib/cpu/level'
+import {levels,levelNames} from '../lib/cpu/level'
+import {strengthKey,strengthName} from '../lib/cpu/opponent'
+import {historyProfiles} from '../lib/cpu/reversiLevels'
 import {localResult,onlineResult,byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {tagText} from '../lib/player/identity'
 import {usePlayer} from './usePlayer'
@@ -81,15 +83,28 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
   </tr>
 }
 type Listing={uno:UnoResult[];bowling:BowlingResult[];billiards:BilliardsResult[];memory:MemoryResult[];speed:SpeedResult[];rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[];poker:PokerResult[];hockey:HockeyResult[];tag:TagResult[]}
+function levelOptions(kind:Scope,rows:Result[]){
+  const classic=levels.map(level=>({id:String(level),label:levelNames[level],level}))
+  if(kind!=='reversi'&&kind!=='all')return classic
+  const played=new Set(rows.filter(r=>r.kind==='reversi').map(strengthKey))
+  const ranked=historyProfiles(played).flatMap(cpu=>{
+    const id=cpu.reversiId??cpu.level
+    if(kind==='all'&&!cpu.reversiId)return []
+    return [{id,label:strengthName('reversi',cpu),level:cpu.level}]
+  })
+  return kind==='reversi'?ranked:[...classic,...ranked]
+}
+
 function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,mode,kind}:Listing&{mode:Mode;kind:Scope}){
   const cpu=mode==='cpu'||mode==='practice'
+  if(cpu&&kind==='reversi'&&!rows.length)return null
   if((kind==='bowling'||kind==='billiards'||kind==='memory'||kind==='speed'||kind==='hockey')&&!cpu)return null
   return <table className={'result-table '+mode}>
     <caption>{cpu?'CPUの強さ別':isUnoGameKind(kind)||kind==='tag'||kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>
     <thead><tr><th scope="col">{cpu?'強さ':isUnoGameKind(kind)||kind==='tag'||kind==='daifugo'||kind==='poker'?'人数':kind==='mahjong'?'席':'手番'}</th>
       {['勝ち','負け','引分','勝率'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>
-      {cpu?levels.map(l=><StatRow id={l} key={l} label={levelNames[l]} icon={<Bot level={l}/>} s={merge(
+      {cpu?levelOptions(kind,rows).map(({id,label,level:l})=><StatRow id={id} key={id} label={label} icon={<Bot level={l}/>} s={id!==l?byLevel(rows,id,mode):merge(
         byLevel(rows,l,mode),mahjongSummary(extra,mode,l),cardSummary(cards,l),pokerSummary(poker,l),hockeySummary(hockey,l),tagSummary(tag,l),speedSummary(speed,l),memorySummary(memory,l),billiardsSummary(billiards,l),bowlingSummary(bowling,l),unoSummary(uno,l)
       )}/>):
         isUnoGameKind(kind)?[2,3,4].map(n=><StatRow key={n} id={'un-'+n} label={n+'人'} s={unoSummary(uno.filter(r=>r.count===n))}/>):
@@ -130,7 +145,7 @@ function PastGame({r,open,solve}:{r:Result;solve:(r:Result)=>void;open:(r:Result
     <span className={'past-mark '+value}>{result}</span>
     <div className="past-info">
       <div><b>{titles[r.kind]}{r.size?' '+r.size+'路':''}</b>
-        {r.level&&<span className={'past-level '+r.level}>{levelNames[r.level]}</span>}
+        {r.level&&<span className={'past-level '+r.level}>{strengthName(r.kind,r)}</span>}
       </div>
       {r.opponent&&<small className="past-opponent">対戦相手　{r.opponent.name} {tagText(r.opponent.tag)}</small>}
       <small>{shared?'':seat+' ｜ '}{r.line?.start?.ply?r.line.start.ply+'〜':''}{r.ply}手・{r.reason}</small>
@@ -167,11 +182,11 @@ function PairGamePast({r}:{r:SpeedResult|MemoryResult|BilliardsResult|BowlingRes
     </time>
   </li>
 }
-function Log({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,cpu,t,refresh}:Listing&{cpu:boolean;t:Table;refresh:(ok:boolean)=>void}){
+function Log({kind,uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,cpu,t,refresh}:Listing&{kind:Scope;cpu:boolean;t:Table;refresh:(ok:boolean)=>void}){
   const [drill,drillFor]=useState<Result>()
   const [record,show]=useState<{r:Result;analyze:boolean}|null>(null)
   const open=(r:Result,analyze=false)=>show({r,analyze})
-  const [filter,setFilter]=useState<Level|'all'>('all')
+  const [filter,setFilter]=useState('all')
   const [limit,setLimit]=useState(10)
   // Valid legacy records can carry extra fields. Their source determines
   // how they render, even when optional property names overlap.
@@ -188,14 +203,14 @@ function Log({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,t
     ...poker.map(record=>({source:'poker' as const,record})),
     ...cards.map(record=>({source:'daifugo' as const,record}))
   ].sort((a,b)=>b.record.at-a.record.at)
-  const filtered=filter==='all'?all:all.filter(({record})=>record.level===filter)
+  const filtered=filter==='all'?all:all.filter(item=>(item.source==='board'?strengthKey(item.record):item.record.level)===filter)
   return <section className="result-log">
     <header>
       <h3><History size={19}/>対戦履歴</h3>
       {cpu&&<label className="filter-level">
-        <select aria-label="履歴の強さ" value={filter} onChange={e=>{setLimit(10);setFilter(e.target.value as Level|'all')}}>
+        <select aria-label="履歴の強さ" value={filter} onChange={e=>{setLimit(10);setFilter(e.target.value)}}>
           <option value="all">すべての強さ</option>
-          {levels.map(l=><option value={l} key={l}>{levelNames[l]}</option>)}
+          {levelOptions(kind,rows).map(({id,label})=><option value={id} key={id}>{label}</option>)}
         </select><ChevronDown size={16} aria-hidden="true"/>
       </label>}
     </header>
@@ -274,7 +289,7 @@ export function ResultBook({t}:{t:Table}){
           {(kind==='poker'||poker.length>0)&&'ポーカーは1ハンドの収支がプラスなら勝ち、0なら引き分けです。'}
           {(kind==='daifugo'||cards.length>0)&&'大富豪は1位が勝ちです。CPU対戦とオンラインの順位・ルールを記録します。'}
           {(kind==='mahjong'||extra.length>0)&&<>麻雀は1位が勝ち、同点首位は引き分けです。{mode==='shared'?'合計と分析には、履歴で選んだ自分の席を使います。':''}</>}</p>
-        <Log uno={uno} bowling={bowling} billiards={billiards} memory={memory} speed={speed} tag={tag} hockey={hockey} poker={poker} cards={cards} extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
+        <Log kind={kind} uno={uno} bowling={bowling} billiards={billiards} memory={memory} speed={speed} tag={tag} hockey={hockey} poker={poker} cards={cards} extra={extra} refresh={refresh} key={kind+mode} t={t} rows={rows} cpu={mode==='cpu'||mode==='practice'}/>
       </>:<p role="status">成績を読み込んでいます…</p>}
       <p className="result-storage">{player.profile.name} のアカウントの対局を表示しています。</p>
     </div>
@@ -290,7 +305,7 @@ export function ResultLink({t}:{t:Table}){
   const [current]=useState(()=>player?null:local?localResult(local):live?onlineResult(live):null)
   if(!pos?.outcome)return null
   const mode=local?.practice?'practice':local?.cpu?'cpu':live?'online':'shared'
-  const rows=results.rows.filter(r=>r.kind===pos.kind&&r.mode===mode&&(!local?.cpu||r.level===local.cpu.level))
+  const rows=results.rows.filter(r=>r.kind===pos.kind&&r.mode===mode&&(!local?.cpu||strengthKey(r)===strengthKey(local.cpu)))
   const s=summarize(rows)
   const record=current??rows.find(r=>r.id===(local?.id??live?.finished?.id))
   return <>
@@ -298,7 +313,7 @@ export function ResultLink({t}:{t:Table}){
     <div className="finish-links">
       {player&&<button className="result-link" onClick={()=>t.show('results')}>
         <ChartNoAxesColumn size={18}/>対戦成績
-        {s.played>0&&<span>{mode==='shared'?'先手':local?.cpu?levelNames[local.cpu.level]+'・':''}勝率 {rateText(s)}</span>}
+        {s.played>0&&<span>{mode==='shared'?'先手':local?.cpu?strengthName(pos.kind,local.cpu)+'・':''}勝率 {rateText(s)}</span>}
       </button>}
       {record&&hasLine(record)&&<button className="instant-replay" onClick={()=>setOpen('replay')}><CirclePlay size={18}/>棋譜再生</button>}
     </div>
