@@ -1,31 +1,42 @@
+import {useId} from 'react'
+import {Lighting,LanePin} from './Deck'
+import {RollingBall} from './RollingBall'
 import {Clock3,Play,UsersRound} from 'lucide-react'
 
-export function Pin({down=false}:{down?:boolean}){
-  return <g className={down?'bw-pin down':'bw-pin'}>
-    <circle r="4.6" fill="#fdfaf2" stroke="#0006" strokeWidth=".6"/>
-    <circle r="2.7" fill="none" stroke="#d8433a" strokeWidth="1.3"/>
-  </g>
-}
-export function Ball(){
-  return <g>
-    <circle r="8" fill="#3d5bd0" stroke="#0007" strokeWidth=".8"/>
-    <circle cx="-2" cy="-3" r="1.3" fill="#0b1238"/>
-    <circle cx="2.2" cy="-3.4" r="1.3" fill="#0b1238"/>
-    <circle cx=".4" cy="1" r="1.3" fill="#0b1238"/>
-    <path d="M-6-2Q-5-6-1-7" stroke="#fff8" strokeWidth="1.4" fill="none" strokeLinecap="round"/>
-  </g>
+export function BowlingIcon(){
+  return <svg aria-hidden="true" viewBox="0 0 26 26" width="25" height="25">
+    <g transform="rotate(14 16 12)">
+      <path d="M12 23Q9 18 12 12Q15 7 14 5C12 0 21 0 19 5Q18 7 21 12Q24 18 21 23Z" fill="#fff5e3"/>
+      <path d="M14 7H19M13 10H20" stroke="#d02952" strokeWidth="1.8"/>
+    </g>
+    <circle cx="9" cy="16" r="8.3" fill="#8675ff" stroke="#14132b"/>
+    <path d="M3 15Q4 11 8 10" stroke="#d0dfff" strokeWidth="1.6" fill="none"/>
+    <g fill="#17112c"><circle cx="8" cy="14" r="1.3"/><circle cx="12" cy="13" r="1.3"/><circle cx="11" cy="17" r="1.4"/></g>
+  </svg>
 }
 
 export function BowlingArt(){
+  const id=useId()
   return <div className="cover bowling">
     <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="320" height="180" fill="#1d1836"/>
-      <path d="M96 0H224L292 180H28Z" fill="#d9a963"/>
-      <path d="M128 0 100 180M160 0V180M192 0 220 180" stroke="#8a5a2c55" strokeWidth="2"/>
-      {[[124,22],[148,22],[172,22],[196,22],[136,38],[160,38],[184,38],[148,56],[172,56],[160,76]].map(([x,y])=>
-        <g key={x+'-'+y} transform={'translate('+x+' '+y+') scale(2)'}><Pin/></g>)}
-      <g transform="translate(142 134) scale(2.8)"><Ball/></g>
-      <path d="M150 112Q176 96 166 82" stroke="#fff9" strokeWidth="3" strokeDasharray="5 7" fill="none"/>
+      <Lighting id={id}/>
+      <rect width="320" height="180" fill="#231438"/>
+      <path d="M0 8H320M0 24H320M0 42H320" stroke={'url(#'+id+'neon)'} strokeWidth="3"/>
+      <path d="M0 49H320V180H0Z" fill={'url(#'+id+'side)'}/>
+      <path d="M91 50H229L330 180H-10Z" fill={'url(#'+id+'wood)'}/>
+      <path d="M91 50 -10 180M229 50 330 180" stroke="#221b39" strokeWidth="18"/>
+      <path d="M75 50 -30 174M245 50 350 174" stroke={'url(#'+id+'neon)'} strokeWidth="6"/>
+      {Array.from({length:13},(_,i)=><path key={i} d={'M'+(160+(i-6)*10)+' 50L'+(160+(i-6)*24)+' 180'}
+        stroke="#89332d" opacity=".3" strokeWidth="1.2"/>)}
+      <ellipse cx="160" cy="63" rx="147" ry="65" fill={'url(#'+id+'light)'}/>
+      <path d="M103 98 44 67 93 79 59 20 117 77 100 6 149 74 169 16 175 74 242 12 212 75 284 46 228 102Z"
+        fill="#ffdd78" opacity=".87"/>
+      {[[69,92,-55,3.7],[126,85,-20,4.6],[182,67,19,4.25],[229,83,53,4.05],[218,111,28,3.7]].map(([x,y,a,k])=>
+        <g key={x} transform={'translate('+x+' '+y+') rotate('+a+') scale('+k+')'}><LanePin id={id} down={false} left={false}/></g>)}
+      <path d="M67 180 143 100H188L172 180Z" fill="#9658f4" opacity=".52"/>
+      <path d="M69 170 109 135M86 174 111 152M176 169 185 144" stroke="#fff5e1" strokeLinecap="round" strokeWidth="3.5"/>
+      <g transform="translate(148 114) rotate(18) scale(3.8)"><RollingBall id={id} y={0} charge={0} active={false}/></g>
+      <path d="M248 112 252 122 264 125 252 129 249 140 245 129 234 126 245 122ZM86 26 89 33 96 35 89 38 86 45 83 38 76 35 83 33Z" fill="#fff5bb"/>
     </svg>
   </div>
 }

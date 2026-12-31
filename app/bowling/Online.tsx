@@ -27,10 +27,10 @@ export function BowlingOnline({room,t,sound,blocked}:Props){
   const dialog=overlay&&(overlay.dialog==='help'||!outcome&&(overlay.dialog!=='resign'||overlay.version===version))?overlay.dialog:null
   const show=(dialog:Overlay)=>setOverlay(dialog?{dialog,version}:null)
   // The match keeps running behind dialogs, but its replay waits to be seen.
-  const {visible,frame,playing}=usePlayback(board,last,blocked||!!dialog,sound)
+  const {visible,recent,frame,playing}=usePlayback(board,last,blocked||!!dialog,sound)
   const locked=busy||blocked||offline||!!dialog||!!outcome||board.turn!==seat
   const notice=offline?'再接続しています…':t.error
-  return <Arena game={visible} frame={frame} playing={playing} mark={last?.mark??null} names={names} seat={seat}
+  return <Arena game={visible} recent={recent} frame={frame} playing={playing} mark={last?.mark??null} knocked={last?.knocked} names={names} seat={seat}
     subtitle={'オンライン ・ '+room.round+'戦目'}
     locked={locked} sound={sound} busy={busy} online dialog={dialog} show={show} leave={t.home}
     resign={()=>{show(null);void t.submitBowling('resign')}}

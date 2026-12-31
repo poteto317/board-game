@@ -1,66 +1,98 @@
 import {useLayoutEffect,useRef,useState,type ReactNode} from 'react'
-import {ArrowLeft,CircleHelp,Flag,House,RotateCcw,Trophy,Volume2,VolumeX,CircleDot} from 'lucide-react'
+import {ArrowLeft,CircleHelp,Flag,House,RotateCcw,Trophy,Volume2,VolumeX,ArrowUpFromDot} from 'lucide-react'
 import type {Feat,Game,Shot} from '../../lib/bowling/game'
 import type {Frame} from '../../lib/bowling/physics'
+import {practice} from '../../lib/bowling/lesson'
 import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
 import {Lane} from './Lane'
+import {ShotStatus} from '../ShotStatus'
+import {useSwipe} from '../useSwipe'
+import {laneAction} from './swipe'
 import {Scorecard} from './Scorecard'
+import {BowlingIcon} from './Art'
+import {PinMap} from './PinMap'
 
-export type Overlay='help'|'exit'|'resign'|null
+export type Overlay='scores'|'help'|'exit'|'resign'|null
+
+const lessonShot=practice().shot
 
 type Props={
-  game:Game;frame:Frame|null;playing:boolean;mark:Feat;names:string[];subtitle:string;sound:GameSound
-  locked:boolean;busy?:boolean;online?:boolean;lesson?:boolean;seat?:number;instruction?:string;hint?:Shot
+  game:Game;frame:Frame|null;recent:Frame[];playing:boolean;mark:Feat;knocked?:number;names:string[];subtitle:string;sound:GameSound
+  locked:boolean;busy?:boolean;online?:boolean;lesson?:boolean;seat?:number;instruction?:string
   dialog:Overlay;show:(next:Overlay)=>void;leave:()=>void;resign?:()=>void;throwBall:(shot:Shot)=>void
   notice?:ReactNode;exitNotice?:ReactNode;children?:ReactNode
 }
 
 const feats={strike:'ストライク！ ',spare:'スペア！ ',gutter:'ガター。 '}
 
-function guidance({game,names,playing,mark,seat}:Props){
+function guidance({game,names,playing,mark,knocked,seat}:Props){
   if(playing)return '球が転がっています'
-  const feat=mark?feats[mark]:''
-  if(names.length===1)return feat+(game.fresh?'レーンで狙いを、球で立ち位置を調整':'残りのピンをねらおう')
+  const feat=mark?feats[mark]:knocked!==undefined?knocked+'本！ ':''
+  if(names.length===1)return feat+(game.fresh?'ピンに向かってスワイプ':'残りのピンへスワイプ')
   const name=names[game.turn]
   if(seat!==undefined&&game.turn!==seat)return feat+name+' が投げます'
-  return feat+name+'の番'+(game.fresh?'':'（2投目以降）')
+  return feat+name+'の番 · 上へスワイプ'
 }
 
 function Rules({online}:{online?:boolean}){
   return <>
     <p>10フレームで倒したピンの数を競います。1フレームは2投まで。1投で全部倒すとストライク（X）、2投で倒すとスペア（/）で、次の投球の本数が加算されます。10フレーム目は最大3投です。</p>
-    <p>レーンをなぞってねらいを決め、手前の球をつかんで立つ位置を動かします。曲がりと強さを選んで「投げる」を押します。強く投げるほどピンは散りますが、ねらいはぶれやすくなります。</p>
+    <p>レーンでピンに向かってスワイプ。長く動かすほど強く、離すと投げます。始点に戻すとキャンセル。球を真横に動かすと立ち位置を変えられます。</p>
+    <p>タップでねらいを決めて真上にスワイプするか、曲がりと強さを選んで「投げる」を押しても遊べます。練習では上へのスワイプでねらいと強さを補助します。立ち位置と曲がりは自分で選んだ値を使います。</p>
+    <p>強く投げるほどピンは散りますが、ねらいはぶれやすくなります。</p>
     {online&&<p>オンラインでは、この画面を開いていても対戦が進みます。</p>}
     <p>キーボードではレーンを選び、左右でねらい、Shiftと左右で立つ位置、上下で強さ、Enterで投げます。</p>
   </>
 }
 
-// The controls stay mounted, so a player's settings and focus carry over.
+// Reset a missed lesson only when the next attempt is visible. In a match
+// the settings carry over, and the controls stay mounted for keyboard focus.
+function useShotSettings(visibleThrow:number,lesson=false){
+  const [attempt,setAttempt]=useState(visibleThrow)
+  const [shot,setShot]=useState<Shot>(()=>lesson?lessonShot:{x:0,aim:0,curve:0,power:60})
+  if(lesson&&attempt!==visibleThrow){
+    setAttempt(visibleThrow)
+    setShot(lessonShot)
+  }
+  return {shot,setShot}
+}
+
 function Play(props:Props){
-  const {game,frame,playing,names,locked,instruction,hint,throwBall}=props
+  const {game,frame,playing,locked,instruction,lesson,throwBall,names}=props
   const active=!locked&&!playing
-  const [shot,setShot]=useState<Shot>(()=>hint??{x:0,aim:0,curve:0,power:60})
+  const {shot,setShot}=useShotSettings(game.n,lesson)
   const change=(next:Partial<Shot>)=>setShot(old=>({...old,...next}))
   const power=(delta:number)=>setShot(old=>({...old,power:Math.min(100,Math.max(1,old.power+delta))}))
   const root=useRef<HTMLDivElement>(null)
-  function fire(){
+  function fire(next:Shot){
     if(!active)return
-    // The button that was pressed is about to be disabled.
     root.current?.querySelector<SVGSVGElement>('.bw-lane')?.focus({preventScroll:true})
-    throwBall(shot)
+    setShot(next)
+    throwBall(next)
   }
+  const {events,action,holding}=useSwipe(active,game.n,stroke=>laneAction(stroke,shot,lesson?lessonShot:undefined),result=>{
+    if(result.kind==='aim')change({aim:result.aim})
+    if(result.kind==='stand')change({x:result.x})
+    if(result.kind==='throw')fire(result.shot)
+  })
+  const ready=action?.kind==='throw'?action.shot:null
+  const shown=action?.kind==='stand'?{...shot,x:action.x}:ready??shot
+  const fireCurrent=()=>fire(shot)
   return <div className="bw-play" ref={root}>
-    <Scorecard rolls={game.rolls} names={names} turn={game.turn} over={game.over}/>
-    <div className="mm-status" role="status" aria-atomic="true">{instruction??guidance(props)}</div>
+    <PinMap pins={game.pins}/>
+    <Scorecard rolls={game.rolls} names={names} turn={game.turn} over={game.over} inspect={()=>props.show('scores')}/>
+    <ShotStatus bowling active={active} cancel={action?.kind==='hold'} message={instruction??guidance(props)} ready={ready?.power}
+      holding={holding} moving={action?.kind==='stand'}/>
     <div className="bw-space">
-      <Lane pins={game.pins} frame={frame} shot={shot} active={active} onChange={change} onPower={power} onThrow={fire}/>
+      <Lane pins={game.pins} recent={props.recent} frame={frame} shot={shown} active={active} events={events} holding={holding}
+        charge={ready?.power??0} result={playing||lesson||!game.n?undefined:props.mark??props.knocked} onChange={change} onPower={power} onThrow={fireCurrent}/>
     </div>
-    <div className="bw-controls shot-controls">
-      <ShotSlider curve value={shot.curve} disabled={!active} onChange={curve=>change({curve})}/>
-      <ShotSlider value={shot.power} disabled={!active} onChange={power=>change({power})}/>
-      <button className="primary" disabled={!active} onClick={fire}><CircleDot size={19}/>投げる</button>
+    <div className={'bw-controls shot-controls'+(ready?' armed':'')}>
+      <ShotSlider curve value={shown.curve} disabled={!active||holding} onChange={curve=>change({curve})}/>
+      <ShotSlider value={shown.power} disabled={!active||holding} onChange={power=>change({power})}/>
+      <button className="primary" disabled={!active||holding} onClick={fireCurrent}><ArrowUpFromDot size={18}/>投げる</button>
     </div>
   </div>
 }
@@ -77,7 +109,7 @@ export function Arena(props:Props){
     else show('exit')
   }
   return <>
-    <Modal title="ボウリング" className="mm-game bw-game" icon={<CircleDot size={21}/>} close={close}
+    <Modal title="ボウリング" className="mm-game bw-game" icon={<BowlingIcon/>} close={close}
       action={<div className="mm-actions">
         <span>{subtitle}</span>
         <button className="icon" aria-label="効果音" aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
@@ -87,7 +119,10 @@ export function Arena(props:Props){
       {notice}
       {finished?children:<Play {...props}/>}
     </Modal>
-    {dialog==='help'?<Modal title="ボウリングの遊び方" close={dismiss}>
+    {dialog==='scores'?<Modal title={props.names.length===1?'スコア詳細':'全員のスコア'} close={dismiss}>
+      <Scorecard rolls={props.game.rolls} names={props.names} turn={props.game.turn} over={props.game.over}/>
+      <button className="primary" onClick={dismiss}>戻る</button>
+    </Modal>:dialog==='help'?<Modal title="ボウリングの遊び方" close={dismiss}>
       <Rules online={online}/>
       <button className="primary" onClick={dismiss}>戻る</button>
     </Modal>:dialog==='exit'||dialog==='resign'?<Modal title={dialog==='exit'?'ホームに戻りますか？':'投了しますか？'} close={dismiss}>
