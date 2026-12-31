@@ -1,3 +1,4 @@
+import {watchRoom} from './spectate/watch.ts'
 import {audienceRequest} from './spectate/access.ts'
 import {supported} from './spectate/policy.ts'
 import type {Notify} from './push/types.ts'
@@ -135,6 +136,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   if(input.length>2048)return failure('invalid')
   const cmd:Command=JSON.parse(input)
   if(!cmd||typeof cmd!=='object'||Array.isArray(cmd))return failure('invalid')
+  if(cmd.op==='watch')return watchRoom(db,cmd,Date.now())
   let id:string,profile:Player|undefined
   // Member seats are bound to the authenticated owner. Never fall back
   // to a device ticket on logout, session change, or failed authorization.
