@@ -38,5 +38,7 @@ export function useReplay<G,F>(game:G,n:number,build:()=>F[]|undefined,paused:bo
   })
 
   const frame=frames&&!done?frames[i]:null
-  return {frame,visible:frame&&pair.before!==null?pair.before:game}
+  // Only past positions from this move may contribute to streaks or impacts.
+  const recent=frame&&frames?frames.slice(Math.max(0,i-12),i+1):[]
+  return {frame,recent,visible:frame&&pair.before!==null?pair.before:game}
 }
