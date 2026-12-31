@@ -29,7 +29,6 @@ function Flight({shot}:{shot:Shot}){
 }
 
 export function Lane({pins,recent,frame,shot,active,events,holding,charge,result,onChange,onPower,onThrow}:Props){
-  const paint=useId()
   function key(e:KeyboardEvent){
     if(!active||holding)return
     const side=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0
@@ -40,16 +39,27 @@ export function Lane({pins,recent,frame,shot,active,events,holding,charge,result
     else if(power)onPower(power)
     else if(!e.repeat)onThrow()
   }
-  const ball=frame?frame.ball:{x:shot.x,y:0}
+  return <LanePicture pins={pins} frame={frame} recent={recent} result={result}
+    controls={{shot,active,events,holding,charge,onKeyDown:key}}/>
+}
+
+type Picture=Pick<Props,'pins'|'frame'|'recent'|'result'>&{
+  controls?:Pick<Props,'shot'|'active'|'events'|'holding'|'charge'>&{onKeyDown:(e:KeyboardEvent)=>void}
+}
+
+export function LanePicture({pins,recent,frame,result,controls}:Picture){
+  const paint=useId()
+  const {shot,active=false,holding,charge=0}=controls??{}
+  const ball=frame?frame.ball:{x:shot?.x??0,y:0}
 
   return <svg className={'bw-lane'+(active?' active':'')+(charge?' armed':'')+(holding?' held':'')} viewBox={'0 0 '+view.w+' '+view.h}
-    role="application" tabIndex={0} aria-label="レーン。上にスワイプで投げる。左右キーでねらい、Shiftと左右で立つ位置、上下キーで強さ、Enterで投げる"
-    {...events} onKeyDown={key}>
+    role={controls?"application":"img"} tabIndex={controls?0:undefined} aria-label={controls?"レーン。上にスワイプで投げる。左右キーでねらい、Shiftと左右で立つ位置、上下キーで強さ、Enterで投げる":"ボウリングのレーン"}
+    {...controls?.events} onKeyDown={controls?.onKeyDown}>
     <Deck id={paint}/>
     <text key={String(result)} className="bw-sign" aria-hidden="true" x="68" y="15.4" textAnchor="middle"
       fill={result===undefined?'#ffdc8e':'#fff8e0'}>{typeof result==='number'?result+(result===1?' PIN':' PINS'):result?.toUpperCase()??'BOWL'}</text>
     {[-12,-8,-4,0,4,8,12].map(x=><path key={x} className="bw-arrow" transform={spot(x,324-Math.abs(x)*6)} d="M-1.6 2.8 0-2.8 1.6 2.8Z"/>)}
-    {active&&<Flight shot={shot}/>}
+    {active&&shot&&<Flight shot={shot}/>}
     {ball&&recent.length>1&&<g aria-hidden="true" pointerEvents="none">
       {recent.map(({ball:p},i)=>p&&i%2===0&&<ellipse key={i} transform={spot(p.x,p.y)}
         rx={3+i*.34} ry={4+i*.36} fill="#6a40f1" opacity={.04+i*.022}/>)}
