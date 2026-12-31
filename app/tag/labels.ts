@@ -3,7 +3,7 @@ import type {Match} from '../../lib/tag/match.ts'
 
 export function labelsFor(m:Match,seat:number){
   const labels:{x:number;y:number;w:number;title:string;it:boolean}[]=[]
-  for(const i of seat===m.it?[seat]:[m.it,seat]){
+  for(const i of seat<0||seat===m.it?[m.it]:[m.it,seat]){
     const r=m.runners[i],it=i===m.it
     const title=it?i===seat?'あなた・鬼':'鬼':'あなた'
     const w=title.length*26+13
