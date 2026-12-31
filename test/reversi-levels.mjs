@@ -12,7 +12,7 @@ import {reversiOrder} from '../lib/cpu/reversiOrder.ts'
 import {historyProfiles,reversiAt,reversiRank} from '../lib/cpu/reversiLevels.ts'
 import {decide} from '../lib/cpu/engine.ts'
 import {duel,trialRandom} from '../scripts/reversi/match.mjs'
-import {experiment} from '../scripts/reversi/experiment.mjs'
+import {pilotPlan as experiment} from '../scripts/reversi/pilot.mjs'
 import {masterMove} from '../lib/cpu/reversiExpert.ts'
 import {policyMove} from '../lib/cpu/reversiPolicy.ts'
 
@@ -193,4 +193,43 @@ test('unreleased master IDs have no access to game or save slots',()=>{
   assert.ok(!isOpponent(cpu,'reversi'))
   assert.throws(()=>decide(initial('reversi'),cpu.level,cpu))
   assert.ok(!valid('banbiyori-settings-v1-reversi',cpu))
+})
+
+test('released anchors are 1, 35 and 70 with 30 additional measured opponents and the strongest search at 100',()=>{
+  assert.deepEqual(levels.map(level=>reversiRank({level})),[1,35,70])
+  assert.deepEqual([1,35,70].map(n=>reversiAt(n)),levels.map(level=>({level})))
+  assert.equal(reversiOrder.slice(35,69).length,34)
+  assert.equal(reversiOrder.slice(70).length,30)
+  assert.equal(reversiAt(100).reversiId,'v2-20480')
+  for(const n of [36,42,69,71,86,100]){
+    const cpu=opponent(n)
+    assert.equal(cpu.level,'hard')
+    assert.ok(cpu.reversiId.startsWith('v2-'))
+    assert.equal(reversiRank(cpu),n)
+    assert.ok(!isOpponent({...cpu,level:'normal'},'reversi'))
+    assert.ok(!isOpponent(cpu,'shogi'))
+  }
+})
+
+test('all previously published IDs retain their precise opponent even when no longer ranked',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {profileStrength}=await import('../lib/cpu/reversiProfile.ts')
+  const before=JSON.parse(readFileSync(new URL('../scripts/reversi/legacy/evidence.json',import.meta.url))).plan.order
+  const retired=before.filter(id=>!reversiOrder.includes(id))
+  assert.ok(retired.length>0)
+  const played=historyProfiles(new Set(before)).map(strengthKey)
+  assert.equal(played.length,100)
+  for(const [i,id] of before.entries()){
+    const cpu={...profileStrength(id),human:0}
+    const saved=start('reversi',undefined,cpu)
+    const restored=unpackGame('banbiyori-cpu-v1-reversi',packGame(saved))
+    assert.deepEqual(restored.cpu,cpu)
+    assert.deepEqual(restart(restored).cpu,cpu)
+    assert.ok(validResult(localResult(surrender(saved))))
+    assert.ok(played.includes(id))
+    if(!retired.includes(id))continue
+    assert.equal(strengthName('reversi',cpu),'旧CPU #'+(i+1))
+    const random=()=>.27
+    assert.deepEqual(decide(saved.pos,cpu.level,{...cpu,random}),policyMove(saved.pos,Number(id.slice(3)),random))
+  }
 })
