@@ -1,8 +1,12 @@
 import test from 'node:test'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {shortlist,rank,planOrder,newEdge,observe,report,certify,stakes,trialKey,drawOpponent} from '../scripts/reversi/rating.mjs'
 import {freeze,nextBatches,verify,replayEdge} from '../scripts/reversi/verify.mjs'
-import {releaseCatalog,checkCatalog,verifyDirect,scoreLine} from '../scripts/reversi/publication.mjs'
+import {publication,releaseCatalog,checkCatalog,verifyDirect,scoreLine} from '../scripts/reversi/publication.mjs'
 import {directTasks,directResults} from '../scripts/reversi/direct.mjs'
 import {runBatch} from '../scripts/reversi/batches.mjs'
 import {parallel} from '../scripts/reversi/parallel.mjs'
@@ -184,4 +188,98 @@ test('each unordered pair gets both seats in the direct tournament',()=>{
     if(i===j)assert.equal(games,null)
     else assert.deepEqual(games,matrix[j][i].toReversed().map(points=>2-points))
   }
+})
+
+test('an empty work directory inherits the published rounds instead of restarting at round one',()=>{
+  const work=mkdtempSync(join(tmpdir(),'reversi-next-'))
+  try{
+    const last=JSON.parse(readFileSync(new URL('../scripts/reversi/results/evidence.json',import.meta.url),'utf8'))
+    const {experiment,pilot,plan}=last
+    const id=pilot.find(row=>!plan.order.includes(row.id)&&rank([row,pilot[0]])[0]==='easy').id
+    const chosen=plan.order.toSpliced(1,1,id)
+    const save=(file,value)=>writeFileSync(join(work,file+'.json'),JSON.stringify(value))
+    const freezeNext=()=>execFileSync(process.execPath,['--experimental-strip-types','scripts/reversi/league.mjs','freeze',work],
+      {cwd:new URL('../',import.meta.url),windowsHide:true,stdio:'pipe'})
+    const result=()=>JSON.parse(readFileSync(join(work,'evidence.json'),'utf8'))
+    save('pilot',{experiment,pilot})
+    save('chosen',plan.order)
+    freezeNext()
+    assert.deepEqual(result(),last)
+    unlinkSync(join(work,'evidence.json'))
+    save('chosen',chosen)
+    freezeNext()
+    const next=result()
+    assert.equal(next.plan.round,plan.round+1)
+    assert.deepEqual(next.plan.previous,[...plan.previous,plan.order])
+    assert.deepEqual(next.releasedRounds,[...last.releasedRounds??[],plan.round])
+    const changed=next.edges.find(e=>e.pair.includes(id))
+    assert.equal(report(changed).threshold,99*2**(plan.round+1)/.05)
+    assert.equal(report(changed).trials,0)
+    assert.deepEqual(next.edges.at(-1),last.edges.at(-1))
+    save('chosen',plan.order)
+    freezeNext()
+    const third=result()
+    assert.equal(third.plan.round,plan.round+2)
+    assert.deepEqual(third.releasedRounds,next.releasedRounds)
+    assert.equal(third.edges[0].round,plan.round+2)
+    save('evidence',{...next,releasedRounds:[]})
+    assert.throws(freezeNext,/published/i)
+    save('evidence',{...next,plan:{...next.plan,previous:[...plan.previous,chosen]}})
+    assert.throws(freezeNext,/published/i)
+    save('evidence',{...next,plan:{...next.plan,round:1,previous:[]}})
+    assert.throws(freezeNext,/published/i)
+  }finally{rmSync(work,{recursive:true,force:true})}
+})
+
+test('opponent bin totals must match the draws at the recorded trial indices',()=>{
+  const data=JSON.parse(readFileSync(new URL('../scripts/reversi/results/evidence.json',import.meta.url),'utf8'))
+  const direct=JSON.parse(readFileSync(new URL('../scripts/reversi/results/direct.json',import.meta.url),'utf8'))
+  const {vs}=data.edges[0]
+  ;[vs[0],vs[1]]=[vs[1],vs[0]]
+  assert.throws(()=>publication(data,direct),/opponent draws/i)
+})
+
+test('publication regenerates the source without the current ranking or game engine',()=>{
+  // Hide only the generated module, including indirect imports. Never move a
+  // real source file while other tests or the build may be using it.
+  const blocker=`export function resolve(id,ctx,next){
+    if(id.endsWith('/reversiOrder.ts'))throw Error('Ranking has not been built yet')
+    if(id.endsWith('/match.mjs')||id==='chess.js')throw Error('Unexpected game engine dependency')
+    return next(id,ctx)
+  }`
+  const program=`
+    import {register} from 'node:module'
+    import {readFileSync} from 'node:fs'
+    register('data:text/javascript,'+encodeURIComponent(${JSON.stringify(blocker)}))
+    const {publication}=await import('./scripts/reversi/publication.mjs')
+    const read=name=>JSON.parse(readFileSync('scripts/reversi/results/'+name+'.json','utf8'))
+    process.stdout.write(publication(read('evidence'),read('direct')).source)
+  `
+  const actual=execFileSync(process.execPath,['--experimental-strip-types','--input-type=module','-e',program],
+    {cwd:new URL('../',import.meta.url),encoding:'utf8',windowsHide:true})
+  assert.equal(actual,readFileSync(new URL('../lib/cpu/reversiOrder.ts',import.meta.url),'utf8').replaceAll('\r\n','\n'))
+})
+
+test('the shipped levels and score sheet are regenerated from the confirmed tournament',()=>{
+  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8').replaceAll('\r\n','\n')
+  const data=JSON.parse(read('../scripts/reversi/results/evidence.json'))
+  const direct=JSON.parse(read('../scripts/reversi/results/direct.json'))
+  const {source,csv,catalog}=publication(data,direct)
+  assert.deepEqual(catalog,JSON.parse(read('../lib/cpu/reversiCatalog.json')))
+  assert.equal(source,read('../lib/cpu/reversiOrder.ts'))
+  assert.equal(csv,read('../scripts/reversi/results/levels.csv'))
+  const rows=csv.trim().split('\n').map(row=>row.split(','))
+  assert.equal(rows.length,101)
+  assert.ok(rows.every(row=>row.length===rows[0].length))
+  assert.deepEqual(rows.slice(1).map(row=>row[1]),data.plan.order)
+  const fixtures=directTasks(direct.order,data.plan)
+  for(const [i,j] of [[0,1],[10,35],[48,98]]){
+    const task=fixtures.find(game=>game.i===i&&game.j===j)
+    assert.deepEqual(runBatch(task),direct.matrix[i][j])
+  }
+  const missing=structuredClone(data)
+  missing.pilot[0].vs[0][1]++
+  assert.throws(()=>publication(missing,direct))
+  assert.throws(()=>publication({...data,edges:data.edges.slice(1)},direct))
+  assert.throws(()=>publication(data,{...direct,order:direct.order.toReversed()}))
 })
