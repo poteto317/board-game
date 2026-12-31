@@ -11,7 +11,9 @@ import {usePlayer} from './usePlayer'
 import {useState} from 'react'
 import {Check,History,MessagesSquare,Play} from 'lucide-react'
 import {allGames,sideName,titles,type Kind,type Side} from '../lib/game'
-import {levelNames} from '../lib/cpu/level'
+import type {Opponent} from '../lib/cpu/level'
+import {strengthName} from '../lib/cpu/opponent'
+import {ReversiLevelPicker} from './ReversiLevelPicker'
 import {goSizes,type GoSize} from '../lib/go'
 import type {useTable} from './useTable'
 import {lastOpponent} from '../lib/player/localGames'
@@ -80,11 +82,14 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
   const player=usePlayer()
   const kind=t.selected
   const mode=coach?'解説付き練習':'CPU対戦'
-  const [{level,human},setOptions]=useState<ReturnType<typeof lastOpponent>>(()=>coach?{level:'easy',human:0}:lastOpponent(kind))
+  const [initial]=useState<Opponent>(()=>coach?t.coachPreset??{level:'easy',human:0}:lastOpponent(kind))
+  const [choice,setOptions]=useState<Opponent>()
+  const opponent=choice??initial
+  const {level,human,reversiId}=opponent
   const [size,setSize]=useState<GoSize>(9)
-  const begin=()=>coach?t.startCoached({level,human},size):t.startLocal({level,human})
+  const begin=()=>coach?t.startCoached(opponent,size):t.startLocal(opponent)
   const [confirm,setConfirm]=useState(false)
-  const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),level)
+  const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),reversiId??level)
   const saved=t.solos.find(s=>s.pos.kind===kind&&(coach?!!s.coach:!s.practice))
   if(confirm&&saved)return <Modal title="新しく始めますか？" close={()=>setConfirm(false)}>
     <p>{titles[kind]}の{mode}（{saved.pos.ply}手目）を上書きします。対戦成績はそのまま残ります。</p>
@@ -95,23 +100,25 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
     <div className={'solo-setup '+kind+(coach?' coach-setup':'')}>
       {coach&&<div className="coach-intro"><MessagesSquare size={22}/><p>一手ごとに盤を止め、何が変わったか、CPUがなぜその手を選んだかを解説します。<small>{player?'結果は「練習」の成績に入ります。':'ゲストの練習は保存されません。'}</small></p></div>}
       {saved&&<button className="resume-cpu" onClick={()=>t.saveLocal(saved)}>
-        <History size={20}/>続きから遊ぶ <small>{saved.pos.go?saved.pos.go.n+'路・':''}{levelNames[saved.cpu!.level]}・{saved.pos.ply}手</small>
+        <History size={20}/>続きから遊ぶ <small>{saved.pos.go?saved.pos.go.n+'路・':''}{strengthName(kind,saved.cpu!)}・{saved.pos.ply}手</small>
       </button>}
       <section>
         <h3>CPUの強さ</h3>
-        <LevelPicker level={level} choose={level=>setOptions({level,human})}/>
-        <p className="cpu-hint" aria-live="polite">{level==='easy'?'まずは気軽に。ルールを覚えたい人向け。':level==='normal'?'攻めと守りを練習したい人向け。':hints[kind]}</p>
+        {kind==='reversi'?<ReversiLevelPicker cpu={opponent} choose={value=>setOptions({...value,human})}/>:<>
+          <LevelPicker level={level} choose={level=>setOptions({level,human})}/>
+          <p className="cpu-hint" aria-live="polite">{level==='easy'?'まずは気軽に。ルールを覚えたい人向け。':level==='normal'?'攻めと守りを練習したい人向け。':hints[kind]}</p>
+        </>}
         {!coach&&scores.played>0&&<div className="personal-best" aria-live="polite"><b>これまでの成績</b><span>{scores.wins}勝 {scores.losses}敗 {scores.draws}分</span><strong>勝率 {rateText(scores)}</strong></div>}
       </section>
       <section>
         <h3>あなたの手番</h3>
-        <SidePicker kind={kind} human={human} choose={human=>setOptions({level,human})}/>
+        <SidePicker kind={kind} human={human} choose={human=>setOptions({...opponent,human})}/>
       </section>
       {kind==='go'&&(coach?<Sizes t={t} size={size} choose={setSize}/>:<Sizes t={t}/>)}
       <button className={'primary start-cpu'+(coach?' start-coach':'')} onClick={()=>saved?setConfirm(true):begin()}>
         <Play size={18} fill="currentColor"/>{saved?'新しく始める':coach?'練習を始める':'対戦を始める'}
       </button>
-      {!coach&&<button className="sub coach-link" onClick={()=>t.show('coach')}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
+      {!coach&&<button className="sub coach-link" onClick={()=>t.openCoachSetup(kind==='reversi'?choice:undefined)}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
       <button className="link change-mode" onClick={()=>t.show(t.quick?'cpu-list':'pick')}>{t.quick?'ゲームを選び直す':'対戦方法を選び直す'}</button>
     </div>
   </Modal>

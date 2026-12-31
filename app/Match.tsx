@@ -3,7 +3,7 @@ import {Field} from './Field'
 import { GoBoard, GoTotals, GoButtons, ShogiBoard, ShogiDeclare, Koma } from './JapaneseBoards'
 import { RotateCw, BookOpen, Flag, Undo2, Repeat2, Trophy, House, WifiOff, CircleAlert } from 'lucide-react'
 import { Chessman } from './Pieces'
-import { levelNames } from '../lib/cpu/level'
+import { strengthName } from '../lib/cpu/opponent'
 import { Bot } from './Solo'
 import { other, score, sideName, titles, type Position, type Side } from '../lib/game'
 import type {useTable} from './useTable'
@@ -82,7 +82,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
   const isDone=!!outcome
   return <main onClickCapture={local?.coach?guard:undefined} data-hint-control={advice?.move.control} className={'match '+kind+(pos.go?.review?' counting':'')+(cpu?' solo':'')+(local?.coach?' coached':'')+(card?' explaining':'')}>
     <section className="match-heading">
-      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.coach?'解説付き練習・':local?.practice?'練習・':'CPU・')+levelNames[cpu.level]}</>:'1台で対戦'}</span></div>
+      <div><h1>{titles[kind]}{pos.go&&<small> {pos.go.n}路</small>}</h1><span className="match-mode">{live?live.invitation?'フレンド対戦':'部屋 '+live.code:cpu?<><Bot level={cpu.level}/>{(local?.coach?'解説付き練習・':local?.practice?'練習・':'CPU・')+strengthName(kind,cpu)}</>:'1台で対戦'}</span></div>
       <div className="board-tools">
         {kind==='shogi'&&local&&!cpu&&<button className="icon" aria-label="盤を反転" title="盤を反転" onClick={()=>setFlipped(!flipped)}><RotateCw size={19}/></button>}
         <button className="link" onClick={()=>t.show('rules')}><BookOpen size={18}/>遊び方</button>
@@ -140,7 +140,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
           <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.coach?'もう一度練習する':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}
         </button>}
         {cpu&&outcome&&<button className="sub change-level" onClick={()=>{
-          if(local?.coach){t.home();t.open(kind,true);t.show('coach');return}
+          if(local?.coach){t.home();t.open(kind,true);t.openCoachSetup(kind==='reversi'?local.cpu:undefined);return}
           if(local?.practice){t.show('practice');return}
           t.home();if(pos.go)t.setGoSize(pos.go.n);t.open(kind,true)
         }}>強さ・手番を変更</button>}
