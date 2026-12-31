@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
 import {fixture,button,origin,wk} from './speed-browser-tools.mjs'
 import {setup,table} from './spectator-tools.mjs'
-import {board,play} from './daifugo-fixture.mjs'
+import {act,board,play} from './daifugo-fixture.mjs'
 import {award} from '../lib/poker/payout.ts'
 import {actorFor} from '../lib/player/access.ts'
 import {publicRoomTitles} from '../lib/roomKinds.ts'
@@ -286,13 +286,19 @@ async function cardResults(){
   const cleared=play(board(['cut'],[[20,21,0,1],[8,9],[12,13],[4,5]]),[20,21])
   await show(cleared)
   await p.goto(link(access))
-  const cut=p.getByText('1番の8切り ・ 流れた札',{exact:true})
-  await cut.waitFor()
+  const cut=p.locator('.watch-felt p').filter({hasText:'流れた札'})
+  const caption=await cut.innerText()
   assert.equal(await p.locator('.watch-cards .df-face').count(),2)
   await capture(p,'eight-cut')
   await show(play(cleared,[0]))
   await cut.waitFor({state:'detached'})
   assert.equal(await p.locator('.watch-cards .df-face').count(),1)
+  const eight=play(board(['cut','fourStop'],[[20,44],[4,5,12],[18,21],[6,35]]),[20])
+  await show(act(eight,'fourStop',{cards:[4,5]}))
+  assert.equal(await cut.innerText(),'4止め ・ 流れた札（1番）')
+  assert.equal(await p.locator('.watch-info strong').innerText(),'2番の手番')
+  assert.equal(caption,'8切り ・ 流れた札（1番）')
+  await fit(p,'daifugo')
   await p.close()
 }
 
