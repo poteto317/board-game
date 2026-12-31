@@ -175,7 +175,7 @@ export function report(edge){
   return {lower,upper,trials,games:trials*4,delta,improved,logE,minLogE,threshold,pass}
 }
 
-export function certify(plan,pilot,edges){
+export function certify(plan,pilot,edges,pilotHistory=[]){
   const {panel,order,limits}=plan
   assert.ok(panel.length>=3&&new Set(panel).size===panel.length)
   assert.ok(panel.length<=256&&256%panel.length===0)
@@ -183,7 +183,12 @@ export function certify(plan,pilot,edges){
   for(const id of ['normal','hard'])assert.ok(Number.isSafeInteger(limits[id])&&limits[id]>0)
   assert.ok(Number.isSafeInteger(plan.round)&&plan.round>=1&&plan.round===(plan.previous?.length??0)+1)
   assert.ok(plan.seed&&pilot.every(p=>p.vs.length===panel.length))
-  for(const previous of plan.previous??[])assert.deepEqual(previous,planOrder(pilot,previous))
+  assert.ok(Array.isArray(pilotHistory)&&pilotHistory.length===plan.round-1)
+  for(const [i,previous] of (plan.previous??[]).entries()){
+    const rows=pilotHistory[i]
+    assert.ok(Array.isArray(rows)&&rows.length===100&&rows.every(r=>r.vs.length===panel.length))
+    assert.deepEqual(previous,planOrder(rows,previous))
+  }
   assert.deepEqual(order,planOrder(pilot,order))
   assert.equal(edges.length,99)
   edges.forEach((edge,i)=>{
