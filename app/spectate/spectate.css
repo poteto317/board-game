@@ -1,3 +1,68 @@
+/* Keep the permission state visible inside fullscreen games and in the lobby. */
+button.audience-toggle{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:6px;
+  min-height:40px;padding:6px 12px;border:1px solid #ffffff29;border-radius:13px;
+  font-size:.84rem;font-weight:750;letter-spacing:.01em;white-space:nowrap;
+  line-height:1.15;color:#dcd9f2;background:#27283ee0;touch-action:manipulation
+}
+.audience-toggle>svg{width:18px;height:18px;flex:none}
+button.audience-toggle:is(:hover,:focus-visible){border-color:currentColor;filter:brightness(1.14)}
+button.audience-toggle[data-state=on]{color:#9ff0d3;background:#143d39;border-color:#51dfb668}
+button.audience-toggle[data-state=pending]{color:#fee6a5;background:#46371e;border-color:#e9bd625e}
+button.audience-toggle[data-state=ask]{color:#2b1d0c;background:#ffdc84;border-color:#fff0cb;box-shadow:0 2px 12px #ffc0422a}
+button.audience-toggle[data-state=declined]{color:#ffcfc5;border-color:#fea08e55}
+:is(.mm-actions,.sp-game,.tg-hud,.hk-hud) .audience-toggle{min-height:38px;padding:5px 9px}
+.hk-online .hk-hud>.audience-toggle{position:relative;z-index:1}
+.hk-online .hk-hud>.hk-score{flex:1;max-width:360px}
+.audience-dialog .modal-head h2{display:flex;gap:10px;align-items:center}
+.audience-dialog .modal-head h2 svg{color:#c1b3ff}
+.audience-dialog .audience-info{
+  display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;
+  padding:15px;background:linear-gradient(115deg,#363354,#2b2c44);
+  border:1px solid #b8a0ff30;border-radius:18px
+}
+.audience-info .audience-symbol{
+  display:grid;place-items:center;grid-row:span 2;width:40px;height:40px;
+  color:#d4c6ff;background:#aa8aff24;border-radius:50%
+}
+.audience-info[data-on=true] .audience-symbol{color:#95f0ce;background:#52efb31f}
+.audience-info h3{margin:0;font-size:1.05rem;line-height:1.5}
+.audience-info p,.audience-scope p{margin:4px 0 0;font-size:.88rem;color:#cecee1;line-height:1.65}
+.audience-scope{display:flex;gap:10px;align-items:flex-start;padding:18px 3px}
+.audience-scope>svg{color:#bfaaff;flex:none;margin-top:3px}
+.audience-scope b{font-size:.96rem;line-height:1.6}
+.audience-dialog .modal-panel>button,.audience-share button{width:100%}
+.audience-share{display:grid;gap:9px;margin-bottom:12px;min-width:0}
+.audience-share input{width:100%;min-width:0;padding:12px;border-radius:12px;border:1px solid #fff2;color:#e5dcff;background:#181929;font-size:16px;user-select:text}
+.audience-share small{color:#a4f3d8;text-align:center}
+@media(max-width:700px){
+  :is(.mm-actions,.sp-game,.tg-hud,.hk-hud) .audience-toggle{padding:4px 7px;font-size:.74rem;gap:4px}
+  :is(.mm-actions,.sp-game,.tg-hud,.hk-hud) .audience-toggle:not([data-state=ask]):not([data-state=on])>span{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  :is(.mm-actions,.sp-game,.tg-hud,.hk-hud) .audience-toggle{min-width:38px}
+  :is(.mm-actions,.sp-game,.tg-hud,.hk-hud) .audience-toggle:is([data-state=ask],[data-state=on])>svg{display:none}
+  .sp-online:has(.audience-toggle) .sp-format{font-size:0;gap:0}
+  .tg-wait .audience-toggle,.tg-finish .audience-toggle,.sp-end .audience-toggle{font-size:.76rem;gap:4px;padding:4px 8px}
+  .tg-wait .audience-toggle>svg{display:none}
+}
+@media(max-width:480px){
+  .top-inner:has(.audience-toggle) .brand{font-size:0;gap:0}
+  .top-inner:has(.audience-toggle) .brand img{width:36px;height:36px}
+  .top-inner:has(.audience-toggle) nav{gap:6px}
+  .top-inner .audience-toggle{font-size:.8rem;padding-inline:9px}
+  .mm-game:has(.audience-toggle) .modal-head h2{gap:4px;letter-spacing:0;font-size:15px}
+  .tg-wait:has(.audience-toggle) .modal-head h2{font-size:1rem}
+  .hk-hud:has(.audience-toggle) .hk-score span{display:none}
+  .audience-info .audience-symbol{width:32px;height:32px}
+  .audience-dialog .audience-info{padding:11px;column-gap:9px}
+  .audience-info h3{font-size:1rem}
+}
+@media(max-width:370px){
+  .mm-game:has(.audience-toggle) .modal-head h2>svg,.sp-game:has(.audience-toggle) .modal-head h2>svg{display:none}
+  .mm-game .mm-actions .audience-toggle,.tg-hud .audience-toggle{font-size:.69rem;padding-inline:4px}
+  .tg-hud:has(.audience-toggle) .tg-place small{display:none}
+  .tg-wait:has(.audience-toggle) .modal-head h2{font-size:.9rem}
+}
+
 /* A camera position outside the seats. The playfield and status are the
    same width; only the board scales with the available viewport height. */
 .app.spectator{
