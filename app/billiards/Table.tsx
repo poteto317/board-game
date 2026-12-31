@@ -42,7 +42,6 @@ function Sight({balls,cue,aim,charge}:{balls:Balls;cue:Point;aim:Direction;charg
 }
 
 export function Table({balls,recent,cue,aim,active,placing,portrait,events,holding,charge,onAim,onPlace,onPlaced,onPower,onShoot}:Props){
-  const paint=useId()
   function key(e:KeyboardEvent){
     if(!active||holding||!cue)return
     const arrows:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}
@@ -61,13 +60,24 @@ export function Table({balls,recent,cue,aim,active,placing,portrait,events,holdi
     else onPower(-arrow[1]*5)
   }
 
+  return <TablePicture balls={balls} recent={recent} portrait={portrait}
+    controls={{cue,aim,active,placing,events,holding,charge,onKeyDown:key}}/>
+}
+
+type Picture=Pick<Props,'balls'|'recent'|'portrait'>&{
+  controls?:Pick<Props,'cue'|'aim'|'active'|'placing'|'events'|'holding'|'charge'>&{onKeyDown:(e:KeyboardEvent)=>void}
+}
+
+export function TablePicture({balls,recent,portrait,controls}:Picture){
+  const paint=useId()
+  const {cue,aim,active,placing,holding,charge=0}=controls??{}
   return <svg className={'bl-table'+(active?' active':'')+(charge?' armed':'')} viewBox={portrait?'-46 -46 592 1092':'-46 -46 1092 592'}
-    role="application" tabIndex={0} aria-label={'ビリヤード台。'+(placing?'矢印キーで手球を移動し、Enterで決定':'スワイプで打つ。左右キーで向き、上下キーで強さ、Enterで打つ')}
-    {...events} onKeyDown={key}>
+    role={controls?"application":"img"} tabIndex={controls?0:undefined} aria-label={!controls?"ビリヤード台":'ビリヤード台。'+(placing?'矢印キーで手球を移動し、Enterで決定':'スワイプで打つ。左右キーで向き、上下キーで強さ、Enterで打つ')}
+    {...controls?.events} onKeyDown={controls?.onKeyDown}>
     <g transform={portrait?'translate(0 1000) rotate(-90)':undefined}>
       <Cloth id={paint} portrait={portrait}/>
-      {!holding&&<rect className="bl-focus" x="-44" y="-44" width="1088" height="588" rx="41" fill="none" pointerEvents="none"/>}
-      {active&&cue&&(placing?<circle cx={cue.x} cy={cue.y} r="29" fill="#ffdc9430" stroke="#ffdc94" strokeWidth="3" strokeDasharray="8 6"/>:
+      {controls&&!holding&&<rect className="bl-focus" x="-44" y="-44" width="1088" height="588" rx="41" fill="none" pointerEvents="none"/>}
+      {active&&cue&&aim&&(placing?<circle cx={cue.x} cy={cue.y} r="29" fill="#ffdc9430" stroke="#ffdc94" strokeWidth="3" strokeDasharray="8 6"/>:
         <Sight balls={balls} cue={cue} aim={aim} charge={charge}/>)}
       {recent.length>1&&<ShotTrail recent={recent} balls={balls}/>}
       {balls.map((b,id)=>{
