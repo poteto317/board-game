@@ -128,9 +128,47 @@ test('a replacement retires both affected edges and preserves independent unchan
   assert.equal(report(next.edges[1]).threshold,7920)
   assert.equal(report(next.edges[2]).threshold,3960)
   assert.deepEqual([...new Set(nextBatches(next,100).map(t=>t.index))],[1,0])
-  assert.throws(()=>certify(next.plan,next.pilot,next.edges))
+  assert.throws(()=>certify(next.plan,next.pilot,next.edges,next.pilotHistory))
   for(const i of [0,1])next.edges[i]=winningEdge(next.plan,i)
-  assert.deepEqual(certify(next.plan,next.pilot,next.edges),next.plan.order)
+  assert.deepEqual(certify(next.plan,next.pilot,next.edges,next.pilotHistory),next.plan.order)
+})
+
+test('new measurements can reverse two existing IDs without rewriting past ranks',()=>{
+  const early=structuredClone(pilot)
+  ;[early[25].vs,early[26].vs]=[early[26].vs,early[25].vs]
+  const first=freeze({experiment:setup,pilot:early},roster)
+  const old=freeze({experiment:setup,pilot},roster,first)
+  old.edges=old.edges.map((_,i)=>winningEdge(old.plan,i))
+  const measured=structuredClone(pilot)
+  ;[measured[9].vs,measured[10].vs]=[measured[10].vs,measured[9].vs]
+  const next=freeze({experiment:setup,pilot:measured},roster,old)
+  const {plan,edges}=next
+  assert.deepEqual(plan.previous,[first.plan.order,roster])
+  assert.deepEqual(plan.order,roster.toSpliced(9,2,roster[10],roster[9]))
+  assert.deepEqual(nextBatches(next,80).map(t=>t.index),[10,9,8])
+  assert.throws(()=>certify(plan,measured,edges,next.pilotHistory))
+  for(const [i,e] of edges.entries()){
+    if([8,9,10].includes(i)){
+      assert.equal(e.round,3)
+      assert.equal(report(e).threshold,15840)
+      assert.equal(report(e).trials,0)
+      edges[i]=winningEdge(plan,i)
+    }else{
+      assert.deepEqual(e,old.edges[i])
+      assert.equal(trialKey(plan,i,e.round),trialKey(old.plan,i,e.round))
+    }
+  }
+  assert.equal(edges.filter(e=>report(e).pass).length,99)
+  assert.deepEqual(certify(plan,measured,edges,next.pilotHistory),plan.order)
+  assert.deepEqual(next.pilotHistory,[early,pilot])
+  assert.notEqual(next.pilotHistory[1][0].vs,pilot[0].vs)
+  assert.throws(()=>certify(plan,measured,edges,[]))
+  assert.throws(()=>certify(plan,measured,edges,[early,measured]))
+  assert.throws(()=>certify(plan,measured,edges,[early,pilot.slice(1)]))
+  const duplicate=pilot.with(0,pilot[1])
+  assert.throws(()=>certify(plan,measured,edges,[early,duplicate]))
+  assert.throws(()=>certify({...plan,previous:[first.plan.order,plan.order]},measured,edges,next.pilotHistory))
+  assert.throws(()=>certify({...plan,order:roster},measured,edges,next.pilotHistory))
 })
 
 test('an intact pairing shifted by an insertion resumes its original stream at its new level',()=>{
@@ -205,6 +243,18 @@ test('an empty work directory inherits the published rounds instead of restartin
     save('chosen',plan.order)
     freezeNext()
     assert.deepEqual(result(),last)
+    // More trials with equal proportions change the pilot but not its order.
+    const enlarged=structuredClone(pilot)
+    enlarged[0].vs=enlarged[0].vs.map(bins=>bins.map(k=>k*2))
+    save('pilot',{experiment,pilot:enlarged})
+    freezeNext()
+    const remeasured=result()
+    assert.equal(remeasured.plan.round,plan.round+1)
+    assert.deepEqual(remeasured.pilot,enlarged)
+    assert.deepEqual(remeasured.edges,last.edges)
+    freezeNext()
+    assert.deepEqual(result(),remeasured)
+    save('pilot',{experiment,pilot})
     unlinkSync(join(work,'evidence.json'))
     save('chosen',chosen)
     freezeNext()
@@ -222,6 +272,12 @@ test('an empty work directory inherits the published rounds instead of restartin
     assert.equal(third.plan.round,plan.round+2)
     assert.deepEqual(third.releasedRounds,next.releasedRounds)
     assert.equal(third.edges[0].round,plan.round+2)
+    const modified=structuredClone(next)
+    modified.pilotHistory.at(-1)[0].vs[0][0]++
+    save('evidence',modified)
+    assert.throws(freezeNext,/published/i)
+    save('evidence',{...next,pilotHistory:[]})
+    assert.throws(freezeNext,/published/i)
     save('evidence',{...next,releasedRounds:[]})
     assert.throws(freezeNext,/published/i)
     save('evidence',{...next,plan:{...next.plan,previous:[...plan.previous,chosen]}})

@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import {parallel} from './parallel.mjs'
 import {merge,newEdge,report,planOrder} from './rating.mjs'
 
+// Retain the measurements behind each historical order. A later pilot may
+// rescore the very same IDs, even when no candidate is added or removed.
+export function historyAfter({plan,pilot,pilotHistory=[]}){
+  const chosen=new Set(plan.order)
+  const snapshot=pilot.filter(row=>chosen.has(row.id))
+  assert.deepEqual(planOrder(snapshot,plan.order),plan.order)
+  return [...pilotHistory,structuredClone(snapshot)]
+}
+
 // Freeze the measured order before looking at any confirmation results.
 export function freeze({experiment,pilot},ids,previous){
   const order=planOrder(pilot,ids)
@@ -20,7 +29,8 @@ export function freeze({experiment,pilot},ids,previous){
     assert.equal(old.conditions,edge.conditions)
     return old
   })
-  return {experiment,plan,pilot,edges}
+  const pilotHistory=previous?historyAfter(previous):[]
+  return {experiment,plan,pilot,edges,pilotHistory}
 }
 
 function batches(plan,index,from,to){

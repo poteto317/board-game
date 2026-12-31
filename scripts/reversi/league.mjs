@@ -4,10 +4,11 @@ import {experiment,candidates,pilotTrials} from './experiment.mjs'
 import {parallel} from './parallel.mjs'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
+import {isDeepStrictEqual} from 'node:util'
 import {shortlist,pilotScore,merge,report} from './rating.mjs'
 import {directTasks,directResults} from './direct.mjs'
 import {publication,checkCatalog} from './publication.mjs'
-import {freeze,verify,status,replayEdge} from './verify.mjs'
+import {freeze,historyAfter,verify,status,replayEdge} from './verify.mjs'
 
 const where=resolve(process.argv[3]??'work/reversi')
 const jobs=Number(process.argv[4]??4)
@@ -34,6 +35,7 @@ function requireContinuation(packet,base){
   assert.ok(packet.plan.round>round,'Cannot rewind a published experiment')
   assert.deepEqual(packet.plan.previous?.slice(0,round),[...base.plan.previous??[],base.plan.order],
     'Missing published trial history')
+  assert.deepEqual(packet.pilotHistory?.slice(0,round),historyAfter(base),'Missing published pilot history')
   assert.deepEqual(packet.releasedRounds,roundsAfter(base),'Missing published catalog history')
 }
 
@@ -96,9 +98,9 @@ else if(op==='select'){
   const previous=existsSync(path('evidence'))?read('evidence'):base
   requireContinuation(previous,base)
   const packet=freeze(sample,read('chosen'),previous)
-  if(packet.plan.order.every((id,i)=>id===previous.plan.order[i])){
+  if(isDeepStrictEqual(packet.plan.order,previous.plan.order)&&isDeepStrictEqual(packet.pilot,previous.pilot)){
     if(!existsSync(path('evidence')))save('evidence',previous)
-    console.log('Unchanged order, resuming round',previous.plan.round)
+    console.log('Unchanged order and pilot, resuming round',previous.plan.round)
   }else{
     packet.releasedRounds=roundsAfter(base)
     save('attempt-'+previous.plan.round,previous)

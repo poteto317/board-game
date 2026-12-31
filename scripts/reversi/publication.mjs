@@ -74,7 +74,7 @@ export function publication(data,direct){
   for(const key of Object.keys(experiment))assert.deepEqual(plan[key],experiment[key])
   verifyPilot(pilot)
   verifyDirect(plan.order,direct)
-  const order=certify(plan,pilot,edges)
+  const order=certify(plan,pilot,edges,data.pilotHistory)
   const lines=[]
   for(let i=0;i<order.length;i+=8)lines.push('  '+order.slice(i,i+8).map(id=>"'"+id+"'").join(','))
   const source='// Generated from confirmed matches by scripts/reversi/league.mjs. Keep IDs stable.\n'+
