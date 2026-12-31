@@ -1,3 +1,5 @@
+import {audienceRequest} from './spectate/access.ts'
+import {supported} from './spectate/policy.ts'
 import type {Notify} from './push/types.ts'
 import {availableSql,pairArgs} from './friends/active.ts'
 import {friend,withinLimit} from './friends/store.ts'
@@ -209,6 +211,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
   if(!row)return failure('missing',404)
   const state:RoomState|TagRoom=JSON.parse(row.state)
   if(isUnoStateBlocked(state))return failure('missing',404)
+  if(cmd.op==='audience')return supported(state)?audienceRequest(db,row,state,id,cmd):failure('missing',404)
   if('bw' in state)return bowlingRequest(db,row,state,cmd,id,profile,now)
   if('bl' in state)return billiardsRequest(db,row,state,cmd,id,profile,now)
   if('mm' in state)return memoryRequest(db,row,state,cmd,id,profile,now)
