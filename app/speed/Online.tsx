@@ -6,6 +6,7 @@ import {resultFor} from '../../lib/speed/records'
 import type {Play} from '../../lib/speed/match'
 import type {GameSound} from '../hockey/useRink'
 import type {LiveSpeed} from '../roomClient'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import {Volume,Countdown} from './LocalArena'
 import {Field} from './Field'
@@ -40,6 +41,7 @@ export function Online({initial,close,blocked,sound}:Props){
     close={()=>canOpenMenu?menu(round):close()}
     action={<>
       <span className="sp-format"><i className={online?'live':''}/>{note}</span>
+      {(!finished||returning)&&!lost&&<AudienceButton generation={generation}/>}
       <Volume sound={sound}/>
       {canOpenMenu&&<button className="icon" aria-label="対戦メニュー" onClick={()=>menu(round)}><Menu size={22}/></button>}
     </>}>
@@ -79,7 +81,7 @@ export function Online({initial,close,blocked,sound}:Props){
     </Modal>}
   </Modal>
     {/* A confirmed result is independent of the room's lifetime. */}
-    {finished&&board&&!returning&&<Finish board={board} seat={seat} opponent={opponent} rematch={rematch} close={close}
+    {finished&&board&&!returning&&<Finish generation={generation} board={board} seat={seat} opponent={opponent} rematch={rematch} close={close}
       reason={game.outcome?.reason} busy={disabled||blocked} row={resultFor(board,seat,'online',finished)}
       message={message} saved={saved}
       again={()=>act({...stamp,type:'again'})}/>}

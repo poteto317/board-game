@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,type ReactNode} from 'react'
 import {ArrowLeft,CircleHelp,Flag,House,Layers,RotateCcw,Sparkles,Trophy,Volume2,VolumeX} from 'lucide-react'
 import type {Board} from '../../lib/memory/game'
 import {label} from '../../lib/daifugo/cards'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
 import {CardGrid} from './Board'
@@ -60,6 +61,7 @@ export function Arena({board,names,subtitle,sound,select,locked,busy,online,seat
     <Modal title="神経衰弱" className="mm-game" icon={<Sparkles size={21}/>} close={close}
       action={<div className="mm-actions">
         <span>{subtitle}</span>
+        <AudienceButton/>
         <button className="icon" aria-label="効果音" aria-pressed={sound.enabled} onClick={sound.toggle}>{sound.enabled?<Volume2/>:<VolumeX/>}</button>
         <button className="icon" aria-label="遊び方" onClick={()=>show('help')}><CircleHelp/></button>
         {resign&&!children&&<button className="icon" aria-label="投了" disabled={busy||board.open.length===2} onClick={()=>show('resign')}><Flag/></button>}

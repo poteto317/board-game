@@ -3,6 +3,7 @@ import type {CSSProperties,ReactNode} from 'react'
 import {levelNames} from '../../lib/cpu/level'
 import {courses,hz} from '../../lib/tag/catalog'
 import {tagSaveStatus} from '../../lib/tag/records'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import {usePlayer} from '../usePlayer'
 import {ActorArt} from './Art'
@@ -14,10 +15,10 @@ import type {Engine} from './local'
 export type {GameSound} from './useArena'
 type Props={
   engine:Engine;blocked:boolean;sound:GameSound;close:()=>void
-  again?:()=>void;menu?:()=>void;notice?:ReactNode
+  again?:()=>void;menu?:()=>void;notice?:ReactNode;generation?:string
 }
 
-export function Arena({engine,blocked,sound,again,menu,close,notice}:Props){
+export function Arena({engine,blocked,sound,again,menu,close,notice,generation}:Props){
   const {seat,initial:{options},level,names}=engine
   const online=level==='online',course=courses[options.course]
   const {canvas,stick,dash,hud,saved,pause,stop}=useArena(engine,blocked,sound)
@@ -39,7 +40,7 @@ export function Arena({engine,blocked,sound,again,menu,close,notice}:Props){
         <header className="tg-hud">
           <span className="tg-place"><b>{course.name}</b><small>{!online&&<Bot size={15}/>} {how}・{names.length}人</small></span>
           <strong className="tg-clock" data-alert={seconds<=10} aria-label={'残り'+seconds+'秒'}>{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</strong>
-          <div><button className="icon" aria-label={sound.enabled?'音を消す':'音を出す'} onClick={sound.toggle}>
+          <div>{online&&!over&&<AudienceButton generation={generation}/>}<button className="icon" aria-label={sound.enabled?'音を消す':'音を出す'} onClick={sound.toggle}>
             {sound.enabled?<Volume2/>:<VolumeX/>}
           </button><button className="icon tg-break" aria-label={online?'退出メニュー':'一時停止'} onClick={leave}>{online?<House/>:<Pause fill="currentColor"/>}</button></div>
           <small className="tg-keys">矢印・WASD で移動<br/>Shift・スペースで<br/>ダッシュ</small>
@@ -75,7 +76,7 @@ export function Arena({engine,blocked,sound,again,menu,close,notice}:Props){
       {menu&&<button className="sub" onClick={menu}><Settings2 size={18}/>設定に戻る</button>}
       <button className="link" onClick={close}><House size={18}/>ホームに戻る</button>
     </Modal>}
-    {over&&<Modal title="試合終了" className="tg-finish" close={close}>
+    {over&&<Modal title="試合終了" className="tg-finish" close={close} action={online&&<AudienceButton generation={generation}/>}>
       <div className="tg-medal" data-loss={end}><Trophy size={28}/>{end?'あなたの負け':'あなたの勝ち！'}</div>
       <p>最後の鬼は <b>{it+1}番・{seat===it?'あなた':names[it]}</b></p>
       <div className="tg-scores">

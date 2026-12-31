@@ -33,7 +33,7 @@ export function TagOnline({initial,t,friends,blocked,sound}:Props){
   </Modal>
   const notice=offline?<div className="tg-connection" role="status"><WifiOff size={19}/>再接続しています…</div>:
     engine?.finish()?null:<SaveNotice table={t}/>
-  if(engine)return <Arena engine={engine} sound={sound} blocked={blocked} close={goHome} notice={notice}
+  if(engine)return <Arena engine={engine} generation={lobby.generation} sound={sound} blocked={blocked} close={goHome} notice={notice}
     again={initial.privateRoom?undefined:()=>{t.home();t.createTag()}}/>
   return <Waiting room={lobby} friends={friends} issue={issue} notice={notice} error={error}
     disabled={busy||offline||blocked} close={goHome}/>

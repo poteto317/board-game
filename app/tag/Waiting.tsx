@@ -2,6 +2,7 @@ import {Check,DoorOpen,LockKeyhole,Play,QrCode,UserPlus,UsersRound} from 'lucide
 import {useState,type ReactNode} from 'react'
 import {actors} from '../../lib/tag/catalog'
 import {Person} from '../FriendControls'
+import {AudienceButton} from '../spectate/Controls'
 import {Modal} from '../Modal'
 import {RoomLinks} from '../Share'
 import type {LiveTag} from '../roomClient'
@@ -35,7 +36,7 @@ export function Waiting({room,friends,issue,notice,error,disabled,close}:Props){
     roster.slice(1).some(p=>!p.ready)?'全員の準備を待っています':''
   const dismiss=()=>show(null)
   const leave=host?'部屋を閉じる':'退出する'
-  return <Modal className="tg-wait" title="鬼ごっこ・待機室" close={close}>
+  return <Modal className="tg-wait" title="鬼ごっこ・待機室" close={close} action={<AudienceButton generation={room.generation}/>}>
     <div className="tg-fields">
       <section>
         {privateRoom?<h3><LockKeyhole size={17}/>招待した人だけの部屋</h3>:
