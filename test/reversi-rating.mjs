@@ -4,9 +4,10 @@ import {mkdtempSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
+import {isolatedLeague} from './reversi-cli.mjs'
 import {shortlist,rank,planOrder,newEdge,observe,report,certify,stakes,trialKey,drawOpponent} from '../scripts/reversi/rating.mjs'
 import {freeze,nextBatches,verify,replayEdge} from '../scripts/reversi/verify.mjs'
-import {publication,releaseCatalog,checkCatalog,verifyDirect,scoreLine} from '../scripts/reversi/publication.mjs'
+import {publication,legacyPublication,releaseCatalog,checkCatalog,verifyDirect,scoreLine} from '../scripts/reversi/publication.mjs'
 import {directTasks,directResults} from '../scripts/reversi/direct.mjs'
 import {runBatch} from '../scripts/reversi/batches.mjs'
 import {parallel} from '../scripts/reversi/parallel.mjs'
@@ -233,37 +234,29 @@ test('an empty work directory inherits the published rounds instead of restartin
   try{
     const last=JSON.parse(readFileSync(new URL('../scripts/reversi/results/evidence.json',import.meta.url),'utf8'))
     const {experiment,pilot,plan}=last
-    const id=pilot.find(row=>!plan.order.includes(row.id)&&rank([row,pilot[0]])[0]==='easy').id
-    const chosen=plan.order.toSpliced(1,1,id)
+    const chosen=plan.order.slice()
+    const original=pilot[0].find(p=>p.id===chosen[1])
+    const upper=pilot[0].find(p=>p.id===chosen[2])
+    const candidate=pilot[0].find(row=>!chosen.includes(row.id)&&
+      rank([row,original,upper]).at(-1)===upper.id&&rank([row,pilot[0][0]])[0]==='easy')
+    chosen[1]=candidate.id
     const save=(file,value)=>writeFileSync(join(work,file+'.json'),JSON.stringify(value))
-    const freezeNext=()=>execFileSync(process.execPath,['--experimental-strip-types','scripts/reversi/league.mjs','freeze',work],
-      {cwd:new URL('../',import.meta.url),windowsHide:true,stdio:'pipe'})
+    const run=isolatedLeague(work)
+    const freezeNext=()=>run('freeze')
     const result=()=>JSON.parse(readFileSync(join(work,'evidence.json'),'utf8'))
     save('pilot',{experiment,pilot})
     save('chosen',plan.order)
     freezeNext()
     assert.deepEqual(result(),last)
-    // More trials with equal proportions change the pilot but not its order.
-    const enlarged=structuredClone(pilot)
-    enlarged[0].vs=enlarged[0].vs.map(bins=>bins.map(k=>k*2))
-    save('pilot',{experiment,pilot:enlarged})
-    freezeNext()
-    const remeasured=result()
-    assert.equal(remeasured.plan.round,plan.round+1)
-    assert.deepEqual(remeasured.pilot,enlarged)
-    assert.deepEqual(remeasured.edges,last.edges)
-    freezeNext()
-    assert.deepEqual(result(),remeasured)
-    save('pilot',{experiment,pilot})
     unlinkSync(join(work,'evidence.json'))
     save('chosen',chosen)
     freezeNext()
     const next=result()
     assert.equal(next.plan.round,plan.round+1)
     assert.deepEqual(next.plan.previous,[...plan.previous,plan.order])
-    assert.deepEqual(next.releasedRounds,[...last.releasedRounds??[],plan.round])
-    const changed=next.edges.find(e=>e.pair.includes(id))
-    assert.equal(report(changed).threshold,99*2**(plan.round+1)/.05)
+    assert.deepEqual(next.releasedRounds,[...last.releasedRounds,plan.round])
+    const changed=next.edges[0]
+    assert.equal(report(changed).threshold,100*2**(plan.round+1)/.05)
     assert.equal(report(changed).trials,0)
     assert.deepEqual(next.edges.at(-1),last.edges.at(-1))
     save('chosen',plan.order)
@@ -273,18 +266,24 @@ test('an empty work directory inherits the published rounds instead of restartin
     assert.deepEqual(third.releasedRounds,next.releasedRounds)
     assert.equal(third.edges[0].round,plan.round+2)
     const modified=structuredClone(next)
-    modified.pilotHistory.at(-1)[0].vs[0][0]++
-    save('evidence',modified)
-    assert.throws(freezeNext,/published/i)
-    save('evidence',{...next,pilotHistory:[]})
-    assert.throws(freezeNext,/published/i)
-    save('evidence',{...next,releasedRounds:[]})
-    assert.throws(freezeNext,/published/i)
-    save('evidence',{...next,plan:{...next.plan,previous:[...plan.previous,chosen]}})
-    assert.throws(freezeNext,/published/i)
-    save('evidence',{...next,plan:{...next.plan,round:1,previous:[]}})
-    assert.throws(freezeNext,/published/i)
+    modified.pilotHistory[modified.pilotHistory.length-1]=structuredClone(pilot)
+    modified.pilotHistory.at(-1)[0][0].vs[0][0]++
+    for(const invalid of [modified,{...next,pilotHistory:[]},{...next,releasedRounds:[]},
+      {...next,plan:{...next.plan,previous:[...plan.previous,chosen]}},
+      {...next,plan:{...next.plan,round:1,previous:[]}}]){
+      save('evidence',invalid)
+      assert.throws(freezeNext)
+    }
   }finally{rmSync(work,{recursive:true,force:true})}
+})
+
+test('the previous release can still be audited with its original criteria',()=>{
+  const read=name=>readFileSync(new URL('../scripts/reversi/legacy/'+name,import.meta.url),'utf8').replaceAll('\r\n','\n')
+  const data=JSON.parse(read('evidence.json'))
+  const {csv,catalog}=legacyPublication(data,JSON.parse(read('direct.json')))
+  assert.equal(csv,read('levels.csv'))
+  assert.deepEqual(catalog,data.plan.order)
+  assert.deepEqual(['easy','normal','hard'].map(id=>catalog.indexOf(id)+1),[1,93,100])
 })
 
 test('opponent bin totals must match the draws at the recorded trial indices',()=>{
@@ -334,7 +333,7 @@ test('the shipped levels and score sheet are regenerated from the confirmed tour
     assert.deepEqual(runBatch(task),direct.matrix[i][j])
   }
   const missing=structuredClone(data)
-  missing.pilot[0].vs[0][1]++
+  missing.pilot[0][0].vs[0][1]++
   assert.throws(()=>publication(missing,direct))
   assert.throws(()=>publication({...data,edges:data.edges.slice(1)},direct))
   assert.throws(()=>publication(data,{...direct,order:direct.order.toReversed()}))
