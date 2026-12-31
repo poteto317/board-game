@@ -185,14 +185,14 @@ function Guard({children}:{children:ReactNode}){
 }
 
 export function PlayerGate({children}:{children:ReactNode}){
-  const {state,start}=usePlayerGate()
+  const state=usePlayerGate()
   if(state.page==='guest')return <GuestSession>{children}</GuestSession>
   if(state.page==='active')return <Guard>{children}</Guard>
   if(state.page==='boot')return <Page><p className="player-loading" role="status"><LoaderCircle className="spin" size={22}/>盤を準備中…</p></Page>
   if(state.page==='setup')return <Page>
     <h1>名前を決めよう</h1>
     <Privacy/>
-    <NameForm submit={name=>start(state.tag,name)}/>
+    <NameForm submit={state.start}/>
     <p>これからの記録はアカウントに保存します。ゲストで遊んだ内容は引き継ぎません。</p>
     <Exit/>
   </Page>

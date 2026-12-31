@@ -48,7 +48,7 @@ function requested(){
   try{return localStorage.getItem(preference)==='on'}catch{return false}
 }
 
-type State={page:'setup';tag:string}|{page:'boot'|'guest'|'active'|'login'|'unavailable'|'expired'}
+type State={page:'setup';start:(name:string)=>Promise<void>}|{page:'boot'|'guest'|'active'|'login'|'unavailable'|'expired'}
 function denied(error:unknown){
   return error instanceof PlayerError&&(error.status===401||error.status===403)
 }
@@ -68,6 +68,14 @@ export function usePlayerGate(){
   const player=usePlayer()
   useEffect(()=>{
     let alive=true
+    // A link can replace the gate while initial sign-up is still in flight.
+    async function enter(profile:Player){
+      if(!alive)return
+      const entries=await loadBook(profile)
+      if(!alive)return
+      signedIn(profile,entries)
+      setState({page:'active'})
+    }
     async function boot(){
       if(!requested()){
         if(alive)setState({page:'guest'})
@@ -76,14 +84,8 @@ export function usePlayerGate(){
       try{
         const current:Identity=await who()
         if(!alive)return
-        if(!current.profile){
-          setState({page:'setup',tag:current.tag})
-          return
-        }
-        const entries=await loadBook(current.profile)
-        if(!alive)return
-        signedIn(current.profile,entries)
-        setState({page:'active'})
+        if(current.profile)await enter(current.profile)
+        else setState({page:'setup',start:async name=>enter(await changeName(current.tag,name,'start'))})
       }catch(error){
         if(alive)setState({page:denied(error)?'login':'unavailable'})
       }
@@ -91,12 +93,7 @@ export function usePlayerGate(){
     void boot()
     return ()=>{alive=false}
   },[])
-  async function start(tag:string,name:string){
-    const profile=await changeName(tag,name,'start')
-    signedIn(profile,await loadBook(profile))
-    setState({page:'active'})
-  }
-  return {state:player?.sync==='expired'?{page:'expired'} as const:state,start}
+  return player?.sync==='expired'?{page:'expired'} as const:state
 }
 
 // The browser may restore an entire page from its back/forward cache.

@@ -4,7 +4,9 @@ import {Bot as BotIcon, CircleHelp, Settings, Clock3, UsersRound, Play, Download
 import {Bot,Sizes,SoloList,SoloSetup} from './Solo'
 import {HintsEnabled,SettingsDialog,useDeviceSwitch} from './Settings'
 import {GuestCleanup} from './GuestCleanup'
-import {leaveNotice,useGuestPractice} from './Guest'
+import {leaveNotice,useGuestLifetime,useGuestPractice} from './Guest'
+import {useWatchLink} from './spectate/link'
+import {Spectator} from './spectate/Spectator'
 import { useTable } from './useTable'
 import {CurrentHistory} from './mahjong/History'
 import {MahjongStudy} from './mahjong/Study'
@@ -222,6 +224,10 @@ function Panels({t,install,friends}:{t:Table;install?:()=>void;friends:Friends})
 export default function BoardApp(){
   const sound=useDeviceSwitch('banbiyori-audio')
   const hints=useDeviceSwitch('banbiyori-hints')
+  useGuestLifetime()
+  const link=useWatchLink()
+  if(link===undefined)return <div className="app"><p className="player-loading" role="status">盤を準備中…</p></div>
+  if(link!==null)return <Spectator key={link} access={link}/>
   return <><GuestCleanup/><PlayerGate><Game audio={sound} hints={hints}/></PlayerGate></>
 }
 
