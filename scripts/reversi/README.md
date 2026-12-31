@@ -114,3 +114,10 @@ node --experimental-strip-types scripts/reversi/league.mjs check scripts/reversi
 未公開の検定がある間は `pending.json` を消さず、別の環境へ引き継ぐときも一緒に移します。複数の環境で同じ公開版から独立に採用判定を行うと誤採用確率の保証は維持できません。`freeze` と `publish` の処理中は `pending.lock` で同時更新を防ぎます。異常終了で残った場合は両方の処理が終了したことを確認してからロックだけを削除してください。
 
 `publish` は全条件の成立を確かめてから、ローカルの実測記録、成績表、台帳、順位を書き出します。公開済みの総当たりで条件と先後の順序が同じ組は、順位が変わっても従来の勝敗と一致する必要があります。全ファイルの準備を終えてから差し替え、次回の判定に使う `evidence.json` を最後に更新します。差し替えに失敗した場合は更新前のファイルを復元し、復元も失敗した場合はバックアップの場所を報告します。更新が完了したら、検定回の履歴を含めて公開版に引き継ぎ、`pending.json` を削除します。公開サイトへの反映は別途デプロイします。
+
+差し替えの途中で `publish` が強制終了すると、自動では復元されません。`scripts/reversi/results/.publish-*` が残っている場合は、次の手順で戻します。
+
+1. `freeze` と `publish` の処理がどちらも終了していることを確認します。
+2. `.publish-*` にある `.old` のファイルから末尾の `.old` を除き、元の場所へ上書きします。`direct.json`、`levels.csv`、`evidence.json` は `scripts/reversi/results/`、`reversiCatalog.json` と `reversiOrder.ts` は `lib/cpu/` に戻します。
+3. `.publish-*` と `pending.lock` を削除します。`pending.json` は残します。
+4. 同じ作業先で `publish` を再実行します。
