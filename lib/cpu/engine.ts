@@ -1,5 +1,7 @@
 import type {Position,Action} from '../game.ts'
 import type {Decision} from './decision.ts'
+import {tuning} from './reversiLevels.ts'
+import {policyMove} from './reversiPolicy.ts'
 import type {Level} from './level.ts'
 import {budget,type Options} from './search.ts'
 import {reversi} from './reversi.ts'
@@ -7,12 +9,18 @@ import {gomoku} from './gomoku.ts'
 import {go} from './go.ts'
 import {royal} from './royal.ts'
 
-export function choose(pos:Position,level:Level,options:Options={}):Action{
+type EngineOptions=Options&{reversiId?:string}
+
+export function choose(pos:Position,level:Level,options:EngineOptions={}):Action{
   return decide(pos,level,options).move
 }
 
-export function decide(pos:Position,level:Level,options:Options={}):Decision{
+export function decide(pos:Position,level:Level,options:EngineOptions={}):Decision{
   if(pos.outcome||pos.go?.review)throw Error('The game is not waiting for a move')
+  if(options.reversiId!==undefined){
+    if(pos.kind!=='reversi')throw Error('Reversi strategy used in another game')
+    return policyMove(pos,tuning(options.reversiId,level),options.random??Math.random)
+  }
   const search=budget(level,options)
   switch(pos.kind){
     case 'reversi':return reversi(pos,search)
