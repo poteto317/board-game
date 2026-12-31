@@ -30,6 +30,7 @@ import {FriendButton,FriendNews} from './FriendControls'
 import {FriendDialog} from './Friends'
 import {FriendWaiting} from './FriendWaiting'
 import {useFriends,type Friends} from './useFriends'
+import {useFriendNotice} from './useFriendNotice'
 import {Practice} from './Practice'
 import {Tutorial} from './Tutorial'
 import {PokerPanels} from './poker/Setup'
@@ -251,16 +252,10 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
     refreshInbox(n=>n+1)
     void friends.refresh()
   }
-  useEffect(()=>{
-    if(!('serviceWorker' in navigator))return
-    const open=(event:MessageEvent)=>{
-      if(event.origin!==location.origin||event.data?.type!=='banbiyori-open-friends'||event.data.test)return
-      // A notification never replaces an active board or form without consent.
-      if(t.active||t.panel&&t.panel!=='friends'||friends.busy)prompt(true)
-      else openInbox()
-    }
-    navigator.serviceWorker.addEventListener('message',open)
-    return ()=>navigator.serviceWorker.removeEventListener('message',open)
+  useFriendNotice(()=>{
+    // A notification never replaces an active board or form without consent.
+    if(t.active||t.panel&&t.panel!=='friends'||friends.busy)prompt(true)
+    else openInbox()
   })
   function goHome(){
     if(t.busy)return

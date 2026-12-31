@@ -28,6 +28,19 @@ async function fit(p,kind){
   })
   assert.deepEqual(bad,{excess:0,exit:true},kind+' '+JSON.stringify(p.viewportSize()))
 }
+async function canOpenFriends(p){
+  const ready=await p.evaluate(()=>new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel()
+    const finish=value=>{port1.close();clearTimeout(timer);resolve(value)}
+    const timer=setTimeout(()=>finish(null),1000)
+    port1.onmessage=e=>finish(e.data)
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{
+      origin:location.origin,data:{type:'banbiyori-can-open-friends'},ports:[port2]
+    }))
+  }))
+  return ready
+}
+
 async function spectator(){
   const requests=[]
   const p=await f.device(null,390,844)
@@ -36,8 +49,10 @@ async function spectator(){
   })
   assert.equal(await p.getByText('観戦する',{exact:true}).count(),0)
   const h=await api.create(),{access}=await api.change(0,h,'enable')
+  assert.equal(await canOpenFriends(p),true)
   await p.goto(link(access))
   await viewer(p).getByText('対戦開始を待っています',{exact:true}).waitFor()
+  assert.equal(await canOpenFriends(p),false)
   await capture(p,'waiting')
   assert.equal((await api.row(h)).guest,null)
   const g=await api.join(h)
@@ -69,6 +84,7 @@ async function spectator(){
   await closed(p)
   await leave(p)
   await p.locator('.lobby').waitFor()
+  assert.equal(await canOpenFriends(p),true)
   assert.equal(new URL(p.url()).hash,'')
   assert.ok(requests.length>3)
   for(const req of requests)assert.deepEqual(req,{op:'watch',access})
