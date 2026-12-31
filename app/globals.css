@@ -35,6 +35,7 @@
 @import "./shot.css";
 @import "./billiards/billiards.css";
 @import "./bowling/bowling.css";
+@import "./spectate/spectate.css";
 :root {
   color-scheme:dark;
   --sky:#141522;
