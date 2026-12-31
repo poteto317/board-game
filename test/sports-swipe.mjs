@@ -3,13 +3,20 @@ import assert from 'node:assert/strict'
 import {powerFor} from '../app/swipe.ts'
 import {guide,towards} from '../app/billiards/geometry.ts'
 import {poolAction} from '../app/billiards/swipe.ts'
+import {laneAction} from '../app/bowling/swipe.ts'
+import {toLane,toScreen} from '../app/bowling/projection.ts'
 import {rack,shoot,validMove} from '../lib/billiards/game.ts'
+import {bowl,start,validShot} from '../lib/bowling/game.ts'
+import {practice as poolPractice} from '../lib/billiards/lesson.ts'
+import {practice as lanePractice} from '../lib/bowling/lesson.ts'
 
 const stroke=(dx,dy,from={x:220,y:250},span=600)=>({
   from,to:{x:from.x+dx,y:from.y+dy},dx,dy,span,tap:Math.hypot(dx,dy)<8
 })
 const balls=rack(1).balls
 const pool={balls,cue:balls[0],aim:{dx:1,dy:0},portrait:false,placing:false}
+const shot={x:0,aim:0,curve:0,power:60}
+const ball=toScreen(0,0)
 
 test('the stroke has a dead zone, a controllable range and a capped reach',()=>{
   assert.equal(powerFor(13.9,200),0)
@@ -51,6 +58,49 @@ test('a tap aims, placement cannot shoot or overlap another ball',()=>{
   for(const to of [balls[1],{x:-1,y:100},{x:0,y:0}]){
     assert.equal(poolAction({...stroke(120,0),to},placing).kind,'hold')
   }
+})
+
+test('bowling resolves direction and power from release, preserving position and hook',()=>{
+  const base={...shot,x:3,aim:7,curve:-35}
+  const result=laneAction(stroke(1,-100,ball),base)
+  assert.deepEqual(result,{kind:'throw',shot:{...base,power:powerFor(100,600)}})
+  const angled=laneAction(stroke(-45,-100,ball),base)
+  assert.ok(angled.shot.aim<0)
+  assert.equal(angled.shot.x,3)
+  assert.ok(validShot(start(1),angled.shot))
+  assert.equal(angled.shot.power,result.shot.power)
+  assert.equal(laneAction(stroke(100,-100,ball),base).shot.aim,21)
+  assert.equal(laneAction(stroke(120,-100,ball),base).kind,'stand')
+  assert.equal(laneAction(stroke(120,-100,{x:50,y:50}),base).kind,'hold')
+  assert.equal(laneAction(stroke(0,100,ball),base).kind,'hold')
+  assert.equal(laneAction(stroke(0,-10,ball),base).kind,'hold')
+  assert.equal(laneAction({...stroke(1,1,ball),tap:false},base).kind,'hold')
+  assert.deepEqual(laneAction(stroke(0,0,toScreen(-8,720)),shot),{kind:'aim',aim:-8})
+})
+
+test('swiping along each lesson guide clears it, and an off-target swipe is possible',()=>{
+  const a=poolPractice(),b=lanePractice()
+  const cue={...pool,balls:a.game.balls,cue:a.game.balls[0],aim:a.shot,hint:a.shot}
+  const hit=poolAction(stroke(50,30),cue)
+  assert.equal(shoot(a.game,hit.shot).game.balls[1],null)
+  assert.ok(shoot(a.game,poolAction(stroke(0,120),cue).shot).game.balls[1])
+  assert.equal(bowl(b.game,laneAction(stroke(3,-42,ball),b.shot,b.shot).shot).mark,'strike')
+  assert.notEqual(bowl(b.game,laneAction(stroke(93,-100,ball),b.shot,b.shot).shot).mark,'strike')
+})
+
+test('lesson assistance only adjusts the target and power, keeping the chosen stance and hook',()=>{
+  const hint=lanePractice().shot,base={x:12,curve:75,aim:-9,power:20}
+  const assist=laneAction(stroke(0,-120,toScreen(base.x,0)),base,hint)
+  assert.deepEqual(assist,{kind:'throw',shot:{...base,aim:hint.aim,power:hint.power}})
+  assert.ok(validShot(start(1),assist.shot))
+})
+
+test('perspective keeps pin deck and approach taps invertible and the far end narrower',()=>{
+  for(const x of [-21,-13,0,7.2,21])for(const y of [0,40,350,687,688,720,752,800]){
+    const p=toScreen(x,y),q=toLane(p.x,p.y)
+    assert.ok(Math.abs(q.x-x)<1e-6&&Math.abs(q.y-y)<1e-6)
+  }
+  assert.ok(toScreen(21,720).x<toScreen(21,0).x)
 })
 
 test('the contact marker stops a diameter before the first ball and the target guide stops at the next',()=>{

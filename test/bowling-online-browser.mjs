@@ -41,12 +41,23 @@ const sameAs=(p,want)=>p.waitForFunction(want=>[...document.querySelectorAll('.b
   .map(e=>e.innerText).join()===want,want)
 
 async function play(){
-  const a=await f.device(null,390,844,{motion:true}),b=await f.device(null,844,390)
+  const sent=[]
+  const a=await f.device(null,390,844,{motion:true,after:async data=>{if(data.op==='move')sent.push(data.move)}})
+  const b=await f.device(null,844,390)
   const code=await numbered(a,b)
   assert.equal(await shootButton(b).isDisabled(),true)
   // Both sides see the frame's balls in the same order until the turn passes.
   const empty=await card(a)
-  await shootButton(a).click()
+  const ball=await a.locator('.bw-ball').boundingBox()
+  const x=ball.x+ball.width/2,y=ball.y+ball.height/2
+  await a.mouse.move(x,y)
+  await a.mouse.down()
+  await a.mouse.move(x+54,y)
+  await a.getByText('立ち位置を調整中').waitFor()
+  // Turn upward, then release beyond the lane with capture. The temporary
+  // sideways adjustment must not change the submitted starting position.
+  await a.mouse.move(x,55,{steps:5})
+  await a.mouse.up()
   await a.getByText('球が転がっています').waitFor()
   assert.equal(await shootButton(a).isDisabled(),true)
   await a.getByText('球が転がっています').waitFor({state:'detached'})
@@ -54,6 +65,7 @@ async function play(){
   await changed(a,empty)
   const after=await card(a)
   await sameAs(b,after)
+  assert.deepEqual(sent,[{x:0,aim:0,curve:0,power:100}])
   await capture(a,'online')
   await a.locator('.bw-game .modal-head [aria-label="閉じる"]').click()
   await button(a,'ホームに戻る').click()

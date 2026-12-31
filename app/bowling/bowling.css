@@ -4,56 +4,57 @@
 .modes.memory.bowling .mode-list>button:first-child{background:linear-gradient(108deg,#8a5325,#5b3b28);box-shadow:inset 0 0 0 1px #ffbd7a50}
 .modes.bowling .mm-note,.modes.bowling .solo-setup small{color:#f1dccb}
 
+/* Night alley */
 dialog.mm-game.bw-game{
-  background:radial-gradient(ellipse at 30% 30%,#3d3260,#1c1732 55%,#100f20);
-  --mm-gold:#ffdc94;--mm-ink:#e8d6ff;--shot-accent:#ffca83
+  background:radial-gradient(ellipse at 21% 0%,#41215f80,transparent 55%),radial-gradient(ellipse at 88% 92%,#242058aa,transparent 55%),#0c0d20;
+  --mm-gold:#ffce7e;--shot-accent:#ffd184;--shot-glow:#f7a15c80
 }
-.bw-game>.modal-panel:before{display:none}
-.bw-game .modal-head{background:#151327}
+.bw-game .modal-head{background:linear-gradient(100deg,#1c1938,#131329 58%,#19172d);border-color:#9285ed35}
+.bw-game>.modal-panel:before{display:block;background:repeating-linear-gradient(120deg,transparent 0 48px,#b49fff07 49px 50px)}
 .bw-play{
-  width:min(100%,1060px);margin-inline:auto;display:flex;flex:1;flex-direction:column;
+  width:min(100%,1440px);margin-inline:auto;display:flex;flex:1;flex-direction:column;
   min-height:0;gap:8px;padding:clamp(6px,1.6dvh,18px) clamp(8px,2vw,26px)
 }
 .bw-card{display:flex;flex-direction:column;gap:8px;width:100%;max-width:640px;margin-inline:auto;flex:none;min-width:0}
 .bw-card table{width:100%;table-layout:fixed;border-spacing:0;border-radius:10px;overflow:hidden;background:#ffffff0c;font-variant-numeric:tabular-nums}
-.bw-card caption{padding:0 0 6px;text-align:left;font-size:14px;font-weight:650;color:#dfd9ff}
+.bw-card caption{padding:0 4px 6px;text-align:left;font-size:14px;font-weight:650;color:#dfd9ff}
 .bw-card caption>div{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .bw-card caption span:first-child{overflow:hidden;text-overflow:ellipsis}
 .bw-card caption span:last-child{margin-left:auto;flex:none}
 .bw-card caption b{color:#fff;font-size:1.35em;line-height:1}
-.bw-card caption strong{flex:none;padding:3px 8px;background:#ffca831a;color:var(--shot-accent);border-radius:6px;font-size:.88em}
+.bw-card caption strong{flex:none;padding:3px 8px;background:#ffcd8624;color:var(--shot-accent);border-radius:6px;font-size:.88em}
 .bw-card :is(td,th){text-align:center;font-size:clamp(11px,2.8vw,14px);height:1.55em;line-height:1.1;white-space:nowrap;padding:0}
 .bw-card :is(td,th)+:is(td,th){border-left:1px solid #ffffff19}
 .bw-card th{background:#ffffff0d;color:#cfc6ee;font-size:clamp(11px,2.6vw,13px)}
 .bw-card th:last-child{width:14%}
 .bw-card th[aria-current]{background:var(--shot-accent);color:#25172a}
-.bw-card .now{background:#ffca831c}
 .bw-card .bw-total td{color:#ddd8ff;font-weight:700;border-top:1px solid #ffffff14}
 .bw-play .mm-status{min-height:26px;align-self:stretch;font-size:clamp(14px,1.5vw,18px);padding:0}
-.bw-space{flex:1;min-height:0;position:relative;background:radial-gradient(closest-side,#9f70fc33,transparent)}
+.bw-space{flex:1;min-height:0;position:relative;}
 .bw-lane{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 .bw-lane.active{touch-action:none;cursor:crosshair}
-.bw-lane:focus-visible{outline:3px solid #fff49f;outline-offset:-3px}
-.bw-arrow{fill:#683821cc}
-.bw-guide{fill:none;stroke:#3e2759;stroke-width:1.4;stroke-linecap:round;stroke-dasharray:2 4;pointer-events:none}
+.bw-lane:focus{outline:none}
+.bw-space:has(.bw-lane:focus-visible:not(.held)){outline:2px solid #ffd184;outline-offset:2px}
+.bw-guide{fill:none;stroke-linecap:round;pointer-events:none}
 .bw-pin.down{opacity:.55}
 .bw-controls{grid-template-columns:1fr 1fr auto;max-width:640px;width:100%;margin-inline:auto}
+.bw-card{--shot-accent:#ffd184}
 .bw-game .mm-summary{width:min(100%,560px)}
 .bw-game .mm-finish{align-items:start}
-@media(orientation:landscape){
+@media(orientation:landscape),(max-height:420px){
   .bw-play{
-    display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);grid-template-rows:1fr auto auto auto 1fr;
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,51%);grid-template-rows:1fr auto auto auto auto 1fr;
     column-gap:clamp(12px,3vw,46px);row-gap:clamp(8px,2dvh,22px)
   }
   .bw-space{grid-column:1;grid-row:1/-1}
-  .bw-play .bw-card{grid-column:2;grid-row:2}
-  .bw-play .mm-status{grid-column:2;grid-row:3}
-  .bw-controls{grid-column:2;grid-row:4}
+  .bw-play .bw-card{grid-column:2;grid-row:3}
+  .bw-play .mm-status{grid-column:2;grid-row:4}
+  .bw-controls{grid-column:2;grid-row:5}
 }
 @media(orientation:landscape) and (min-height:600px){
   .bw-controls{grid-template-columns:1fr 1fr;padding:18px;gap:14px 24px}
   .bw-controls .primary{grid-column:1/-1}
-  .bw-play:not(:has(.count-3,.count-4)) .bw-controls{grid-template-columns:1fr;gap:18px}
+  .bw-play:has(.count-1) .bw-controls{grid-template-columns:1fr;gap:14px}
 }
 @media(max-width:540px),(max-height:560px){
   .bw-card{gap:5px}
@@ -65,26 +66,105 @@ dialog.mm-game.bw-game{
   .bw-play{gap:5px;padding:5px 8px}
   .bw-play .mm-status{font-size:13px;min-height:18px}
   .bw-card{gap:3px}
-  .bw-card caption{font-size:12px;padding-bottom:2px}
+  .bw-card caption{font-size:12px;padding-bottom:3px}
   .bw-card :is(td,th){font-size:11px;height:1.2em}
   .bw-controls .primary svg{display:none}
 }
-/* Leave enough space for the lane even on a nearly square, four-player screen. */
-@media(max-height:800px){
-  .bw-play :is(.count-3,.count-4){gap:4px}
-  .bw-play :is(.count-3,.count-4) caption{font-size:13px;padding-bottom:2px}
-  .bw-play :is(.count-3,.count-4) caption strong{padding-block:1px}
-  .bw-play :is(.count-3,.count-4) :is(td,th){height:14px;font-size:11px}
+/* Spare room beside the alley can show a top view of a split. */
+.bw-map{display:none}
+.bw-other{
+  width:100%;padding:7px 10px;border-radius:10px;background:#bfb3ff0e;border:1px solid #978ec437;
+  justify-content:space-between;gap:5px;color:#d5cfee;line-height:1.35;font-size:clamp(12px,1.25vw,15px)
 }
-@media(max-height:660px){
-  .bw-play:has(.count-3,.count-4) .bw-card caption{font-size:11px;padding-bottom:0}
-  .bw-play:has(.count-3,.count-4) .bw-card :is(td,th){height:11px;font-size:10px}
-  .bw-play:has(.count-3,.count-4) .bw-card caption b{font-size:1.1em}
-  .bw-play .shot-controls{padding-block:3px}
-  .bw-play :is(.count-3,.count-4) table:not(.current) thead{position:absolute;clip-path:inset(50%)}
-  .bw-play :is(.count-3,.count-4) td:last-child{width:14%}
+.bw-other span{white-space:nowrap}
+.bw-other b{color:white;font-variant-numeric:tabular-nums}
+.bw-other svg{color:var(--shot-accent)}
+.bw-other:hover{background:#bfb3ff20}
+.bw-other .bw-detail-label,.bw-play :is(.count-1,.count-2) .bw-other{display:none}
+@media(orientation:landscape) and (min-width:850px) and (min-height:680px){
+  .bw-map{
+    display:flex;align-items:center;justify-content:center;gap:22px;grid-column:2;grid-row:2;
+    font-size:13px;line-height:1.25;font-weight:700;color:#ccc5ea
+  }
+  .bw-map:before,.bw-map:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#9b8ae76b)}
+  .bw-map:after{transform:scaleX(-1)}
+  .bw-map svg{height:clamp(76px,12dvh,118px);filter:drop-shadow(0 0 7px #ffba7f38)}
+  .bw-map span{display:block;color:var(--shot-accent)}
+  .bw-map b{font-size:2.1em;font-variant-numeric:tabular-nums}
 }
-@media(orientation:landscape) and (max-height:560px){
-  .bw-play{grid-template-columns:minmax(0,32%) minmax(0,1fr)}
+@media(orientation:landscape) and (max-width:620px){
+  .bw-play{grid-template-columns:minmax(0,1fr) 305px;column-gap:10px}
+}
+@media(max-height:560px){
+  .bw-play .shot-controls{padding-block:4px}
+  .bw-other{padding:5px 9px}
 }
 @media(prefers-reduced-motion:reduce){.cover.bowling>svg{transition:none}}
+
+.bw-space{
+  background:#10112a;isolation:isolate;overflow:hidden;border-radius:18px;
+  box-shadow:0 0 0 1px #c8a8ff38,0 12px 50px #060413b3,0 0 24px #944aff22
+}
+.bw-lane{overflow:visible;-webkit-touch-callout:none}
+.bw-space:after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(90deg,#0b071f73,transparent 15% 85%,#0b071f73),linear-gradient(0deg,#120c2966,transparent 9%)
+}
+.bw-sign{font:italic 900 8.6px/1 Arial,sans-serif;letter-spacing:.38px;filter:drop-shadow(0 0 2px #ff7e49c9)}
+.bw-arrow{fill:#682e3d;stroke:#ffdfab;stroke-width:.2}
+.bw-shadow-line{stroke:#713d4e;stroke-opacity:.27;stroke-width:3.4}
+.bw-guide{stroke:#491d49;stroke-width:1.25;stroke-dasharray:1 3.4}
+.bw-direction{stroke:#41164e;filter:drop-shadow(0 1px 1px #ffedb2)}
+.bw-lane.armed .bw-guide{stroke:#fffce8;stroke-width:1.55}
+.bw-lane.armed .bw-shadow-line{stroke:#471f8d;stroke-opacity:.72}
+.bw-lane.armed .bw-direction{stroke:#fff;filter:drop-shadow(0 0 1px #380e57)}
+.bw-play .bw-card table{background:#262343;border:1px solid #978ec43d;border-radius:11px}
+.bw-card .now{background:#ffd18421}
+.bw-card th[aria-current]{box-shadow:0 2px 12px #ffd18430}
+.bw-card .current caption span:first-child:before{
+  content:"";display:inline-block;margin-left:3px;width:7px;height:7px;border-radius:50%;vertical-align:2px;margin-right:7px;
+  background:#ffcb7b;box-shadow:0 0 9px #ffce8196
+}
+.bw-controls{background:linear-gradient(155deg,#2c284b,#19182f);border-color:#b29ee04f}
+.bw-controls button.primary{background:linear-gradient(100deg,#ffdc91,#ffb470)}
+.bw-play .mm-status{color:#f7f1ff}
+.bw-play .mm-status.ready{color:var(--shot-accent)}
+@media(orientation:landscape) and (min-height:561px){
+  .bw-play{grid-template-columns:minmax(0,1.35fr) minmax(350px,1fr);column-gap:clamp(20px,3.2vw,52px)}
+}
+@media(orientation:landscape) and (min-width:960px) and (min-height:600px){
+  .bw-play .bw-card.count-1 caption{font-size:17px;padding-bottom:12px}
+  .bw-play .bw-card.count-1 caption b{font-size:1.85em}
+  .bw-play .bw-card.count-1 :is(td,th){height:2em;font-size:15px}
+  .bw-play .bw-card.count-1 .bw-total td{background-color:#0c102522}
+  .bw-play .mm-status{border-block:1px solid #b5a5f127;padding-block:14px}
+  .bw-play .bw-controls{padding:18px 22px}
+}
+/* A full ten-frame grid would crowd out the lane in short, narrow windows.
+   Keep the active frame and total visible, with the complete sheet one tap away. */
+@media(max-width:510px) and (orientation:landscape),(max-width:510px) and (max-height:420px){
+  .bw-play{grid-template-columns:minmax(0,1fr) clamp(165px,51vw,246px);column-gap:8px}
+  .bw-space{align-self:center;width:100%;height:min(100%,68vw)}
+  .bw-play .bw-card :is(thead,tbody),.bw-other span:not(.bw-detail-label){display:none}
+  .bw-play .bw-card table{border:0;background:transparent;border-radius:0}
+  .bw-play .bw-card caption{padding:0}
+  .bw-play .bw-card caption>div{gap:4px}
+  .bw-play .bw-card .bw-other{display:flex;padding:6px 8px}
+  .bw-other .bw-detail-label{display:inline}
+  .bw-play .bw-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding:6px 9px}
+  .bw-controls .primary{grid-column:1/-1;min-height:36px}
+  .bw-play .shot-slider{font-size:12px}
+  .bw-play .shot-slider>span{gap:2px}
+}
+@media(max-height:560px){
+  .bw-space{border-radius:12px}
+  .bw-play .shot-slider svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bw-lane.active .bw-sign{animation:bw-pop .36s cubic-bezier(.2,.9,.38,1.3);transform-box:fill-box;transform-origin:center}
+  .bw-lane.active .bw-direction{animation:bw-flick 1.8s ease-out infinite}
+  .bw-pin.down{animation:bw-fall .19s ease-out}
+}
+@keyframes bw-flick{0%,65%,100%{transform:translateY(0)}35%{transform:translateY(-4px)}}
+@keyframes bw-pop{from{transform:scale(.72);opacity:.35}}
+@keyframes bw-fall{from{transform:rotate(0);opacity:1}to{transform:rotate(72deg);opacity:.55}}

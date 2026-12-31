@@ -1,17 +1,19 @@
-import {clamp,lane,limits} from '../../lib/bowling/physics'
+import {clamp,lane,limits} from '../../lib/bowling/physics.ts'
 
-// The real lane is nineteen times longer than wide. The drawing squeezes the
-// run-up and stretches the pin deck so both the ball and the pins stay large.
-export const view={w:100,h:200}
-// Screen height per lane distance, in two straight pieces: run-up, then deck.
-const across=1.9,near=0,deck=688,far=800,bottom=184,line=92,top=4
+// Compress the approach, but leave enough depth to distinguish all four pin rows.
+// Vary the board width continuously so the alley, hit test and replay agree.
+export const view={w:136,h:200}
+const deck=688,near=178,join=88,far=14
+const depth=(y:number)=>y<deck?near+(join-near)*y/deck:join+(far-join)*(y-deck)/(lane.end-deck)
+const distance=(sy:number)=>sy>join?(sy-near)*deck/(join-near):deck+(sy-join)*(lane.end-deck)/(far-join)
+const across=(sy:number)=>1.16+sy*.007
 
-const depth=(y:number)=>y<deck?bottom+(y-near)*(line-bottom)/(deck-near):line+(y-deck)*(top-line)/(far-deck)
-const distance=(sy:number)=>sy>line?near+(sy-bottom)*(deck-near)/(line-bottom):deck+(sy-line)*(far-deck)/(top-line)
-
-export const laneWidth=(half:number)=>half*2*across
-export const toScreen=(x:number,y:number)=>({x:view.w/2+x*across,y:depth(y)})
-export const toLane=(x:number,y:number)=>({x:(x-view.w/2)/across,y:distance(y)})
+export const laneWidth=(half:number,sy=near)=>half*2*across(sy)
+export function toScreen(x:number,y:number){
+  const sy=depth(y)
+  return {x:view.w/2+x*across(sy),y:sy}
+}
+export const toLane=(x:number,y:number)=>({x:(x-view.w/2)/across(y),y:distance(y)})
 
 const tenth=(value:number)=>Math.round(value*10)/10
 

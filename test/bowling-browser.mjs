@@ -41,6 +41,10 @@ async function fits(p,w,h){
     return {x,y,width,height,visible:e.contains(document.elementFromPoint(x+width/2,y+height/2))}
   }))
   assert.equal(rects.length,12)
+  const overflow=await p.locator('.bw-play').evaluate(e=>e.scrollHeight-e.clientHeight)
+  assert.ok(overflow<=1,JSON.stringify({w,h,overflow}))
+  const excess=await p.locator('.bw-controls,.bw-card,.bw-play').evaluateAll(els=>els.map(e=>e.scrollWidth-e.clientWidth))
+  assert.ok(excess.every(n=>n<=1),JSON.stringify({w,h,excess}))
   for(const r of rects)assert.ok(r.visible&&r.x>=0&&r.y>=0&&r.x+r.width<=w+1&&r.y+r.height<=h+1&&r.width>=7,JSON.stringify({w,h,r}))
 }
 
@@ -56,6 +60,7 @@ async function lesson(){
   await capture(p,'lesson')
   await throwButton(p).click()
   assert.equal(await throwButton(p).isDisabled(),true)
+  assert.equal(await p.locator('.mm-summary').count(),0)
   await p.getByText('ストライク！ 練習クリア').waitFor()
   await p.locator('.mm-summary').getByText('ホーム',{exact:true}).click()
   await lobby(p).waitFor()
@@ -64,14 +69,26 @@ async function lesson(){
 
 // A missed practice ball says so and can be tried again.
 async function missedLesson(){
-  const p=await f.device(null,390,844)
+  const p=await f.device(null,390,844,{motion:true})
   await lobby(p).click()
   await p.locator('.modes.bowling').getByRole('button',{name:'チュートリアル'}).click()
+  const start=await guide(p)
   await laneView(p).focus()
   for(let i=0;i<40;i++)await p.keyboard.press('ArrowRight')
+  await slider(p,'曲がり').fill('35')
+  await slider(p,'強さ').fill('29')
   await throwButton(p).click()
+  await status(p).filter({hasText:'球が転がっています'}).waitFor()
+  assert.equal(await slider(p,'曲がり').inputValue(),'35')
+  assert.equal(await slider(p,'強さ').inputValue(),'29')
   await status(p).filter({hasText:'もう一度'}).waitFor()
+  assert.equal(await slider(p,'曲がり').inputValue(),'0')
+  assert.equal(await slider(p,'強さ').inputValue(),'60')
+  assert.equal(await guide(p),start)
   assert.equal(await p.locator('[data-pin]').count(),10)
+  assert.equal(await p.locator('.bw-sign').textContent(),'BOWL')
+  await p.locator('dialog.bw-game .modal-head [aria-label="閉じる"]').click()
+  await p.locator('.modes.bowling').waitFor({timeout:2000})
   await p.close()
 }
 
@@ -83,8 +100,10 @@ async function quietSheet(){
   await throwButton(p).click()
   await status(p).filter({hasText:'球が転がっています'}).waitFor()
   assert.equal(await card(p),blank)
+  assert.equal(await p.locator('.bw-sign').textContent(),'BOWL')
   await status(p).filter({hasText:'球が転がっています'}).waitFor({state:'detached'})
   await p.waitForFunction(()=>document.querySelector('.bw-play .bw-card td').textContent!=='')
+  assert.notEqual(await p.locator('.bw-sign').textContent(),'BOWL')
   await p.close()
 }
 
@@ -96,7 +115,7 @@ async function solo(){
   await p.setViewportSize({width:390,height:844})
   assert.equal(await button(p,'投了').count(),0)
 
-  // Touching the lane only aims; grabbing the ball moves the player.
+  // Tapping aims and a horizontal drag on the ball moves the player.
   const box=await laneView(p).boundingBox()
   const before=await guide(p),start=await ball(p)
   await p.mouse.move(box.x+box.width*.62,box.y+box.height*.3)
@@ -145,12 +164,25 @@ async function solo(){
   await p.close()
 }
 
-async function fourPlayers(){
+async function layoutPlayers(count){
   const p=await f.device(null,390,844)
   await open(p,'1台で遊ぶ')
-  await button(p,'4人').click()
+  await button(p,count+'人').click()
   await button(p,'ゲーム開始').click()
-  const sizes=[[390,844],[320,480],[568,320],[844,390],[610,660],[610,661],[1024,661],[780,800],[780,801],[1280,720]]
+  await fits(p,330,320)
+  // Even when the full score grid is collapsed, each player's frames must
+  // be readable from the detailed view.
+  await button(p,'全員のスコアを見る').click()
+  const all=p.getByRole('dialog',{name:'全員のスコア'})
+  assert.equal(await all.locator('table').count(),count)
+  assert.equal(await all.locator('td[data-frame]:visible').count(),10*count)
+  await button(p,'戻る').click()
+  const widths=[320,390,568,610,610,780,1024]
+  const sizes=[[390,360],[320,320],[360,390],[430,375],[490,380],
+    ...[419,420,421].map(h=>[320,h]),...[509,510,511].map(w=>[w,360]),[390,844],[320,480],[568,320],[844,390],[1280,720],
+    ...[460,560,600,660,680,800].flatMap((h,i)=>[h-1,h,h+1].flatMap(height=>[
+      [Math.min(widths[i],height-1),height],[widths.at(-1),height]
+    ]))]
   for(const [w,h] of sizes)await fits(p,w,h)
   await p.close()
 }
@@ -160,7 +192,10 @@ async function shared(){
   await open(p,'1台で遊ぶ')
   await button(p,'3人').click()
   await button(p,'ゲーム開始').click()
-  assert.equal(await p.locator('.bw-play .bw-card table').count(),3)
+  assert.equal(await p.locator('.bw-play .bw-card table.current').count(),1)
+  await button(p,'全員のスコアを見る').click()
+  assert.equal(await p.getByRole('dialog',{name:'全員のスコア'}).locator('table').count(),3)
+  await button(p,'戻る').click()
   await fits(p,844,390)
   await fits(p,320,480)
   // Two gutter balls end a frame and pass the turn.
@@ -175,7 +210,10 @@ async function shared(){
     await status(p).filter({hasText:'ガター'}).waitFor()
     await throwButton(p).click()
   }
-  assert.equal((await p.locator('.bw-play td[data-frame="1"]').allInnerTexts()).filter(t=>t==='- -').length,3)
+  await button(p,'全員のスコアを見る').click()
+  const all=p.getByRole('dialog',{name:'全員のスコア'})
+  assert.deepEqual(await all.locator('td[data-frame="1"]').allInnerTexts(),['- -','- -','- -'])
+  await button(p,'戻る').click()
   await exitGame(p)
   await p.close()
 }
@@ -251,7 +289,8 @@ try{
   await missedLesson()
   await quietSheet()
   await solo()
-  await fourPlayers()
+  await layoutPlayers(2)
+  await layoutPlayers(4)
   await shared()
   await cpu()
   await memberRecord()
