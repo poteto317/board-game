@@ -24,9 +24,9 @@ import {appendStep,beginLine,type Line} from './replay.ts'
 import {newResultId,type Finish} from './results.ts'
 import { initial, play, other, games, Illegal, type Position, type Side } from './game.ts'
 
-type Stored = { invited?:Player, hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
-type RoomState=Stored|BowlingRoom|BilliardsRoom|MemoryRoom|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|UnoRoom|HockeyRoom
-export type Snapshot = { invitation?:{id:string,to:Player}, opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
+export type Stored = { watchId?:string, invited?:Player, hostPlayer?:Player, guestPlayer?:Player, game:Position, hostSide:Side, rematch:Side[], round:number, finished?:Finish, line?:Line }
+export type RoomState=Stored|BowlingRoom|BilliardsRoom|MemoryRoom|SpeedRoom|MahjongRoom|DaifugoRoom|PokerRoom|UnoRoom|HockeyRoom
+export type Snapshot = { watchId?:string, invitation?:{id:string,to:Player}, opponent?:Player, code:string, side:Side, paired:boolean, version:number, expires:number, game:Position, round:number, rematch:Side[], finished?:Finish, line?:Line }
 async function digest(input:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input))
   return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
@@ -50,7 +50,7 @@ function snapshot(row:Row,state:RoomState,identity:string,cmd?:Command){
   if('participants' in state)return mahjongSnapshot(row,state,identity)
   const opponent=identity===row.host?state.guestPlayer:state.hostPlayer
   const invitation=row.invitation&&state.invited?{id:row.invitation,to:state.invited}:undefined
-  return {invitation,opponent,code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
+  return {watchId:state.watchId,invitation,opponent,code:row.code,side:identity===row.host?state.hostSide:other(state.hostSide),paired:!!row.guest,version:row.revision,
     expires:row.expires,game:state.game,round:state.round,rematch:state.rematch,finished:state.finished,
     ...(state.finished&&state.line?{line:state.line}:{})}
 }
@@ -174,7 +174,7 @@ async function handle(request:Request,db:D1Database,actor:Actor|null,notify?:Not
       cmd.kind==='poker'?createPoker(cmd,id,profile,invited):
       cmd.kind==='daifugo'?createDaifugo(cmd,id,profile,invited):
       cmd.kind==='mahjong'?createMahjong(cmd,id,profile,invited):
-      {hostPlayer:profile,invited,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
+      {watchId:newResultId(),hostPlayer:profile,invited,game:initial(cmd.kind,cmd.size),hostSide:0,rematch:[],round:1,line:beginLine()}
     if(!state)return failure('invalid')
     const encoded=JSON.stringify(state)
     for(let i=0;i<6;i++){
