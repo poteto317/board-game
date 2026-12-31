@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {chromium,webkit} from 'playwright-core'
 import {memberBook,readGame} from './member-book.mjs'
-import {reversiAt,reversiRank} from '../lib/cpu/reversiLevels.ts'
+import {reversiAt} from '../lib/cpu/reversiLevels.ts'
 
 const wk=process.argv.includes('webkit'),directory=process.argv[2]||'public'
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
@@ -80,12 +80,28 @@ async function check(width,fallback){
   try{
     await page.goto(origin,{waitUntil:'domcontentloaded'})
     await config(true)
-    await value(reversiRank({level:'normal'}))
-    await label('これまでの強さ')
+    await value(35)
+    await label('強さの目安')
+    assert.deepEqual(await $('.rv-scale span').allTextContents(),['1','35','70','100'])
+    assert.deepEqual(await $('.rv-picker .level').allTextContents(),['やさしいLv.1','ふつうLv.35','強いLv.70','最強Lv.100'])
+    assert.equal(await $('.level.normal').getAttribute('aria-pressed'),'true')
+    assert.ok(await $('.rv-picker .level').evaluateAll(buttons=>buttons.every(button=>{
+      const box=button.getBoundingClientRect()
+      return box.width>=44&&box.height>=44&&button.scrollWidth<=button.clientWidth+1&&
+        [...button.children].every(child=>child.getBoundingClientRect().height<box.height/2)
+    })),'shortcut labels fit on one line, with separate touch targets')
+    await shot('picker-default')
     await click('.level.easy');await value(1)
     assert.equal(await $('.rv-minus').isDisabled(),true)
     await click('.rv-plus');await value(2)
-    await click('.level.hard');await value(reversiRank({level:'hard'}))
+    await click('.level.hard');await value(70)
+    assert.equal(await $('.level.hard').getAttribute('aria-pressed'),'true')
+    await click('.level.master');await value(100)
+    assert.equal(await $('.level.hard').getAttribute('aria-pressed'),'false')
+    assert.equal(await $('.level.master').getAttribute('aria-pressed'),'true')
+    assert.equal(await $('.rv-plus').isDisabled(),true)
+    await shot('picker-max')
+    await click('.level.normal');await value(35)
     await picker.press('End');await value(100)
     assert.ok(await picker.evaluate(el=>{
       const box=el.getBoundingClientRect(),style=getComputedStyle(el)
@@ -160,7 +176,7 @@ async function check(width,fallback){
     await resign()
     await click('.change-level')
     await value(18)
-    await choose(100)
+    await click('.level.master');await value(100)
     await click('.start-coach')
     await $('.match.coached').waitFor()
     await shot('coach-max')
