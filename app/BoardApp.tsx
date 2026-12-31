@@ -12,7 +12,7 @@ import {MahjongPanels} from './mahjong/Setup'
 import {MahjongTable} from './mahjong/Table'
 import {modeName} from './mahjong/useMahjong'
 import {titles, allGames, type GameKind, type Kind} from '../lib/game'
-import {Art,TicketArt} from './Pieces'
+import {Art,BrandIcon,TicketArt} from './Pieces'
 import {Waiting,Install,useDevice} from './Share'
 import {Match,Notice} from './Match'
 import {Rules,Help} from './Guide'
@@ -279,7 +279,7 @@ function Game({audio,hints}:{audio:DeviceSwitch;hints:DeviceSwitch}){
   return <HintsEnabled.Provider value={hints.enabled}><ReportFinish.Provider value={reportFinish}><div className="app">
     <header className="top">
       <div className={'top-inner'+(!t.active?' lobby-top':'')}>
-        <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><img src="/favicon.svg" alt="" width="42" height="42"/>ボードゲーム</button>
+        <button className="brand" aria-label="ボードゲーム ホーム" onClick={goHome}><BrandIcon/>ボードゲーム</button>
         <nav aria-label="設定">
           {!t.active&&<PlayerButton show={()=>t.show('account')} busy={t.busy}/>}
           {!t.active&&<FriendButton t={t} friends={friends}/>}

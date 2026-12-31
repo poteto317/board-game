@@ -12,6 +12,12 @@ import {HockeyArt} from './hockey/Art'
 
 export {pieceNames} from '../lib/notation'
 
+export function BrandIcon({size=42}:{size?:number}){
+  // The standalone HTML embeds this local SVG directly as a data URL.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/favicon.svg" alt="" width={size} height={size}/>
+}
+
 // Each silhouette shares the same base and proportions. Keep the contour
 // legible on both tile colours without relying on platform chess fonts.
 export function Chessman({piece}:{piece:string}){
