@@ -1,6 +1,7 @@
 import {games,initial,play,type Kind,type Position} from '../game.ts'
 import {matchesDecision} from '../cpu/decision.ts'
-import {isOpponent,type Opponent} from '../cpu/level.ts'
+import type {Opponent} from '../cpu/level.ts'
+import {isOpponent} from '../cpu/opponent.ts'
 import {goSizes,type GoSize} from '../go.ts'
 import type {Local} from '../local.ts'
 import type {Line} from '../replay.ts'
@@ -23,7 +24,7 @@ export function validSave(key:string,data:Packed){
   if(!data||!games.includes(data.kind)||!data.id||!/^[a-f0-9]{32}$/.test(data.id)||
     (data.kind==='go'?!goSizes.some(s=>s===data.size):data.size!==undefined))return false
   const {kind,line,offsets,cpu,practice,coach}=data
-  if(cpu!==undefined&&!isOpponent(cpu)||practice!==undefined&&(practice!==true||!cpu))return false
+  if(cpu!==undefined&&!isOpponent(cpu,kind)||practice!==undefined&&(practice!==true||!cpu))return false
   if(coach!==undefined&&(!practice||!validCheckpoint(kind,coach)))return false
   const expected=coach?coachKey(kind):cpu?'banbiyori-'+(practice?'practice':'cpu')+'-v1-'+kind:'banbiyori-local-v1'
   return expected===key&&line?.version===1&&Array.isArray(line.steps)&&line.steps.length<=10000&&

@@ -1,7 +1,8 @@
 import {games,type Kind} from '../game.ts'
 import type {Local} from '../local.ts'
 import {coachKey} from '../coach/session.ts'
-import {isOpponent,type Opponent} from '../cpu/level.ts'
+import type {Opponent} from '../cpu/level.ts'
+import {isOpponent,strengthOf} from '../cpu/opponent.ts'
 import {activeBook} from './book.ts'
 import {packGame,unpackGame} from './suspended.ts'
 
@@ -16,13 +17,14 @@ export function lastOpponent(kind:Kind):Opponent{
   try{
     const raw=player?player.read(key):localStorage.getItem(key)
     const saved:unknown=raw?JSON.parse(raw):null
-    if(isOpponent(saved))return {level:saved.level,human:saved.human}
+    if(isOpponent(saved,kind))return {...strengthOf(saved),human:saved.human}
   }catch{}
   return {level:'normal',human:0}
 }
-export function rememberOpponent(kind:Kind,{level,human}:Opponent){
+export function rememberOpponent(kind:Kind,cpu:Opponent){
   const player=activeBook(),key=preferenceKey(kind)
-  const raw=JSON.stringify({level,human})
+  if(!isOpponent(cpu,kind))throw Error('Invalid CPU settings')
+  const raw=JSON.stringify({...strengthOf(cpu),human:cpu.human})
   if(player)player.write(key,raw)
   else try{localStorage.setItem(key,raw)}catch{}
 }
@@ -35,7 +37,7 @@ export function savedShared(){return readGame(localKey)}
 export function savedPractice(kind:Kind){return readGame(practiceKey(kind))}
 export function savedSoloGames(){
   return games.flatMap(kind=>[readGame(cpuKey(kind)),savedPractice(kind),readGame(coachKey(kind))])
-    .filter((t):t is Local=>!!t&&!t.pos.outcome&&isOpponent(t.cpu))
+    .filter((t):t is Local=>!!t&&!t.pos.outcome&&isOpponent(t.cpu,t.pos.kind))
     .sort((a,b)=>(b.updated??0)-(a.updated??0))
 }
 export function saveSuspended(t:Local){
