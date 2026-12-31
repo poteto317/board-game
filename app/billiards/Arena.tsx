@@ -3,6 +3,7 @@ import {ArrowLeft,Crosshair,CircleHelp,Flag,House,Move,RotateCcw,Trophy,Volume2,
 import {legalFirst,type Game,type Move as GameMove} from '../../lib/billiards/game'
 import type {Balls,Point} from '../../lib/billiards/physics'
 import {practice} from '../../lib/billiards/lesson'
+import {ShotButton} from '../ShotButton'
 import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
@@ -104,7 +105,7 @@ function Play({game,balls,recent,playing,names,locked,seat,instruction,lesson,sh
         <Move size={17}/>手球を置く
       </button>}
       <ShotSlider value={ready?.power??power} disabled={!active||holding||placing} onChange={power=>set({power})}/>
-      <button className="primary" disabled={!active||holding||placing} onClick={fireCurrent}><Crosshair size={18}/>打つ</button>
+      <ShotButton turn={game.shots} disabled={!active||holding||placing} onFire={fireCurrent}><Crosshair size={18}/>打つ</ShotButton>
     </div>
   </div>
 }
