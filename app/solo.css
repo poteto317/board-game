@@ -89,3 +89,38 @@
   .solo-setup h3{margin-bottom:7px}
   .solo-setup .change-mode{margin-top:-5px}
 }
+
+/* Reversi keeps the three familiar opponents as shortcuts to the measured scale. */
+.rv-classic{font-size:.82rem;color:#cac9da;line-height:1.4;margin:0 0 -4px}
+.rv-picker{display:grid;gap:10px;font-variant-numeric:tabular-nums}
+.rv-control{border-radius:18px;padding:13px 16px 10px;background:linear-gradient(135deg,#273d41,#252a3c 85%);border:1px solid #82eac738}
+.rv-step,.rv-readout,.rv-scale{display:flex;align-items:center}
+.rv-step,.rv-scale{justify-content:space-between}
+.rv-step button{width:44px;height:44px;padding:0;border-radius:14px;background:#ffffff10;box-shadow:inset 0 0 0 1px #ffffff22;color:#ecf9f5}
+.rv-step button:disabled{opacity:.35}
+.rv-step button:active:not(:disabled){background:#7decc32b}
+.rv-readout{gap:11px;justify-content:center}
+.rv-readout .bot{width:42px}
+.rv-readout output{font-size:2.15rem;font-weight:800;line-height:1.2;letter-spacing:-.025em;white-space:nowrap;color:#f7fffc}
+.rv-readout output span{font-size:1.02rem;margin-right:4px;letter-spacing:0}
+.rv-readout output small{font-size:.89rem;letter-spacing:0;color:#afc3ce;font-weight:600}
+.rv-control input[type=range]{display:block;appearance:none;-webkit-appearance:none;width:100%;height:42px;margin:5px 0 0;cursor:pointer;touch-action:pan-y;background:transparent;padding:0;border:none;box-shadow:none;--rv-track:linear-gradient(to right,#80f0c5 var(--rv-progress),#51586c var(--rv-progress))}
+.rv-control input[type=range]::-webkit-slider-runnable-track{height:7px;background:var(--rv-track);border-radius:6px}
+.rv-control input[type=range]::-moz-range-track{height:7px;background:var(--rv-track);border-radius:6px}
+.rv-control input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:24px;height:24px;border:4px solid #83ecca;border-radius:50%;background:#fafffd;margin-top:-8.5px;box-shadow:0 2px 6px #091b2580}
+.rv-control input[type=range]::-moz-range-thumb{box-sizing:border-box;width:24px;height:24px;border:4px solid #83ecca;border-radius:50%;background:#fafffd;box-shadow:0 2px 6px #091b2580}
+.rv-control input[type=range]:focus-visible{outline:2px solid #a7f6dc;outline-offset:1px}
+.rv-scale{color:#bdcbd5;margin-top:4px;font-size:.76rem;line-height:1.25}
+.rv-scale span{text-align:center;width:24px}
+.solo-setup .rv-picker .level{min-height:56px;padding:7px 2px;gap:1px;font-size:.92rem;border-radius:12px}
+.rv-picker .level small{color:var(--tint);font-size:.8rem;font-weight:650}
+.solo-setup .rv-picker .level>svg{top:4px;right:4px}
+@media(max-width:375px){
+  .rv-control{padding-inline:10px}
+  .rv-readout{gap:6px}
+  .rv-readout .bot{width:31px}
+  .rv-readout output{font-size:1.8rem}
+  .rv-readout output small{font-size:.79rem}
+  .solo-setup .rv-picker .level{font-size:.83rem}
+  .solo-setup .rv-picker .level>svg{height:12px;width:12px;top:3px;right:3px}
+}
