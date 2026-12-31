@@ -74,7 +74,7 @@ export function Daifugo({v}:{v:View<'daifugo'>}){
       <small>弱　<b>{v.strength.label}</b>　強</small>
       {v.cards.length?<>
         <Row cards={v.cards}/>
-        {v.cleared&&<p>{name(v.cleared.owner)}の{cutName(v.cleared.rule)} ・ 流れた札</p>}
+        {v.cleared&&<p>{cutName(v.cleared.rule)} ・ 流れた札（{name(v.cleared.owner)}）</p>}
       </>:<>
         <svg className="watch-suits" viewBox="0 0 222 50" aria-hidden="true">
           {[0,1,2,3].map(card=><Mark key={card} card={card} x={24+58*card} y={25} scale={.84}/>)}

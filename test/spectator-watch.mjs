@@ -4,7 +4,7 @@ import {deal,firstStart} from '../lib/mahjong/model.ts'
 import {tiles} from '../lib/mahjong/tiles.ts'
 import {choices} from '../lib/mahjong/actions.ts'
 import {apply} from '../lib/mahjong/round.ts'
-import {board,full,play,set} from './daifugo-fixture.mjs'
+import {act,board,full,play,set} from './daifugo-fixture.mjs'
 import {watchRoom} from '../lib/spectate/watch.ts'
 import {rank} from '../lib/daifugo/cards.ts'
 import {publicRoomTitles} from '../lib/roomKinds.ts'
@@ -361,4 +361,14 @@ test('大富豪の8切りでは流れた札だけを表示し、次の場で取�
   const next=await watch(play(cleared,[0]))
   assert.deepEqual(next.cards,[0])
   assert.equal(next.cleared,undefined)
+})
+
+test('別の人が4止めした場合に、流れた8の持ち主と応答後の手番を区別する',async t=>{
+  const watch=await watchMatch(t,'daifugo')
+  const cut=play(board(['cut','fourStop'],[[20,44],[4,5,12],[18,21],[6,35]]),[20])
+  const v=await watch(act(cut,'fourStop',{cards:[4,5]}))
+  assert.deepEqual(v.cleared,{rule:'fourStop',owner:0})
+  assert.deepEqual(v.cards,[20])
+  assert.equal(v.turn,1)
+  assert.ok(!v.log&&!v.hands)
 })
