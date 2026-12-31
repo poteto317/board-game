@@ -7,10 +7,14 @@ const games=[
   {name:'bowling',surface:'.bw-lane',ball:'.bw-ball',result:'.bw-play .bw-card',button:'投げる'}
 ]
 
-async function open(game,width=390,height=844){
+async function open(game,width=390,height=844,shared=false){
   const p=await f.device(null,width,height)
   await p.locator('.game-card.'+game.name).click()
-  await p.locator('.modes.'+game.name).getByText('ひとりで遊ぶ',{exact:true}).click()
+  await p.locator('.modes.'+game.name).getByText(shared?'1台で遊ぶ':'ひとりで遊ぶ',{exact:true}).click()
+  if(shared&&game.name==='bowling'){
+    await button(p,'2人').click()
+    await button(p,'ゲーム開始').click()
+  }
   const rect=await p.locator(game.ball).boundingBox()
   const x=rect.x+rect.width/2,y=rect.y+rect.height/2
   const score=()=>p.locator(game.result).innerText()
@@ -79,6 +83,50 @@ async function desktop(game){
   await move(205)
   await p.mouse.up()
   assert.notEqual(await score(),before)
+  await p.close()
+}
+
+// Chrome may still send a click for a press that crossed a disabled period.
+// A swipe must never lend that press to the next shot, in either input order.
+async function overlappingButton(game,mouseFirst,cancel=false){
+  const {p,x,y,score,fire}=await open(game,390,844,true)
+  const session=await p.context().newCDPSession(p)
+  const send=(type,dy)=>session.send('Input.dispatchTouchEvent',{
+    type,touchPoints:dy===undefined?[]:[{id:1,x,y:y-dy}]
+  })
+  const box=await fire.boundingBox()
+  const press=async()=>{
+    await p.mouse.move(box.x+box.width/2,box.y+box.height/2)
+    await p.mouse.down()
+  }
+  const initial=await score()
+  if(mouseFirst)await press()
+  await send('touchStart',0)
+  await send('touchMove',53)
+  await p.locator('.shot-status.ready').waitFor()
+  assert.ok(await fire.isDisabled())
+  if(!mouseFirst)await press()
+  await send(cancel?'touchCancel':'touchEnd')
+  await p.locator('dialog.mm-game .primary:enabled').waitFor()
+  const afterSwipe=await score()
+  if(cancel)assert.equal(afterSwipe,initial)
+  else assert.notEqual(afterSwipe,initial)
+  const ball=()=>p.locator(game.ball).getAttribute('transform')
+  const position=await ball()
+  await p.mouse.up()
+  const order=cancel?'canceled swipe':mouseFirst?'mouse first':'touch first'
+  assert.equal(await score(),afterSwipe,game.name+' extra turn: '+order)
+  assert.equal(await ball(),position,game.name+' extra shot: '+order)
+  await p.close()
+}
+
+async function buttonAlternatives(game){
+  const {p,score,fire}=await open(game)
+  for(const activate of [()=>fire.tap(),()=>fire.press('Space'),()=>fire.evaluate(el=>el.click()),()=>fire.click()]){
+    const before=await score()
+    await activate()
+    assert.notEqual(await score(),before)
+  }
   await p.close()
 }
 
@@ -156,7 +204,12 @@ async function touch(game){
 try{
   for(const game of games){
     await desktop(game)
-    if(!wk)await touch(game)
+    await buttonAlternatives(game)
+    if(!wk){
+      for(const mouseFirst of [false,true])await overlappingButton(game,mouseFirst)
+      await overlappingButton(game,true,true)
+      await touch(game)
+    }
     console.log(game.name+' swipe input: ok'+(wk?' (webkit)':''))
   }
 }finally{await f.close()}

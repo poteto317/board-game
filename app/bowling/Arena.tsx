@@ -3,6 +3,7 @@ import {ArrowLeft,CircleHelp,Flag,House,RotateCcw,Trophy,Volume2,VolumeX,ArrowUp
 import type {Feat,Game,Shot} from '../../lib/bowling/game'
 import type {Frame} from '../../lib/bowling/physics'
 import {practice} from '../../lib/bowling/lesson'
+import {ShotButton} from '../ShotButton'
 import {ShotSlider} from '../ShotSlider'
 import {Modal} from '../Modal'
 import type {GameSound} from '../hockey/useRink'
@@ -92,7 +93,7 @@ function Play(props:Props){
     <div className={'bw-controls shot-controls'+(ready?' armed':'')}>
       <ShotSlider curve value={shown.curve} disabled={!active||holding} onChange={curve=>change({curve})}/>
       <ShotSlider value={shown.power} disabled={!active||holding} onChange={power=>change({power})}/>
-      <button className="primary" disabled={!active||holding} onClick={fireCurrent}><ArrowUpFromDot size={18}/>投げる</button>
+      <ShotButton turn={game.n} disabled={!active||holding} onFire={fireCurrent}><ArrowUpFromDot size={18}/>投げる</ShotButton>
     </div>
   </div>
 }
