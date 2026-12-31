@@ -2,11 +2,13 @@ import {useEffect} from 'react'
 import {Eye,EyeOff,LoaderCircle,LogOut,Radio,WifiOff} from 'lucide-react'
 import {publicRoomTitles} from '../../lib/roomKinds'
 import {BrandIcon} from '../Pieces'
+import {useFriendNotice} from '../useFriendNotice'
 import {exitWatch} from './link'
 import {useBroadcast} from './useBroadcast'
 import {PublicBoard} from './PublicBoard'
 
 export function Spectator({access}:{access:string}){
+  useFriendNotice()
   const screen=useBroadcast(access)
   const data=typeof screen==='string'?null:screen
   const view=data?.view

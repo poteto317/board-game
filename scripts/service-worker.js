@@ -75,15 +75,34 @@ self.addEventListener('push',event=>{
   }))
 })
 
+// A tab's initial URL can outlive a switch to or from spectator mode.
+// A frozen, closing or older tab must not prevent opening the inbox.
+function canOpenFriends(client){
+  return new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel()
+    function finish(ready){
+      clearTimeout(timer)
+      port1.close()
+      resolve(ready)
+    }
+    const timer=setTimeout(()=>finish(false),400)
+    port1.onmessage=event=>finish(event.data===true)
+    try{client.postMessage({type:'banbiyori-can-open-friends'},[port2])}
+    catch{finish(false)}
+  })
+}
+
 self.addEventListener('notificationclick',event=>{
   event.notification.close()
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window'})
-    const game=windows.find(client=>{
+    const candidates=windows.filter(client=>{
       const url=new URL(client.url)
       return url.origin===location.origin&&url.pathname==='/'&&client.frameType!=='nested'
     })
-    if(game){
+    const ready=await Promise.all(candidates.map(canOpenFriends))
+    for(const [i,game] of candidates.entries()){
+      if(!ready[i])continue
       try{
         await game.focus()
         game.postMessage({type:'banbiyori-open-friends',test:event.notification.data?.kind==='test'})

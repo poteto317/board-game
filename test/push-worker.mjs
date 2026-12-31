@@ -12,7 +12,7 @@ function setup(pages=[]){
     registration:{showNotification:async(title,opts)=>notifications.push({title,...opts})},
     clients:{matchAll:async()=>pages,openWindow:async url=>opened.push(url)}
   }
-  runInNewContext(script,{URL,location:{origin},self})
+  runInNewContext(script,{URL,location:{origin},self,MessageChannel,setTimeout,clearTimeout})
   const dispatch=async(type,event)=>{
     let promise
     handlers[type]({...event,waitUntil:p=>{promise=p}})
@@ -56,7 +56,7 @@ test('Missing or malformed messages still give a visible, neutral notification',
 
 test('Notification tap only opens the authenticated inbox, never joins or follows URL data',async()=>{
   for(const pages of [[],[{url:origin+'/other'}],[{url:origin+'/',frameType:'nested'}],
-    [{url:origin+'/',focus:async()=>{throw Error('closed')}}]]){
+    [{...tab('/',true),focus:async()=>{throw Error('closed')}}]]){
     const {dispatch,opened}=setup(pages)
     let closed=false
     await dispatch('notificationclick',{notification:{
@@ -68,11 +68,45 @@ test('Notification tap only opens the authenticated inbox, never joins or follow
 })
 
 test('An existing game receives a focus message instead of being navigated or discarded',async()=>{
-  const messages=[]
-  let focused=false
-  const {dispatch,opened}=setup([{url:origin+'/?match=test',focus:async()=>{focused=true},postMessage:e=>messages.push(e)}])
+  const game=tab('/?match=test',true)
+  const {dispatch,opened}=setup([game])
   await dispatch('notificationclick',{notification:{data:{kind:'request'},close(){}}})
   assert.deepEqual(opened,[])
-  assert.equal(focused,true)
-  assert.deepEqual(JSON.parse(JSON.stringify(messages)),[{type:'banbiyori-open-friends',test:false}])
+  assert.equal(game.focused,true)
+  assert.deepEqual(JSON.parse(JSON.stringify(game.messages)),[{type:'banbiyori-open-friends',test:false}])
+})
+
+// WindowClient.url can still describe the previous screen after hash navigation.
+function tab(url,ready){
+  const messages=[]
+  return {url:origin+url,messages,focused:false,
+    async focus(){this.focused=true},
+    postMessage(data,ports){
+      if(data.type==='banbiyori-can-open-friends'){
+        if(ready!==undefined)ports[0].postMessage(ready)
+        ports[0].close()
+      }else messages.push(data)
+    }}
+}
+
+test('通知で観戦中のタブを変更せず、受信できる対戦画面だけを使う',async()=>{
+  for(const kind of ['request','invite']){
+    const viewer=tab('/#watch=key',false),switched=tab('/',false)
+    const home=tab('/#watch=previous',true),other=tab('/',true)
+    const {dispatch,opened}=setup([viewer,switched,home,other])
+    await dispatch('notificationclick',{notification:{data:{kind},close(){}}})
+    assert.deepEqual(opened,[])
+    assert.deepEqual([viewer,switched,home,other].map(t=>t.focused),[false,false,true,false])
+    assert.deepEqual([viewer,switched,home,other].map(t=>t.messages.length),[0,0,1,0])
+    assert.equal(home.messages[0].type,'banbiyori-open-friends')
+  }
+})
+
+test('観戦タブと応答のないタブだけなら通知から固定のフレンド一覧を開く',async()=>{
+  const viewer=tab('/#watch=key',false),paused=tab('/',undefined)
+  const {dispatch,opened}=setup([viewer,paused])
+  await dispatch('notificationclick',{notification:{data:{kind:'invite',url:'https://example.invalid/'},close(){}}})
+  assert.deepEqual(opened,['/?account=1&friends=1'])
+  assert.equal(viewer.focused||paused.focused,false)
+  assert.deepEqual([...viewer.messages,...paused.messages],[])
 })
