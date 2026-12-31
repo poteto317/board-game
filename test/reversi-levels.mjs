@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {initial,legal,play} from '../lib/game.ts'
+import {start,startCoach,practice,restart,localTurn,takeBack,surrender} from '../lib/local.ts'
+import {lastOpponent,rememberOpponent} from '../lib/player/localGames.ts'
+import {validEntry} from '../lib/player/records.ts'
+import {packGame,unpackGame} from '../lib/player/suspended.ts'
+import {byLevel,localResult,validResult} from '../lib/results.ts'
 import {levels} from '../lib/cpu/level.ts'
 import {isOpponent,strengthKey,strengthName} from '../lib/cpu/opponent.ts'
 import {reversiOrder} from '../lib/cpu/reversiOrder.ts'
-import {reversiAt,reversiRank} from '../lib/cpu/reversiLevels.ts'
+import {historyProfiles,reversiAt,reversiRank} from '../lib/cpu/reversiLevels.ts'
 import {decide} from '../lib/cpu/engine.ts'
 import {duel,trialRandom} from '../scripts/reversi/match.mjs'
 import {experiment} from '../scripts/reversi/experiment.mjs'
 import {policyMove} from '../lib/cpu/reversiPolicy.ts'
 
 const opponent=(n,human=0)=>({...reversiAt(n),human})
+const valid=(key,data)=>validEntry({key,value:JSON.stringify(data),revision:0})
 
 test('all 100 opponents round-trip, with the original settings unchanged after insertion',()=>{
   assert.equal(reversiOrder.length,100)
@@ -34,6 +40,99 @@ test('all 100 opponents round-trip, with the original settings unchanged after i
   const swapped=['easy','normal',reversiOrder[1],'hard']
   assert.deepEqual(saved,reversiAt(3,swapped))
   assert.equal(reversiRank(saved,swapped),3)
+})
+
+test('unknown, inconsistent and cross-game profiles cannot enter settings, saves, records or play',()=>{
+  const cpu=opponent(42)
+  const game=start('reversi',undefined,cpu)
+  const result=localResult(surrender(game))
+  const data=JSON.parse(packGame(game))
+  const key='banbiyori-cpu-v1-reversi'
+  assert.ok(valid(key,data))
+  for(const invalid of [{reversiId:'v1-999999'},{reversiId:42},{reversiId:null},{reversiId:'easy'},
+    {level:levels.find(l=>l!==cpu.level)}]){
+    const bad={...cpu,...invalid}
+    assert.ok(!isOpponent(bad,'reversi'))
+    assert.ok(!valid('banbiyori-settings-v1-reversi',bad))
+    assert.ok(!valid(key,{...data,cpu:bad}))
+    assert.ok(!validResult({...result,...invalid}))
+    assert.throws(()=>decide(game.pos,bad.level,bad))
+  }
+  assert.ok(!valid('banbiyori-settings-v1-chess',cpu))
+  assert.ok(!validResult({...result,kind:'chess'}))
+  assert.ok(!validResult({...result,mode:'shared',level:undefined}))
+  assert.ok(!valid('banbiyori-cpu-v1-chess',{...data,kind:'chess'}))
+  assert.throws(()=>decide(initial('gomoku'),cpu.level,cpu))
+})
+
+test('preferences, undo, rematch, both practice types and results preserve exact strategy identity',()=>{
+  const storage=new Map()
+  const prev=globalThis.localStorage
+  try{
+    globalThis.localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)}
+    assert.deepEqual(lastOpponent('reversi'),{level:'normal',human:0})
+    const cpu=opponent(42)
+    rememberOpponent('reversi',cpu)
+    assert.deepEqual(lastOpponent('reversi'),cpu)
+    assert.ok(valid('banbiyori-settings-v1-reversi',cpu))
+    assert.deepEqual(lastOpponent('chess'),{level:'normal',human:0})
+    for(const [key,t] of [
+      ['cpu',start('reversi',undefined,cpu)],
+      ['coach',startCoach('reversi',undefined,cpu)],
+      ['practice',practice(initial('reversi'),cpu)]
+    ]){
+      const moved=localTurn(t,{to:legal(t.pos)[0]})
+      const restored=unpackGame('banbiyori-'+key+'-v1-reversi',packGame(moved))
+      assert.deepEqual(restored.cpu,cpu)
+      assert.deepEqual(restart(restored).cpu,cpu)
+      assert.deepEqual(takeBack(restored).cpu,cpu)
+      const row=localResult(surrender(restored))
+      assert.ok(validResult(row))
+      assert.equal(row.reversiId,cpu.reversiId)
+      assert.ok(valid('banbiyori-result-v1-'+row.id,row))
+      const rows=[row,{...row,reversiId:undefined},{...row,reversiId:opponent(43).reversiId}]
+      assert.equal(byLevel(rows,strengthKey(cpu),row.mode).played,1)
+      assert.equal(byLevel(rows,cpu.level,row.mode).played,1)
+    }
+  }finally{
+    if(prev===undefined)delete globalThis.localStorage
+    else globalThis.localStorage=prev
+  }
+})
+
+test('replacing a ranked profile keeps its saved CPU, sync, history, rematch and move intact',()=>{
+  const cpu=opponent(42)
+  const moved=localTurn(start('reversi',undefined,cpu),{to:legal(initial('reversi'))[0]})
+  const key='banbiyori-cpu-v1-reversi',raw=packGame(moved)
+  const row=localResult(surrender(moved))
+  const decideAgain=t=>decide(t.pos,t.cpu.level,{...t.cpu,random:()=>.3})
+  const before=decideAgain(moved)
+  const replacement='v1-6001'
+  const prev=globalThis.localStorage
+  try{
+    const storage=new Map()
+    globalThis.localStorage={getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v)}
+    rememberOpponent('reversi',cpu)
+    reversiOrder[41]=replacement
+    assert.ok(valid(key,JSON.parse(raw)))
+    assert.ok(valid('banbiyori-settings-v1-reversi',cpu))
+    assert.deepEqual(lastOpponent('reversi'),cpu)
+    assert.ok(valid('banbiyori-result-v1-'+row.id,row))
+    assert.ok(validResult(row))
+    assert.equal(byLevel([row],cpu.reversiId).played,1)
+    assert.equal(reversiRank(cpu),null)
+    assert.deepEqual(historyProfiles(new Set([cpu.reversiId,'easy'])).map(strengthKey),['easy',cpu.reversiId])
+    assert.match(strengthName('reversi',row),/^旧CPU #\d+$/)
+    const saved=unpackGame(key,raw)
+    assert.deepEqual(saved.cpu,cpu)
+    assert.deepEqual(restart(saved).cpu,cpu)
+    assert.deepEqual(decideAgain(saved),before)
+    assert.ok(!validResult({...row,reversiId:replacement}),'an unreleased ID cannot become valid by editing the order')
+  }finally{
+    reversiOrder[41]=cpu.reversiId
+    if(prev===undefined)delete globalThis.localStorage
+    else globalThis.localStorage=prev
+  }
 })
 
 test('the engine uses the measured policy and leaves the 3 legacy engines intact',()=>{

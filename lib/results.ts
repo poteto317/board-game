@@ -1,5 +1,6 @@
 import {games,type Kind,type Position,type Side} from './game.ts'
-import {levels,type Level} from './cpu/level.ts'
+import type {Level,Strength} from './cpu/level.ts'
+import {isStrength,strengthKey,strengthOf} from './cpu/opponent.ts'
 import {goSizes,type GoSize} from './go.ts'
 import type {Line} from './replay.ts'
 import type {Local} from './local.ts'
@@ -15,6 +16,7 @@ export type Result=Finish&{
   side:Side
   winner:Side|null
   level?:Level
+  reversiId?:string
   size?:GoSize
   ply:number
   reason:string
@@ -28,14 +30,14 @@ export function newResultId(){
 }
 
 // Copy only gameplay data. Room identifiers and credentials stay out of history.
-function result(pos:Position,finish:Finish,mode:Mode,side:Side,level?:Level,line?:Line):Result|null{
+function result(pos:Position,finish:Finish,mode:Mode,side:Side,cpu?:Strength,line?:Line):Result|null{
   if(!pos.outcome)return null
   return {id:finish.id,at:finish.at,kind:pos.kind,mode,side,winner:pos.outcome.winner,
-    ...(line?{line}:{}),...(level?{level}:{}),...(pos.go?{size:pos.go.n}:{}),ply:pos.ply,reason:pos.outcome.reason}
+    ...(line?{line}:{}),...(cpu?strengthOf(cpu):{}),...(pos.go?{size:pos.go.n}:{}),ply:pos.ply,reason:pos.outcome.reason}
 }
 export function localResult(game:Local,at=Date.now()){
   if(!game.id)return null
-  return result(game.pos,{id:game.id,at},game.practice?'practice':game.cpu?'cpu':'shared',game.cpu?.human??0,game.cpu?.level,game.line)
+  return result(game.pos,{id:game.id,at},game.practice?'practice':game.cpu?'cpu':'shared',game.cpu?.human??0,game.cpu,game.line)
 }
 export function onlineResult(live:Snapshot){
   if(!live.paired||!live.finished)return null
@@ -48,7 +50,7 @@ export function validResult(data:unknown):data is Result{
     Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&
     games.includes(r.kind)&&modes.includes(r.mode)&&(r.side===0||r.side===1)&&
     (r.mode!=='shared'||r.side===0)&&(r.winner===0||r.winner===1||r.winner===null)&&
-    ((r.mode==='cpu'||r.mode==='practice')?levels.some(l=>l===r.level):r.level===undefined)&&
+    ((r.mode==='cpu'||r.mode==='practice')?isStrength(r,r.kind):r.level===undefined&&r.reversiId===undefined)&&
     (r.kind==='go'?goSizes.some(n=>n===r.size):r.size===undefined)&&
     (r.opponent===undefined||r.mode==='online'&&isPlayer(r.opponent))&&
     Number.isSafeInteger(r.ply)&&r.ply>=0&&typeof r.reason==='string'&&r.reason.length<=150
@@ -74,4 +76,4 @@ export function summarize(rows:Result[],side?:Side):Summary{
   return {played:rows.length,wins,losses,draws,rate:decided?wins/decided:null}
 }
 export const rateText=(s:Summary)=>s.rate===null?'—':Math.round(s.rate*1000)/10+'%'
-export const byLevel=(rows:Result[],level:Level,mode:'cpu'|'practice'='cpu')=>summarize(rows.filter(r=>r.mode===mode&&r.level===level))
+export const byLevel=(rows:Result[],key:string,mode:'cpu'|'practice'='cpu')=>summarize(rows.filter(r=>r.mode===mode&&strengthKey(r)===key))

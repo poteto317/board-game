@@ -13,7 +13,7 @@ import {mahjongEntry,prefix as mahjongPrefix} from '../mahjong/validation.ts'
 import {validId} from '../friends/types.ts'
 import {games,type Kind} from '../game.ts'
 import {validResult} from '../results.ts'
-import {isOpponent} from '../cpu/level.ts'
+import {isOpponent} from '../cpu/opponent.ts'
 import {tutorialPrefix,validProgress} from '../tutorial/progress.ts'
 import {parseTrack} from '../training/track.ts'
 import {parseJournal} from '../training/daily.ts'
@@ -58,7 +58,7 @@ export function validEntry(item:Entry){
   try{
     const data=JSON.parse(value)
     if(tutorial.test(key)||key===tutorialPrefix+'daifugo'||key===tutorialPrefix+'poker')return validProgress(data)
-    if(gameSetting.test(key))return isOpponent(data)
+    if(gameSetting.test(key))return isOpponent(data,key.slice('banbiyori-settings-v1-'.length))
     if(suspendedKey(key))return validSave(key,data)
     if(result.test(key))return item.revision===0&&validResult(data)&&resultPrefix+data.id===key&&
       (data.line===undefined||data.line?.version===1&&Array.isArray(data.line.steps))
