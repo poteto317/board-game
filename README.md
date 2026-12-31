@@ -11,6 +11,17 @@
 - 「1台で遊ぶ」ではスピードとエアホッケーは2人で同時に、ほかのゲームは交互に操作します。鬼ごっこの対人戦は1人1台で遊びます。オフラインでも利用できます。Webアプリはオンラインでの初回読み込みが必要です。
 - チェスの昇格先は4種類です。同一局面3回と50手ルールは自動で引き分けとします。五目並べは禁じ手なし、5個以上をつないだ側が勝ちです。
 
+### 観戦モード
+
+14種のオンライン対戦で利用できます。通常の部屋、フレンド対戦とも、初期状態はOFFです。
+
+1. 部屋を作った人が待合室や対戦画面の「観戦 OFF」（小さい画面では目のアイコン）を開きます。対戦前は「観戦をONにする」で許可できます。
+2. 対戦開始後は「同意を求める」を押します。対戦相手は「観戦の確認」を開き、「同意する」か「拒否する」を選びます。CPUを除く相手全員の同意が必要です。画面を閉じただけでは同意になりません。1人でも拒否した場合はOFFのままで、再申請すると全員に確認し直します。
+3. ONになると、作成者だけが「観戦リンクをコピー」で専用リンクを取得できます。観戦者はリンクをブラウザーで開きます。部屋番号や対戦の招待では観戦できません。フレンド限定の対戦でも、リンクを転送された人は観戦できます。共有する相手にご注意ください。
+4. 観戦者はログイン不要で、満席でも観戦できます。対戦の席を使わず、操作や成績の登録もできません。盤面・場札・点数などの公開情報を表示し、プレイヤー名、非公開の手札、伏せ札や山札は終了後も隠します。観戦を終えるには「観戦を終了」を押します。
+
+同じ部屋で再戦してもONは続きます。作成者が「観戦をOFFにする」を押すとリンクが無効になり、観戦中の画面も次の更新で閉じます。再度ONにした場合は新しいリンクを共有してください。部屋を閉じたり期限が切れたりした場合も観戦は終了します。観戦では部屋の有効期限は延長されません。PC単体版では観戦できません。
+
 ### UNO（1.35・手元限定 / 公開 Web 版除外）
 
 権利関係のため、**UNO は既定の公開ビルド（`npm run build` / `dist/` / `public/offline.html` / `public/sw.js` / 公開 PC 版 `outputs/board-game-1-35-0.html` / 公開 Android 版 `outputs/board-game-1-35-0.apk`）から完全に除外**しています。公開版は全15ゲーム（対戦14種目）です。
@@ -420,7 +431,7 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 1. npm ci で依存関係を導入します。
 2. node scripts/shell.mjs でAndroidとオフライン用の画面、対戦・分析・ヒントのWeb Worker、ライセンス表示を生成します。画面、ルール、CPU、CSS、画像を編集したときは必ず再生成します。
 3. npm run build でWeb版を生成します。PC単体版は手順2の後で `node scripts/standalone.mjs` を実行し、`outputs/board-game-1-35-0.html` をブラウザで開きます。
-4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行し、続けて同じコマンドのファイルを drizzle/0001_lively_captain_flint.sql、drizzle/0002_superb_garia.sql、drizzle/0003_chemical_star_brand.sql、drizzle/0004_jigsaw_art.sql、drizzle/0005_jigsaw_cleanup.sql の順に替えて実行します。すでに適用したファイルは再実行しません。画像生成はビルド後に `node test/jigsaw-worker.mjs` で確認できます。このテストは一時DBと外部APIの模擬応答だけを使います。
+4. 初回のローカル検証で npx wrangler d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_fuzzy_shiva.sql を実行し、続けて同じコマンドのファイルを drizzle/0001_lively_captain_flint.sql、drizzle/0002_superb_garia.sql、drizzle/0003_chemical_star_brand.sql、drizzle/0004_jigsaw_art.sql、drizzle/0005_jigsaw_cleanup.sql、drizzle/0006_room_audience.sql の順に替えて実行します。すでに適用したファイルは再実行しません。既存のDBに0006を適用すると、部屋の対戦データは維持され、観戦はすべてOFFで始まります。画像生成はビルド後に `node test/jigsaw-worker.mjs` で確認できます。このテストは一時DBと外部APIの模擬応答だけを使います。
 5. `node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0 --port 8820` で起動します。Windowsで再ビルドする際は先にローカルサーバーを停止します。
 
 ### プッシュ通知の設定
@@ -432,6 +443,9 @@ Node.js 22.13以降のx64環境を使用します。Windows on ARMではロー�
 `lib/push` が通知の登録と配信を担当します。送信先のURLと鍵は端末ごとに暗号化して保存し、配信先はブラウザのプッシュサービスに限定します。新しい申請や招待が確定したときにだけ、該当する種類を希望した相手の端末に送ります。失効応答を受けた登録は削除します。配信の失敗が対戦や申請を取り消すことはありません。
 
 ## 確認方法
+
+- `node --experimental-strip-types --test test/spectator-policy.mjs test/spectator-watch.mjs` で作成者の権限、同意の競合、リンク失効、全種の公開情報を検査します。Web版のビルド後は `node --experimental-strip-types test/spectator-worker.mjs` で一時D1に旧版の部屋を用意し、更新後の許可と失効を検証できます。
+- `node --experimental-strip-types test/spectator-browser.mjs` で対戦者の設定と同意、`node --experimental-strip-types test/spectator-viewer-browser.mjs` で観戦者の表示、再戦、切断と復帰、既存の席の保持を確認します。各コマンドの末尾に `webkit` を付けるとWebKitで実行します。
 
 - UNO のテストは先に `$env:BANBIYORI_ENABLE_UNO='1'` を指定して実行します（配布内容を検査する `uno-release.mjs` と `uno-gate*.mjs` は指定なし）。
 - `node --experimental-strip-types --test test/uno-cards.mjs test/uno-game.mjs test/uno-cpu.mjs test/uno-records.mjs test/uno-rooms.mjs test/uno-srp.mjs` でUNOのカード・ルール・CPU・部屋・成績・共通補助と配布内容を検査します。
