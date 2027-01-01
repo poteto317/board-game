@@ -1,0 +1,135 @@
+[
+ {
+  "round": 1,
+  "id": "df7cb9fdb334671ea9d39e0e5a861b52a0a979737d7a53666994144089d72a5d",
+  "plan": {
+   "levels": [
+    "easy",
+    "i1-1000",
+    "i1-2200",
+    "normal",
+    "i1-4000",
+    "i1-5000",
+    "i1-6000",
+    "i1-7000",
+    "i1-8000",
+    "i1-9000"
+   ],
+   "bands": [
+    {
+     "first": 1,
+     "last": 4,
+     "panel": [
+      "i1-0",
+      "i1-400",
+      "i1-800",
+      "i1-1200",
+      "i1-1600",
+      "i1-2000",
+      "i1-2500",
+      "i1-3000"
+     ]
+    },
+    {
+     "first": 4,
+     "last": 7,
+     "panel": [
+      "i1-2500",
+      "i1-3000",
+      "i1-3500",
+      "i1-4000",
+      "i1-4500",
+      "i1-5000",
+      "i1-5500",
+      "i1-6000"
+     ]
+    },
+    {
+     "first": 7,
+     "last": 10,
+     "panel": [
+      "i1-5000",
+      "i1-5500",
+      "i1-6000",
+      "i1-6500",
+      "i1-7000",
+      "i1-7500",
+      "i1-8000",
+      "i1-8500"
+     ]
+    }
+   ],
+   "limits": {
+    "hard": 1000000000
+   },
+   "interval": 1000,
+   "stages": [
+    {
+     "level": "easy",
+     "playouts": 8,
+     "random": 0.6
+    },
+    {
+     "level": "easy",
+     "playouts": 8,
+     "random": 0.35
+    },
+    {
+     "level": "easy",
+     "playouts": 12,
+     "random": 0.15
+    },
+    {
+     "level": "normal",
+     "playouts": 30,
+     "random": 0
+    },
+    {
+     "level": "normal",
+     "playouts": 90,
+     "random": 0
+    },
+    {
+     "level": "normal",
+     "playouts": 250,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "playouts": 700,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "playouts": 1800,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "playouts": 4500,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "playouts": 11000,
+     "random": 0
+    }
+   ],
+   "behaviour": "a2d503878d98287f188ae706f5a1fed67398a76e9ca465e1c1abd2dda117f4b5",
+   "boards": [
+    9,
+    13,
+    19
+   ],
+   "boardRate": {
+    "9": 1,
+    "13": 0.6,
+    "19": 0.3
+   },
+   "referee": {
+    "playouts": 400
+   }
+  },
+  "evidence": "3aa5787745d7a6db10d37a5e830798e58f58ca559c3bdbaaaf4452fb29f71657"
+ }
+]
