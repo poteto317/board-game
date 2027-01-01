@@ -36,8 +36,8 @@ function decision(method:Method,p:Position,hasReply:boolean):string{
     case 'goPool':return '呼吸点や周りの石を調べ、利点があると評価した場所すべてからランダムに選びました。'
     case 'goShortlist':return '呼吸点や石の取り合いで評価した上位の候補からランダムに選びました。'
     case 'goTop':return '石の取り合いや広さを比べ、評価の高い候補からランダムに選びました。'
-    case 'goReply':return hasReply?'ここに打つ利点と、あなたが打ち返して得られる利点を比べました。':
-      'この手の後にあなたが打ち返す候補が見つからず、この手の利点で評価しました。'
+    case 'goReply':return hasReply?'この手の後にあなたがどう打ち返すかを調べ、得られる利点を比べて選びました。':
+      'この手の利点を、ほかの候補と比べて選びました。'
     case 'answerPass':return 'あなたがパスしたので、CPUもパスして地の確認に進む仕組みです。'
     case 'noGain':return '調べた場所に十分な利点が見つからず、パスしました。'
     case 'longGame':return '対局が長くなったので、終局を提案するためパスしました。'

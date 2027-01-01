@@ -1,6 +1,7 @@
 import {levels,levelNames,strategyFields,type Strength,type Opponent} from './level.ts'
 import {isChessProfile} from './chessLevels.ts'
 import {isGomokuProfile} from './gomokuLevels.ts'
+import {isGoProfile} from './goLevels.ts'
 import {ladderOf} from './ladder.ts'
 import {isProfile} from './reversiLevels.ts'
 
@@ -9,7 +10,8 @@ export function isStrength(value:unknown,kind?:string):value is Strength{
   return !!cpu&&levels.includes(cpu.level)&&
     (cpu.reversiId===undefined||kind==='reversi'&&isProfile(cpu.reversiId,cpu.level))&&
     (cpu.chessId===undefined||kind==='chess'&&isChessProfile(cpu.chessId,cpu.level))&&
-    (cpu.gomokuId===undefined||kind==='gomoku'&&isGomokuProfile(cpu.gomokuId,cpu.level))
+    (cpu.gomokuId===undefined||kind==='gomoku'&&isGomokuProfile(cpu.gomokuId,cpu.level))&&
+    (cpu.goId===undefined||kind==='go'&&isGoProfile(cpu.goId,cpu.level))
 }
 
 export function isOpponent(value:unknown,kind?:string):value is Opponent{
