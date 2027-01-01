@@ -17,13 +17,14 @@ const url=origin?.url||process.argv.find(arg=>/^https?:/.test(arg))||'http://127
 const remote=new URL(url).hostname!=='127.0.0.1'
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
 const errors=[]
-let p
+let p,usingAccount
 async function device(account=false){
   if(account)assert(!remote&&url==='http://127.0.0.1:8820/')
   const ctx=await browser.newContext({locale:'ja-JP',viewport:{width:390,height:844},isMobile:true,hasTouch:true,
     deviceScaleFactor:1,serviceWorkers:offline?'allow':'block',
     extraHTTPHeaders:account?{'oai-authenticated-user-id':'test-'+randomUUID(),'oai-authenticated-user-email':'test@example.invalid'}:{}})
   p=await ctx.newPage()
+  usingAccount=account
   if(remote&&wk)await p.route(url+'**',async r=>r.fulfill({response:await r.fetch()}))
   if(!account)await memberBook(p)
   p.setDefaultTimeout(remote?15000:7000)
@@ -100,7 +101,7 @@ async function first(kind,side=0){
 // The local account scenario uses the real player API, without memberBook.
 // Wait for its first save before comparing the positions around a preview.
 async function savedPosition(){
-  if(!has('accounts'))return p.evaluate(()=>JSON.stringify(testBook))
+  if(!usingAccount)return p.evaluate(()=>JSON.stringify(testBook))
   assert.equal(url,'http://127.0.0.1:8820/')
   return p.evaluate(async({header,key})=>{
     const get=await fetch('/api/player')
