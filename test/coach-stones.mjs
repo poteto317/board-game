@@ -135,7 +135,7 @@ test('囲碁の強いCPUでも調べた返しが見つからないときは、�
   assert.equal(d.move.to,40)
   assert.equal(d.reply,undefined)
   const {why}=explain({before:p,actor:p.turn,...d},play(p,d.move))
-  assert.match(why,/候補.*見つから/)
+  assert.equal(why,'この手の利点を、ほかの候補と比べて選びました。')
   assert.doesNotMatch(why,/比較|比べました/)
 })
 

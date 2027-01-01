@@ -7,6 +7,8 @@ import {chessPolicy} from './chessLevels.ts'
 import {profileMove} from './chessSearch.ts'
 import {gomokuPolicy} from './gomokuLevels.ts'
 import {gomokuMove} from './gomokuSearch.ts'
+import {goPolicy} from './goLevels.ts'
+import {goMove} from './goSearch.ts'
 import type {Level,Strength} from './level.ts'
 import {budget,type Options} from './search.ts'
 import {reversi} from './reversi.ts'
@@ -38,6 +40,12 @@ export function decide(pos:Position,level:Level,options:EngineOptions={}):Decisi
     if(pos.kind!=='gomoku')throw Error('Gomoku strategy used in another game')
     const {time,random=Math.random}=options
     const {move,method,reply}=gomokuMove(pos,gomokuPolicy(options.gomokuId,level),{random,time})
+    return {move,method,...(reply?{reply}:{})}
+  }
+  if(options.goId!==undefined){
+    if(pos.kind!=='go')throw Error('Go strategy used in another game')
+    const {time,random=Math.random}=options
+    const {move,method,reply}=goMove(pos,goPolicy(options.goId,level),{random,time})
     return {move,method,...(reply?{reply}:{})}
   }
   const search=budget(level,options)

@@ -2,7 +2,7 @@ import type {Level} from './level.ts'
 
 export type Options={time?:number;random?:()=>number}
 // The page gives up on a worker after 4.5 seconds. Slow devices stop the
-// numbered levels of chess and gomoku earlier and use the best move that
+// numbered levels of chess, gomoku and Go earlier and use the best move that
 // they have found.
 export const workerTime=2500
 const cutoff=Symbol('budget')
