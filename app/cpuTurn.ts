@@ -1,11 +1,12 @@
 import type {Action,Position} from '../lib/game'
 import {isMethod,type Decision} from '../lib/cpu/decision'
+import {strategyId,strengthOf} from '../lib/cpu/opponent'
 import {localTurn,type Local} from '../lib/local'
 
 // Give every turn its own worker. Cancelling a game, pausing to read
 // the rules or undoing a move also cancels its pending calculation.
 export function startThinking(t:Local,commit:(result:Local)=>void,fail:()=>void){
-  const pos:Position=t.pos,{level,reversiId}=t.cpu!
+  const pos:Position=t.pos,{level}=t.cpu!,strength=strengthOf(t.cpu!),strategy=strategyId(strength)
   const start=performance.now()
   let worker:Worker|undefined,finished=false,cancelled=false,fallback=false
   let timer:number|undefined,watch:number|undefined
@@ -26,7 +27,7 @@ export function startThinking(t:Local,commit:(result:Local)=>void,fail:()=>void)
     // Older WebViews and restrictive browser settings can disable workers.
     try{
       const {decide}=await import('../lib/cpu/engine')
-      if(!cancelled)receive(decide(pos,level,{reversiId,time:level==='hard'?180:75}))
+      if(!cancelled)receive(decide(pos,level,{...strength,time:level==='hard'?180:75}))
     }catch{if(!cancelled)fail()}
   }
   try{
@@ -35,12 +36,12 @@ export function startThinking(t:Local,commit:(result:Local)=>void,fail:()=>void)
       if(fallback)return
       // A cached worker from an earlier release may ignore a new strategy
       // and return a perfectly legal move using only the legacy category.
-      if(reversiId&&e.data?.reversiId!==reversiId){void onFailure();return}
-      try{receive(reversiId?e.data.decision:e.data)}catch{void onFailure()}
+      if(strategy&&strategyId(e.data??{})!==strategy){void onFailure();return}
+      try{receive(strategy?e.data.decision:e.data)}catch{void onFailure()}
     }
     worker.onmessageerror=onFailure
     worker.onerror=e=>{e.preventDefault();void onFailure()}
-    worker.postMessage({pos,level,reversiId,coach:!!t.coach})
+    worker.postMessage({pos,...strength,coach:!!t.coach})
     watch=window.setTimeout(onFailure,4500)
   }catch{void onFailure()}
   return ()=>{cancelled=true;stop();window.clearTimeout(timer)}

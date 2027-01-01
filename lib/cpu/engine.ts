@@ -3,6 +3,8 @@ import type {Decision} from './decision.ts'
 import {tuning} from './reversiLevels.ts'
 import {masterMove} from './reversiExpert.ts'
 import {policyMove} from './reversiPolicy.ts'
+import {chessPolicy} from './chessLevels.ts'
+import {profileMove} from './chessSearch.ts'
 import type {Level} from './level.ts'
 import {budget,type Options} from './search.ts'
 import {reversi} from './reversi.ts'
@@ -10,7 +12,7 @@ import {gomoku} from './gomoku.ts'
 import {go} from './go.ts'
 import {royal} from './royal.ts'
 
-type EngineOptions=Options&{reversiId?:string}
+type EngineOptions=Options&{reversiId?:string;chessId?:string}
 
 export function choose(pos:Position,level:Level,options:EngineOptions={}):Action{
   return decide(pos,level,options).move
@@ -23,6 +25,12 @@ export function decide(pos:Position,level:Level,options:EngineOptions={}):Decisi
     const profile=tuning(options.reversiId,level)
     const random=options.random??Math.random
     return profile.master===undefined?policyMove(pos,profile.rate,random):masterMove(pos,profile.master,random)
+  }
+  if(options.chessId!==undefined){
+    if(pos.kind!=='chess')throw Error('Chess strategy used in another game')
+    const {time,random=Math.random}=options
+    const {move,method,reply}=profileMove(pos,chessPolicy(options.chessId,level),{random,time})
+    return {move,method,...(reply?{reply}:{})}
   }
   const search=budget(level,options)
   switch(pos.kind){
