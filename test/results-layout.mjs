@@ -92,7 +92,9 @@ try{
   await click('.result-link')
   await p.getByText('25局',{exact:true}).waitFor()
   assert.equal(await $('.result-game.go').getAttribute('aria-pressed'),'true')
-  assert.equal(await $('.result-table [data-row=hard] td.loss').innerText(),'4')
+  // The old "Strong" and the new Level 7 have rows of their own.
+  assert.equal(await $('.result-table [data-row=hard] td.loss').innerText(),'3')
+  assert.equal(await $('.result-table [data-row=i1-6000] td.loss').innerText(),'1')
   await shot('go')
   assert.deepEqual(errors,[])
   console.log('layout issues',JSON.stringify(over))

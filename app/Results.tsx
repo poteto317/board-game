@@ -94,7 +94,7 @@ function levelOptions(kind:Scope,rows:Result[]){
   const numbered=(game:Kind)=>list(game).filter(({id,level})=>id!==level)
   // Reversi had numbered levels first and keeps its shorter labels.
   const named=(game:Kind)=>numbered(game).map(row=>({...row,label:titles[game]+' '+row.label}))
-  return [...classic,...numbered('reversi'),...named('chess'),...named('gomoku')]
+  return [...classic,...numbered('reversi'),...named('chess'),...named('gomoku'),...named('go')]
 }
 
 function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,mode,kind}:Listing&{mode:Mode;kind:Scope}){
