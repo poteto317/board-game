@@ -1,0 +1,333 @@
+{
+ "round": 1,
+ "levels": [
+  "easy",
+  "i1-1000",
+  "i1-2200",
+  "normal",
+  "i1-4000",
+  "i1-5000",
+  "i1-6000",
+  "i1-7000",
+  "i1-8000",
+  "i1-9000"
+ ],
+ "pairs": 5,
+ "games": [
+  {
+   "higher": 2,
+   "lower": 1,
+   "win": 8,
+   "draw": 0,
+   "loss": 2
+  },
+  {
+   "higher": 3,
+   "lower": 1,
+   "win": 8,
+   "draw": 0,
+   "loss": 2
+  },
+  {
+   "higher": 3,
+   "lower": 2,
+   "win": 7,
+   "draw": 0,
+   "loss": 3
+  },
+  {
+   "higher": 4,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 4,
+   "lower": 2,
+   "win": 9,
+   "draw": 0,
+   "loss": 1
+  },
+  {
+   "higher": 4,
+   "lower": 3,
+   "win": 6,
+   "draw": 0,
+   "loss": 4
+  },
+  {
+   "higher": 5,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 5,
+   "lower": 2,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 5,
+   "lower": 3,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 5,
+   "lower": 4,
+   "win": 8,
+   "draw": 0,
+   "loss": 2
+  },
+  {
+   "higher": 6,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 6,
+   "lower": 2,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 6,
+   "lower": 3,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 6,
+   "lower": 4,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 6,
+   "lower": 5,
+   "win": 7,
+   "draw": 0,
+   "loss": 3
+  },
+  {
+   "higher": 7,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 7,
+   "lower": 2,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 7,
+   "lower": 3,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 7,
+   "lower": 4,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 7,
+   "lower": 5,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 7,
+   "lower": 6,
+   "win": 9,
+   "draw": 0,
+   "loss": 1
+  },
+  {
+   "higher": 8,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 8,
+   "lower": 2,
+   "win": 9,
+   "draw": 0,
+   "loss": 1
+  },
+  {
+   "higher": 8,
+   "lower": 3,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 8,
+   "lower": 4,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 8,
+   "lower": 5,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 8,
+   "lower": 6,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 8,
+   "lower": 7,
+   "win": 8,
+   "draw": 0,
+   "loss": 2
+  },
+  {
+   "higher": 9,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 2,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 3,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 4,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 5,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 6,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 9,
+   "lower": 7,
+   "win": 8,
+   "draw": 0,
+   "loss": 2
+  },
+  {
+   "higher": 9,
+   "lower": 8,
+   "win": 6,
+   "draw": 0,
+   "loss": 4
+  },
+  {
+   "higher": 10,
+   "lower": 1,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 2,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 3,
+   "win": 9,
+   "draw": 0,
+   "loss": 1
+  },
+  {
+   "higher": 10,
+   "lower": 4,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 5,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 6,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 7,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 8,
+   "win": 10,
+   "draw": 0,
+   "loss": 0
+  },
+  {
+   "higher": 10,
+   "lower": 9,
+   "win": 4,
+   "draw": 0,
+   "loss": 6
+  }
+ ]
+}

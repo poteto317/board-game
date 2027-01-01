@@ -1,0 +1,94 @@
+{
+ "round": 1,
+ "env": {
+  "node": "v22.24.0",
+  "arch": "arm64",
+  "cpu": "Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz"
+ },
+ "games": [
+  {
+   "level": 8,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 8,
+   "score": [
+    0,
+    0
+   ]
+  },
+  {
+   "level": 8,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 8,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 9,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 9,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 9,
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "level": 9,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 10,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 10,
+   "score": [
+    2,
+    2
+   ]
+  },
+  {
+   "level": 10,
+   "score": [
+    2,
+    0
+   ]
+  },
+  {
+   "level": 10,
+   "score": [
+    0,
+    0
+   ]
+  }
+ ]
+}
