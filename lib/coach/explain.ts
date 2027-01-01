@@ -28,6 +28,8 @@ function decision(method:Method,p:Position,hasReply:boolean):string{
     case 'endgame':return '終局まで先を読み、勝敗と最後の石の枚数差を比べました。'
     case 'onePly':return 'この一手での石の位置や打てる場所の数を比べました。'
     case 'search':return p.kind==='reversi'?'先を読み、角の取りやすさや次に打てる場所の数を比べました。':
+      // Every chess level adds an error to its evaluation, from tiny to large.
+      p.kind==='chess'?'先を読んで駒の損得や王の守りを比べ、評価にランダムな誤差を加えて選びました。最善の手とは限りません。':
       p.kind==='gomoku'?'あなたの返しも考え、どちらが先に五目を作れそうか比べました。':
       '先を読み、駒の損得や王の守りを比べました。'
     case 'goPool':return '呼吸点や周りの石を調べ、利点があると評価した場所すべてからランダムに選びました。'

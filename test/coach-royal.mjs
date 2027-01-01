@@ -73,3 +73,12 @@ test('入玉宣言では直前の着手と混同せず点数と勝敗の条件�
   p.shogi.hands[0]={r:2,b:2,g:1}
   assert.match(describe(p,action),/入玉.*31点.*勝ち/)
 })
+
+test('チェスの先読みは評価に誤差を加えることも伝え、将棋の説明は変えない',()=>{
+  const why=(kind,move)=>{
+    const before=initial(kind)
+    return explain({before,move,actor:0,method:'search'},play(before,move)).why
+  }
+  assert.match(why('chess',{from:52,to:36}),/先を読んで.*ランダムな誤差.*最善の手とは限りません/)
+  assert.equal(why('shogi',{from:60,to:51}),'先を読み、駒の損得や王の守りを比べました。')
+})
