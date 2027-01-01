@@ -108,6 +108,7 @@ export function useTable(externalDialog=false) {
   const [local,setLocal]=useState<Local|null>(null)
   const [panel,setPanel]=useState<Panel>(null)
   const [coachPreset,setCoachPreset]=useState<Opponent>()
+  const [coachSize,setCoachSize]=useState<GoSize>(9)
   const [code,setCode]=useState('')
   const [roomFailed,flagRoom]=useState(false)
   const [resume,setResume]=useState<RoomSummary|null>(null)
@@ -165,9 +166,11 @@ export function useTable(externalDialog=false) {
     saveLocal(start(selected,selected==='go'?goSize:undefined,cpu))
     setRoomURL()
   }
-  function openCoachSetup(preset?:Opponent){
+  // A lesson has its own board size. Changing it leaves normal games alone.
+  function openCoachSetup(preset?:Opponent,size:GoSize=9){
     if(lock.current)return
     setCoachPreset(preset)
+    setCoachSize(size)
     show('coach')
   }
   function startCoached(cpu:Opponent,n:GoSize){
@@ -558,7 +561,7 @@ export function useTable(externalDialog=false) {
     return 'table' in online?submitTable(online,'cancel',{}):submit('cancel')
   }
   function retryRoom(){const room=online??tag;if(room)flagRoom(!rememberRoom(room))}
-  return {pos,live,local,mj,df,pk,uno,openUno,openUnoCpu,openUnoLearn,createUno,submitUno,billiards,createBilliards,submitBilliards,bowling,createBowling,submitBowling,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!uno||!!bowling||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,openCoachSetup,coachPreset,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
+  return {pos,live,local,mj,df,pk,uno,openUno,openUnoCpu,openUnoLearn,createUno,submitUno,billiards,createBilliards,submitBilliards,bowling,createBowling,submitBowling,memory,createMemory,submitMemory,speed,createSpeed,tag,createTag,hockey,createHockey,cancelWaiting,createPoker,submitPoker,submitDaifugo,createDaifugo,online,roomFailed,retryRoom,resumeMahjong,active:!!pos||!!uno||!!bowling||!!billiards||!!memory||!!speed||!!tag||!!hockey||mj.active||df.active||pk.active,createMahjong,submitMahjong,results,selected,goSize,setGoSize,code,setCode,open,home,startLocal,openCoachSetup,coachPreset,coachSize,startCoached,advanceCoach,startPractice,undo,show,panel,move,resign,
     join,create,invite,invited,submit,resume,resumeRoom,savedLocal,saveLocal,error,setError,busy,ready,offline,
     replay,solos,quick,thinking,cpuFailed,retryCpu:()=>{setError('');setCpuFailed(false)}}
 }

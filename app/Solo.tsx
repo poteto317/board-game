@@ -85,7 +85,7 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
   const opponent=choice??initial
   const {level,human}=opponent
   const ladder=ladderOf(kind)
-  const [size,setSize]=useState<GoSize>(9)
+  const [size,setSize]=useState<GoSize>(t.coachSize)
   const begin=()=>coach?t.startCoached(opponent,size):t.startLocal(opponent)
   const [confirm,setConfirm]=useState(false)
   const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),strengthKey(opponent)!)
@@ -117,7 +117,7 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
       <button className={'primary start-cpu'+(coach?' start-coach':'')} onClick={()=>saved?setConfirm(true):begin()}>
         <Play size={18} fill="currentColor"/>{saved?'新しく始める':coach?'練習を始める':'対戦を始める'}
       </button>
-      {!coach&&<button className="sub coach-link" onClick={()=>t.openCoachSetup(ladder?choice:undefined)}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
+      {!coach&&<button className="sub coach-link" onClick={()=>t.openCoachSetup(ladder?choice:undefined,t.goSize)}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
       <button className="link change-mode" onClick={()=>t.show(t.quick?'cpu-list':'pick')}>{t.quick?'ゲームを選び直す':'対戦方法を選び直す'}</button>
     </div>
   </Modal>

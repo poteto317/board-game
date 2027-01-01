@@ -141,7 +141,7 @@ export function Match({t,pos}:{t:Table;pos:Position}){
           <Repeat2 size={20}/>{voted?'相手の返事を待っています':live?'先後を交代して再戦':local?.coach?'もう一度練習する':local?.practice?'同じ局面から再戦':'もう一度遊ぶ'}
         </button>}
         {cpu&&outcome&&<button className="sub change-level" onClick={()=>{
-          if(local?.coach){t.home();t.open(kind,true);t.openCoachSetup(ladderOf(kind)?local.cpu:undefined);return}
+          if(local?.coach){t.home();t.open(kind,true);t.openCoachSetup(ladderOf(kind)?local.cpu:undefined,pos.go?.n);return}
           if(local?.practice){t.show('practice');return}
           t.home();if(pos.go)t.setGoSize(pos.go.n);t.open(kind,true)
         }}>強さ・手番を変更</button>}
