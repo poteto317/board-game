@@ -1,0 +1,302 @@
+[
+ {
+  "round": 1,
+  "id": "f82769700bc4f2259ad24c0e29b86d23e7bf5669ae3c46b7f8a5412d226ab764",
+  "plan": {
+   "levels": [
+    "easy",
+    "g1-2200",
+    "g1-2900",
+    "normal",
+    "g1-3800",
+    "g1-4700",
+    "hard",
+    "g1-7500",
+    "g1-8200",
+    "g1-9000"
+   ],
+   "bands": [
+    {
+     "first": 1,
+     "last": 4,
+     "panel": [
+      "g1-400",
+      "g1-800",
+      "g1-1200",
+      "g1-1600",
+      "g1-2000",
+      "g1-2400",
+      "g1-2800",
+      "g1-3200"
+     ]
+    },
+    {
+     "first": 4,
+     "last": 7,
+     "panel": [
+      "g1-2800",
+      "g1-3200",
+      "g1-3600",
+      "g1-4000",
+      "g1-4400",
+      "g1-4800",
+      "g1-5200",
+      "g1-5600"
+     ]
+    },
+    {
+     "first": 7,
+     "last": 10,
+     "panel": [
+      "g1-5300",
+      "g1-5800",
+      "g1-6300",
+      "g1-6800",
+      "g1-7300",
+      "g1-7800",
+      "g1-8300",
+      "g1-8800"
+     ]
+    }
+   ],
+   "limits": {
+    "hard": 7545
+   },
+   "interval": 1000,
+   "stages": [
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.8
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.5
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.25
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 250,
+     "random": 0.1
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 1,
+     "noise": 150,
+     "random": 0
+    },
+    {
+     "level": "normal",
+     "depth": 2,
+     "nodes": 3000,
+     "fours": 2,
+     "noise": 100,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 4,
+     "nodes": 4000,
+     "fours": 3,
+     "noise": 60,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 12,
+     "nodes": 10000,
+     "fours": 4,
+     "noise": 40,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 14,
+     "nodes": 40000,
+     "fours": 4,
+     "noise": 30,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 16,
+     "nodes": 150000,
+     "fours": 4,
+     "noise": 20,
+     "random": 0
+    }
+   ],
+   "behaviour": "e8c027fb7c1dfb9a695806fabeef4de275250558bfa76623bd501cc2e6de8d1f"
+  },
+  "evidence": "3df0c782198780fcc8a41ad4832359ff25788a3abae7246bef491c493ca03a31"
+ },
+ {
+  "round": 2,
+  "id": "3237fb3ac101422c9fb9ab54d5e597b19ba68407a0d600a220aa71f1f886d234",
+  "plan": {
+   "levels": [
+    "easy",
+    "g1-2200",
+    "g1-2900",
+    "normal",
+    "g1-3800",
+    "g1-4700",
+    "hard",
+    "g1-7500",
+    "g1-8200",
+    "g1-9000"
+   ],
+   "bands": [
+    {
+     "first": 1,
+     "last": 4,
+     "panel": [
+      "g1-400",
+      "g1-800",
+      "g1-1200",
+      "g1-1600",
+      "g1-2000",
+      "g1-2400",
+      "g1-2800",
+      "g1-3200"
+     ]
+    },
+    {
+     "first": 4,
+     "last": 7,
+     "panel": [
+      "g1-2800",
+      "g1-3200",
+      "g1-3600",
+      "g1-4000",
+      "g1-4400",
+      "g1-4800",
+      "g1-5200",
+      "g1-5600"
+     ]
+    },
+    {
+     "first": 7,
+     "last": 10,
+     "panel": [
+      "g1-5300",
+      "g1-5800",
+      "g1-6300",
+      "g1-6800",
+      "g1-7300",
+      "g1-7800",
+      "g1-8300",
+      "g1-8800"
+     ]
+    }
+   ],
+   "limits": {
+    "hard": 7545
+   },
+   "interval": 1000,
+   "stages": [
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.8
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.5
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 300,
+     "random": 0.25
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 0,
+     "noise": 250,
+     "random": 0.1
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "fours": 1,
+     "noise": 150,
+     "random": 0
+    },
+    {
+     "level": "normal",
+     "depth": 2,
+     "nodes": 3000,
+     "fours": 2,
+     "noise": 100,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 4,
+     "nodes": 4000,
+     "fours": 3,
+     "noise": 60,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 12,
+     "nodes": 10000,
+     "fours": 4,
+     "noise": 40,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 14,
+     "nodes": 40000,
+     "fours": 4,
+     "noise": 30,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 16,
+     "nodes": 150000,
+     "fours": 4,
+     "noise": 20,
+     "random": 0
+    }
+   ],
+   "behaviour": "3cf0458566e5b9cff99fa9acb8244c554fbb66ec3b11d9854d6c72e05936539c"
+  },
+  "evidence": "dfa3b7515359ff87312517b449352eb912884739157af78728ee14217fdb564e"
+ }
+]
