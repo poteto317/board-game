@@ -3,8 +3,10 @@ import {useState} from 'react'
 import {GitBranch,Play} from 'lucide-react'
 import {titles,sideName,type Position,type Side} from '../lib/game'
 import {type Opponent,type Strength} from '../lib/cpu/level'
+import {ladderOf} from '../lib/cpu/ladder'
+import {strengthOf} from '../lib/cpu/opponent'
 import {Modal} from './Modal'
-import {ReversiLevelPicker} from './ReversiLevelPicker'
+import {LadderPicker} from './LadderPicker'
 import {LevelPicker,SidePicker} from './Solo'
 import type {useTable} from './useTable'
 import {savedPractice} from '../lib/player/localGames'
@@ -14,7 +16,7 @@ type Props={t:ReturnType<typeof useTable>;pos:Position;choice?:Partial<Strength>
 export function Practice({t,pos,choice,human,close}:Props){
   const player=usePlayer()
   const {kind,ply,turn}=pos
-  const [cpu,set]=useState<Opponent>({human:human??turn,level:choice?.level??'normal',reversiId:choice?.reversiId})
+  const [cpu,set]=useState<Opponent>({human:human??turn,...strengthOf({...choice,level:choice?.level??'normal'})})
   const [replace,setReplace]=useState<number>()
   function start(){
     const existing=savedPractice(kind)
@@ -36,7 +38,7 @@ export function Practice({t,pos,choice,human,close}:Props){
       </div>
       <section>
         <h3>CPUの強さ</h3>
-        {kind==='reversi'?<ReversiLevelPicker cpu={cpu} choose={value=>set({...value,human:cpu.human})}/>:
+        {ladderOf(kind)?<LadderPicker kind={kind} cpu={cpu} choose={value=>set({...value,human:cpu.human})}/>:
           <LevelPicker level={cpu.level} choose={level=>set({...cpu,level})}/>}
       </section>
       <section>

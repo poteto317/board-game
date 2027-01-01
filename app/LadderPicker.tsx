@@ -1,26 +1,25 @@
 import {Minus,Plus} from 'lucide-react'
 import type {CSSProperties} from 'react'
+import {titles,type GameKind} from '../lib/game'
+import {ladderOf} from '../lib/cpu/ladder'
 import {levels,levelNames,type Strength} from '../lib/cpu/level'
-import {reversiAt,reversiName,reversiRank} from '../lib/cpu/reversiLevels'
-import {reversiOrder} from '../lib/cpu/reversiOrder'
 import {Bot} from './LevelPicker'
 
-const max=reversiOrder.length
-const shortcuts=[
-  ...levels.map(level=>({level,name:levelNames[level],n:reversiRank({level})!})),
-  {level:'master',name:'最強',n:max},
-]
-const progress=(n:number)=>(n-1)/(max-1)*100+'%'
-
-export function ReversiLevelPicker({cpu,choose}:{cpu:Strength;choose:(value:Strength)=>void}){
-  const rank=reversiRank(cpu)
+export function LadderPicker({kind,cpu,choose}:{kind:GameKind;cpu:Strength;choose:(value:Strength)=>void}){
+  const ladder=ladderOf(kind)!,max=ladder.size
+  const rank=ladder.rank(cpu)
   if(rank===null)return <div className="rv-picker rv-control">
-    <div className="rv-readout"><Bot level={cpu.level}/><b>{reversiName(cpu)}</b></div>
+    <div className="rv-readout"><Bot level={cpu.level}/><b>{ladder.name(cpu)}</b></div>
     <p className="cpu-hint">以前の対戦相手です。そのまま対戦するか、現在のレベルから選び直せます。</p>
     <button className="sub" onClick={()=>choose({level:cpu.level})}>レベルを選び直す</button>
   </div>
-  const update=(value:number)=>choose(reversiAt(value))
-  return <div className="rv-picker" role="group" aria-label="リバーシのCPUの強さ">
+  const shortcuts=[
+    ...levels.map(level=>({level,name:levelNames[level],n:ladder.rank({level})!})),
+    {level:'master',name:'最強',n:max},
+  ]
+  const progress=(n:number)=>(n-1)/(max-1)*100+'%'
+  const update=(value:number)=>choose(ladder.at(value))
+  return <div className="rv-picker" role="group" aria-label={titles[kind]+'のCPUの強さ'}>
     <div className="rv-control">
       <div className="rv-step">
         <button className="rv-minus" aria-label="レベルを1下げる" disabled={rank===1} onClick={()=>update(rank-1)}><Minus size={22}/></button>

@@ -4,7 +4,7 @@ import {titles,sideName} from '../lib/game'
 import {roomTitles,roomKinds,type RoomKind} from '../lib/roomKinds'
 import {levels,levelNames} from '../lib/cpu/level'
 import {strengthKey,strengthName} from '../lib/cpu/opponent'
-import {historyProfiles} from '../lib/cpu/reversiLevels'
+import {ladderOf} from '../lib/cpu/ladder'
 import {localResult,onlineResult,byLevel,modes,rateText,resultType,summarize,type Mode,type Result,type Summary} from '../lib/results'
 import {tagText} from '../lib/player/identity'
 import {usePlayer} from './usePlayer'
@@ -85,19 +85,19 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
 type Listing={uno:UnoResult[];bowling:BowlingResult[];billiards:BilliardsResult[];memory:MemoryResult[];speed:SpeedResult[];rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[];poker:PokerResult[];hockey:HockeyResult[];tag:TagResult[]}
 function levelOptions(kind:Scope,rows:Result[]){
   const classic=levels.map(level=>({id:String(level),label:levelNames[level],level}))
-  if(kind!=='reversi'&&kind!=='all')return classic
-  const played=new Set(rows.filter(r=>r.kind==='reversi').map(strengthKey))
-  const ranked=historyProfiles(played).flatMap(cpu=>{
-    const id=cpu.reversiId??cpu.level
-    if(kind==='all'&&!cpu.reversiId)return []
-    return [{id,label:strengthName('reversi',cpu),level:cpu.level}]
-  })
-  return kind==='reversi'?ranked:[...classic,...ranked]
+  const list=(game:'reversi'|'chess')=>ladderOf(game)!
+    .history(new Set(rows.filter(r=>r.kind===game).map(strengthKey)))
+    .map(cpu=>({id:strengthKey(cpu)!,label:strengthName(game,cpu),level:cpu.level}))
+  if(kind==='reversi'||kind==='chess')return list(kind)
+  if(kind!=='all')return classic
+  // The original three rows add up every game. Numbered levels follow them.
+  const numbered=(game:'reversi'|'chess')=>list(game).filter(({id,level})=>id!==level)
+  return [...classic,...numbered('reversi'),...numbered('chess').map(row=>({...row,label:titles.chess+' '+row.label}))]
 }
 
 function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,mode,kind}:Listing&{mode:Mode;kind:Scope}){
   const cpu=mode==='cpu'||mode==='practice'
-  if(cpu&&kind==='reversi'&&!rows.length)return null
+  if(cpu&&ladderOf(kind)&&!rows.length)return null
   if((kind==='bowling'||kind==='billiards'||kind==='memory'||kind==='speed'||kind==='hockey')&&!cpu)return null
   return <table className={'result-table '+mode}>
     <caption>{cpu?'CPUの強さ別':isUnoGameKind(kind)||kind==='tag'||kind==='daifugo'||kind==='poker'?'卓の人数別':kind==='mahjong'?'最初の席別':mode==='online'?'あなたの手番別':'手番別の成績'}</caption>

@@ -12,8 +12,9 @@ import {useState} from 'react'
 import {Check,History,MessagesSquare,Play} from 'lucide-react'
 import {allGames,sideName,titles,type Kind,type Side} from '../lib/game'
 import type {Opponent} from '../lib/cpu/level'
-import {strengthName} from '../lib/cpu/opponent'
-import {ReversiLevelPicker} from './ReversiLevelPicker'
+import {ladderOf} from '../lib/cpu/ladder'
+import {strengthKey,strengthName} from '../lib/cpu/opponent'
+import {LadderPicker} from './LadderPicker'
 import {goSizes,type GoSize} from '../lib/go'
 import type {useTable} from './useTable'
 import {lastOpponent} from '../lib/player/localGames'
@@ -71,9 +72,8 @@ export function SidePicker({kind,human,choose}:{kind:Kind;human:Side;choose:(sid
     </button>)}
   </div>
 }
-const hints={
-  reversi:'角をねらい、相手の置ける場所を減らします。',
-  chess:'駒の損得に加え、相手の応手や詰みも読みます。',
+// Games with numbered levels do not show a hint about the strongest CPU.
+const hints:Partial<Record<Kind,string>>={
   gomoku:'複数の方向から同時に五目をねらいます。',
   go:'相手の応手を読み、石を助けたり切ったりします。',
   shogi:'駒の損得や王手、持ち駒を打つ手も読みます。'
@@ -85,11 +85,12 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
   const [initial]=useState<Opponent>(()=>coach?t.coachPreset??{level:'easy',human:0}:lastOpponent(kind))
   const [choice,setOptions]=useState<Opponent>()
   const opponent=choice??initial
-  const {level,human,reversiId}=opponent
+  const {level,human}=opponent
+  const ladder=ladderOf(kind)
   const [size,setSize]=useState<GoSize>(9)
   const begin=()=>coach?t.startCoached(opponent,size):t.startLocal(opponent)
   const [confirm,setConfirm]=useState(false)
-  const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),reversiId??level)
+  const scores=byLevel(t.results.rows.filter(r=>r.kind===kind),strengthKey(opponent)!)
   const saved=t.solos.find(s=>s.pos.kind===kind&&(coach?!!s.coach:!s.practice))
   if(confirm&&saved)return <Modal title="新しく始めますか？" close={()=>setConfirm(false)}>
     <p>{titles[kind]}の{mode}（{saved.pos.ply}手目）を上書きします。対戦成績はそのまま残ります。</p>
@@ -104,7 +105,7 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
       </button>}
       <section>
         <h3>CPUの強さ</h3>
-        {kind==='reversi'?<ReversiLevelPicker cpu={opponent} choose={value=>setOptions({...value,human})}/>:<>
+        {ladder?<LadderPicker kind={kind} cpu={opponent} choose={value=>setOptions({...value,human})}/>:<>
           <LevelPicker level={level} choose={level=>setOptions({level,human})}/>
           <p className="cpu-hint" aria-live="polite">{level==='easy'?'まずは気軽に。ルールを覚えたい人向け。':level==='normal'?'攻めと守りを練習したい人向け。':hints[kind]}</p>
         </>}
@@ -118,7 +119,7 @@ export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
       <button className={'primary start-cpu'+(coach?' start-coach':'')} onClick={()=>saved?setConfirm(true):begin()}>
         <Play size={18} fill="currentColor"/>{saved?'新しく始める':coach?'練習を始める':'対戦を始める'}
       </button>
-      {!coach&&<button className="sub coach-link" onClick={()=>t.openCoachSetup(kind==='reversi'?choice:undefined)}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
+      {!coach&&<button className="sub coach-link" onClick={()=>t.openCoachSetup(ladder?choice:undefined)}><MessagesSquare size={19}/>解説付き練習を選ぶ</button>}
       <button className="link change-mode" onClick={()=>t.show(t.quick?'cpu-list':'pick')}>{t.quick?'ゲームを選び直す':'対戦方法を選び直す'}</button>
     </div>
   </Modal>
