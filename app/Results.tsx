@@ -1,6 +1,6 @@
 import {useMemo,useState,type ReactNode} from 'react'
 import {ChartNoAxesColumn,Check,ChevronDown,Globe,History,LayoutGrid,Smartphone,GitBranch,CirclePlay,ScanSearch,Trophy,Puzzle,Target} from 'lucide-react'
-import {titles,sideName} from '../lib/game'
+import {titles,sideName,type Kind} from '../lib/game'
 import {roomTitles,roomKinds,type RoomKind} from '../lib/roomKinds'
 import {levels,levelNames} from '../lib/cpu/level'
 import {strengthKey,strengthName} from '../lib/cpu/opponent'
@@ -85,14 +85,16 @@ function StatRow({icon,label,s,id}:{icon?:ReactNode;label:string;s:Summary;id:st
 type Listing={uno:UnoResult[];bowling:BowlingResult[];billiards:BilliardsResult[];memory:MemoryResult[];speed:SpeedResult[];rows:Result[];extra:MahjongRecord[];cards:DaifugoResult[];poker:PokerResult[];hockey:HockeyResult[];tag:TagResult[]}
 function levelOptions(kind:Scope,rows:Result[]){
   const classic=levels.map(level=>({id:String(level),label:levelNames[level],level}))
-  const list=(game:'reversi'|'chess')=>ladderOf(game)!
+  const list=(game:Kind)=>ladderOf(game)!
     .history(new Set(rows.filter(r=>r.kind===game).map(strengthKey)))
     .map(cpu=>({id:strengthKey(cpu)!,label:strengthName(game,cpu),level:cpu.level}))
-  if(kind==='reversi'||kind==='chess')return list(kind)
+  if(ladderOf(kind))return list(kind as Kind)
   if(kind!=='all')return classic
   // The original three rows add up every game. Numbered levels follow them.
-  const numbered=(game:'reversi'|'chess')=>list(game).filter(({id,level})=>id!==level)
-  return [...classic,...numbered('reversi'),...numbered('chess').map(row=>({...row,label:titles.chess+' '+row.label}))]
+  const numbered=(game:Kind)=>list(game).filter(({id,level})=>id!==level)
+  // Reversi had numbered levels first and keeps its shorter labels.
+  const named=(game:Kind)=>numbered(game).map(row=>({...row,label:titles[game]+' '+row.label}))
+  return [...classic,...numbered('reversi'),...named('chess'),...named('gomoku')]
 }
 
 function Breakdown({uno,bowling,billiards,memory,speed,rows,extra,cards,poker,hockey,tag,mode,kind}:Listing&{mode:Mode;kind:Scope}){
