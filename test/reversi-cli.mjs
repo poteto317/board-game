@@ -9,6 +9,7 @@ export function isolatedLeague(root){
   mkdirSync(join(cwd,'lib/cpu'),{recursive:true})
   for(const file of ['reversiProfile.ts','reversiStages.ts'])
     cpSync(new URL('../lib/cpu/'+file,import.meta.url),join(cwd,'lib/cpu',file))
+  cpSync(new URL('../scripts/replaceFiles.mjs',import.meta.url),join(cwd,'scripts/replaceFiles.mjs'))
   cpSync(new URL('../scripts/reversi/',import.meta.url),join(cwd,'scripts/reversi'),
     {recursive:true,filter:file=>!['pending.json','pending.lock'].includes(basename(file))})
   return (op,dir=root)=>execFileSync(process.execPath,['--experimental-strip-types','scripts/reversi/league.mjs',op,dir,'2'],
