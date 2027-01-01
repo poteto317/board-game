@@ -17,6 +17,31 @@ export async function runPilot({label,limits,batches,bands},{ids,band,trials,job
   return [...sums].map(([id,points])=>({band,id,trials,points}))
 }
 
+// Neighbouring levels directly, to choose the settings for a board size.
+export async function runNeighbours({label,limits,batches},{levels,board,trials,jobs}){
+  const pairs=levels.slice(1).map((id,i)=>({pair:[id,levels[i]],points:0,seconds:0}))
+  const tasks=pairs.flatMap(({pair},i)=>Array.from({length:trials},(_,from)=>
+    ({type:'direct',pair,key:[label,'neighbours',board,...pair].join('/'),limits,from,count:1,board,timed:true,i})))
+  await parallel(tasks,jobs,({rows,seconds},n)=>{
+    const row=pairs[tasks[n].i]
+    row.points+=rows.flat().reduce((a,b)=>a+b,0)
+    row.seconds+=seconds
+  },batches)
+  return pairs.map(({pair:[higher,lower],points,seconds})=>({board,pair:[lower,higher],trials,points,seconds:Math.round(seconds/trials*50)/100}))
+}
+
+// One level against a CPU outside the ranking, on every board size.
+export async function runRival({label,limits,batches,rival,extra},{levels,round,trials,jobs}){
+  const games=extra.boards.map(board=>({board,win:0,draw:0,loss:0}))
+  const tasks=games.flatMap(({board})=>Array.from({length:trials},(_,from)=>
+    ({type:'direct',pair:[levels[rival.level-1],rival.id],key:[label,'rival',round,board].join('/'),limits,from,count:1,board})))
+  await parallel(tasks,jobs,(answer,n)=>{
+    const row=games.find(g=>g.board===tasks[n].board)
+    for(const score of answer.flat())row[['loss','draw','win'][score]]++
+  },batches)
+  return games
+}
+
 // Every pair of levels, counted for the higher one.
 export async function runTable({label,limits,batches},{levels,round,trials,jobs}){
   const tasks=[],games=[]

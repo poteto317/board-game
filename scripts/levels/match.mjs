@@ -30,9 +30,11 @@ export function originalMove(engine,pos,id,random,limits,record){
   return decision
 }
 
-// A player module brings the opening position and the moves of every CPU.
-// Points are half points for the first player: 0, 1 or 2.
-function game({start,decideMove},ids,seat,random,limits,record){
+// A player module brings the opening position and the moves of every CPU, or
+// plays whole games itself if they need a board size or a referee. Points
+// are half points for the first player: 0, 1 or 2.
+function game({start,decideMove,playGame},ids,seat,random,limits,record,board){
+  if(playGame)return playGame({ids,seat,random,limits,record,board})
   let pos=start
   while(!pos.outcome){
     const role=pos.turn===seat?0:1
@@ -42,6 +44,6 @@ function game({start,decideMove},ids,seat,random,limits,record){
   return winner===null?1:winner===seat?2:0
 }
 
-export function duel(player,a,b,key,index,limits,record){
-  return [0,1].map(seat=>game(player,[a,b],seat,trialRandom(key,index,seat),limits,record))
+export function duel(player,a,b,key,index,limits,record,board){
+  return [0,1].map(seat=>game(player,[a,b],seat,trialRandom(key,index,seat),limits,record,board))
 }
