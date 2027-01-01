@@ -2,7 +2,8 @@ import type {Position} from '../game.ts'
 import type {Decision} from './decision.ts'
 import {ChessBoard,actionOf,fromOf,toOf,promotionOf} from './chessBoard.ts'
 import {evaluate,worthOpening} from './chessEval.ts'
-import {chessStages,interval,type Limits} from './chessStages.ts'
+import {stageOf} from './chessProfile.ts'
+import {chessStages,type Limits} from './chessStages.ts'
 
 // Without a time limit the clock is never read, so a result depends only on
 // the position, the limits and the random numbers.
@@ -298,11 +299,6 @@ let engine:Search|undefined
 export function searchChess(pos:Position,limits:Limits,options:SearchOptions){
   engine??=new Search()
   return engine.decide(pos,limits,options)
-}
-
-export function stageOf(n:number,draw:number){
-  const stage=Math.floor(n/interval)
-  return stage+(draw*interval<n%interval?1:0)
 }
 
 // The stage is drawn even when it is fixed. Every ID then uses the same
