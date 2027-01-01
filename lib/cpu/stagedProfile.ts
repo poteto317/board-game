@@ -1,6 +1,6 @@
-import type {Level,Strength} from './level.ts'
+import type {Level,strategyFields,Strength} from './level.ts'
 
-type Field='chessId'|'gomokuId'
+type Field=Exclude<typeof strategyFields[number],'reversiId'>
 export type Profile={
   field:Field
   index:(id:string)=>number
