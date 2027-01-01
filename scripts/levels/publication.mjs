@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {profileStrength} from '../../lib/cpu/chessProfile.ts'
+import {strategyId} from '../../lib/cpu/opponent.ts'
 import {replaceFiles} from '../replaceFiles.mjs'
 import {checkLevels,makePlan,planHash} from './plan.mjs'
 import {certify} from './rating.mjs'
@@ -17,17 +17,17 @@ const parseEvidence=s=>{
   const e=JSON.parse(s)
   return {...e,tests:e.tests.map(t=>({...t,vs:t.vs.map(bins=>bins.split(' ').map(Number))}))}
 }
-const orderText=levels=>`// Generated from confirmed matches by scripts/chess/league.mjs. Keep IDs stable.
-export const chessOrder=[
+const orderText=({game},levels)=>`// Generated from confirmed matches by scripts/${game}/league.mjs. Keep IDs stable.
+export const ${game}Order=[
 ${levels.map(id=>"  '"+id+"'").join(',\n')}
 ] as const
 `
 const fixedDigits=n=>n.toFixed(4)
-function levelsText(evidence,results){
+function levelsText({strength},evidence,results){
   const {levels}=evidence.plan
   const find=(type,pair)=>results.find(r=>r.type===type&&r.pair.join()===pair.join())
   const rows=levels.map((id,i)=>{
-    const {level}=profileStrength(id)
+    const {level}=strength(id)
     if(!i)return [1,id,level,'','','','']
     const pair=[levels[i-1],id],panel=find('panel',pair),direct=find('direct',pair)
     return [i+1,id,level,fixedDigits(panel.delta),panel.trials,fixedDigits((direct.delta+1)/2),direct.trials]
@@ -36,48 +36,50 @@ function levelsText(evidence,results){
 }
 
 // Retired strategies stay in the catalog so saved games can still use them.
-export function nextCatalog(catalog,levels){
-  return [...catalog,...levels.filter(id=>profileStrength(id).chessId&&!catalog.includes(id))]
+const numbered=({strength},id)=>!!strategyId(strength(id))
+export function nextCatalog(setup,catalog,levels){
+  return [...catalog,...levels.filter(id=>numbered(setup,id)&&!catalog.includes(id))]
 }
 
-export function readRelease(results,cpu){
+export function readRelease({game},results,cpu){
   const source=text(join(results,'evidence.json'))
   return {source,evidence:parseEvidence(source),rounds:readRounds(results),csv:text(join(results,'levels.csv')),
-    order:text(join(cpu,'chessOrder.ts')),catalog:json(join(cpu,'chessCatalog.json'))}
+    order:text(join(cpu,game+'Order.ts')),catalog:json(join(cpu,game+'Catalog.json'))}
 }
 
 // Recompute the decision from the counts, and compare everything the game
 // uses with the plan that was confirmed.
-export function checkRelease({source,evidence,rounds,csv,order,catalog},current=makePlan){
+export function checkRelease(setup,{source,evidence,rounds,csv,order,catalog},current=makePlan){
   const {round,plan}=evidence
-  checkLevels(plan.levels)
-  assert.deepEqual(JSON.parse(JSON.stringify(current(plan.levels))),plan,'The CPUs changed after these matches')
-  const results=certify(evidence)
+  checkLevels(setup,plan.levels)
+  assert.deepEqual(JSON.parse(JSON.stringify(current(setup,plan.levels))),plan,'The CPUs changed after these matches')
+  const results=certify(setup.label,evidence)
   const entry=rounds[round-1]
   assert.ok(entry?.round===round&&entry.id===planHash(plan),'Unregistered round')
   assert.equal(entry.evidence,digest(source),'The published counts were edited')
-  assert.equal(order,orderText(plan.levels),'The ranking differs from the confirmed plan')
-  assert.equal(csv,levelsText(evidence,results),'levels.csv is out of date')
+  assert.equal(order,orderText(setup,plan.levels),'The ranking differs from the confirmed plan')
+  assert.equal(csv,levelsText(setup,evidence,results),'levels.csv is out of date')
   assert.equal(new Set(catalog).size,catalog.length)
-  for(const id of plan.levels)assert.ok(!profileStrength(id).chessId||catalog.includes(id),'Missing from the catalog: '+id)
+  for(const id of plan.levels)assert.ok(!numbered(setup,id)||catalog.includes(id),'Missing from the catalog: '+id)
   return results
 }
 
-export function publish(evidence,results,cpu,replace,current=makePlan){
-  const outcome=certify(evidence)
+export function publish(setup,evidence,results,cpu,replace,current=makePlan){
+  const outcome=certify(setup.label,evidence)
   const source=evidenceText(evidence)
   // No other round may be reserved between reading and replacing the list.
   locked(results,()=>{
     requireLatest(results,evidence)
-    const {levels}=evidence.plan,csv=levelsText(evidence,outcome),order=orderText(levels)
-    const catalog=nextCatalog(json(join(cpu,'chessCatalog.json')),levels)
+    const {levels}=evidence.plan,csv=levelsText(setup,evidence,outcome),order=orderText(setup,levels)
+    const file=name=>join(cpu,setup.game+name)
+    const catalog=nextCatalog(setup,json(file('Catalog.json')),levels)
     const rounds=confirmedRounds(results,evidence.round,digest(source))
     // Apply the same checks as later, before any file changes.
-    checkRelease({source,evidence,rounds:JSON.parse(rounds),csv,order,catalog},current)
+    checkRelease(setup,{source,evidence,rounds:JSON.parse(rounds),csv,order,catalog},current)
     replaceFiles(results,[
       [join(results,'levels.csv'),csv],
-      [join(cpu,'chessCatalog.json'),JSON.stringify(catalog,null,2)+'\n'],
-      [join(cpu,'chessOrder.ts'),order],
+      [file('Catalog.json'),JSON.stringify(catalog,null,2)+'\n'],
+      [file('Order.ts'),order],
       [join(results,'rounds.json'),rounds],
       // check compares the other files with this one, so replace it last.
       [join(results,'evidence.json'),source]

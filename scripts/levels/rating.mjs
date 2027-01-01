@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {stakes,logMean} from '../reversi/rating.mjs'
 
-// Two games are stored as one code: 3 * (score as white) + (score as black),
-// each 0, 1 or 2 half points.
-const code=([white,black])=>3*white+black
+// Two games are stored as one code: 3 * (score when moving first) + (score
+// when moving second), each 0, 1 or 2 half points.
+const code=([first,second])=>3*first+second
 const points=n=>Math.floor(n/3)+n%3
 const count=bins=>bins.reduce((a,b)=>a+b,0)
 export const maxTrials={panel:4000,direct:2000}
@@ -26,12 +26,12 @@ export function newTests({levels,bands}){
   return tests
 }
 
-export const testKey=(round,{type,pair})=>['chess-55',round,type,...pair].join('/')
-export function taskOf(test,round,plan,from,size){
+export const testKey=(label,round,{type,pair})=>[label,round,type,...pair].join('/')
+export function taskOf(label,test,round,plan,from,size){
   const {type,pair,band}=test
   // Direct games are scored for the higher level.
   return {type,pair:type==='direct'?[pair[1],pair[0]]:pair,panel:plan.bands[band]?.panel,
-    key:testKey(round,test),limits:plan.limits,from,count:size}
+    key:testKey(label,round,test),limits:plan.limits,from,count:size}
 }
 export function observe({type,vs},row){
   if(type==='direct')vs[0][code(row)]++
@@ -71,18 +71,18 @@ export function report({type,vs},round){
     pass:trials<=maxTrials[type]&&delta>0&&vs.every(b=>count(b)>0)&&minLogE>=Math.log(threshold)}
 }
 
-export function certify({round,plan,tests}){
+export function certify(label,{round,plan,tests}){
   const expected=newTests(plan)
   assert.equal(tests.length,expected.length,'Missing comparisons')
   return tests.map((test,i)=>{
-    const {type,pair,band}=expected[i],label=type+' '+pair.join(' < ')
-    assert.deepEqual([test.type,test.pair,test.band],[type,pair,band],'Unexpected comparison instead of '+label)
+    const {type,pair,band}=expected[i],name=type+' '+pair.join(' < ')
+    assert.deepEqual([test.type,test.pair,test.band],[type,pair,band],'Unexpected comparison instead of '+name)
     const r=report(test,round)
-    assert.ok(r.pass,'Not confirmed: '+label)
+    assert.ok(r.pass,'Not confirmed: '+name)
     if(type==='panel'){
-      const draws=test.vs.map(()=>0),key=testKey(round,test)
+      const draws=test.vs.map(()=>0),key=testKey(label,round,test)
       for(let n=0;n<r.trials;n++)draws[drawOpponent(key,n,draws.length)]++
-      assert.deepEqual(test.vs.map(count),draws,'Opponent draws disagree: '+label)
+      assert.deepEqual(test.vs.map(count),draws,'Opponent draws disagree: '+name)
     }
     return {type,pair,...r}
   })

@@ -16,7 +16,8 @@ import {lastOpponent,rememberOpponent} from '../lib/player/localGames.ts'
 import {validEntry} from '../lib/player/records.ts'
 import {packGame,unpackGame} from '../lib/player/suspended.ts'
 import {byLevel,localResult,validResult} from '../lib/results.ts'
-import {duel,trialRandom} from '../scripts/chess/match.mjs'
+import {player} from '../scripts/chess/player.mjs'
+import {duel,trialRandom} from '../scripts/levels/match.mjs'
 
 const opponent=(n,human=0)=>({...chessAt(n),human})
 const valid=(key,data)=>validEntry({key,value:JSON.stringify(data),revision:0})
@@ -138,7 +139,7 @@ test('the game plays the same moves as the measured matches',()=>{
       }
       return pos.outcome.winner===null?1:pos.outcome.winner===seat?2:0
     })
-    assert.deepEqual(actual,duel(...ids,'same',0))
+    assert.deepEqual(actual,duel(player,...ids,'same',0))
   }
 })
 
