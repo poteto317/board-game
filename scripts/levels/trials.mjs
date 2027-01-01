@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import {distribute,parallel} from '../reversi/parallel.mjs'
-import {maxTrials,observe,report,taskOf} from './rating.mjs'
+import {maxTrials,observe,report,taskOf,testCount} from './rating.mjs'
 
 const chunk=({type,pair})=>pair.includes('hard')?1:type==='panel'?2:4
 
 // Commit trials strictly by number. A game that happens to finish early can
 // never change the counts or the moment at which a comparison stops.
 export async function verify({label,batches},work,jobs,save){
+  const count=testCount(work.plan)
   const states=work.tests.map((test,i)=>{
-    const {trials,pass}=report(test,work.round)
+    const {trials,pass}=report(test,work.round,count)
     return {i,test,size:chunk(test),next:trials,committed:trials,buffer:new Map(),done:pass}
   })
   function pull(){
@@ -33,20 +34,20 @@ export async function verify({label,batches},work,jobs,save){
       for(const row of batch){
         observe(s.test,row)
         s.committed++
-        r=report(s.test,work.round)
+        r=report(s.test,work.round,count)
         if(r.pass){s.done=true;break}
       }
     }
     if(r)save(work,i,r)
   }
   await distribute(jobs,pull,accept,batches)
-  return work.tests.map(t=>report(t,work.round))
+  return work.tests.map(t=>report(t,work.round,count))
 }
 
 export async function replay({label,batches},evidence,index,jobs){
   const test=evidence.tests[index]
   assert.ok(test,'Unknown comparison')
-  const {trials}=report(test,evidence.round),tasks=[]
+  const {trials}=report(test,evidence.round,testCount(evidence.plan)),tasks=[]
   for(let from=0;from<trials;from+=chunk(test))
     tasks.push(taskOf(label,test,evidence.round,evidence.plan,from,Math.min(chunk(test),trials-from)))
   const copy={...test,vs:test.vs.map(bins=>bins.map(()=>0))}

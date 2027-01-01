@@ -32,7 +32,15 @@ function levelsText({strength},evidence,results){
     const pair=[levels[i-1],id],panel=find('panel',pair),direct=find('direct',pair)
     return [i+1,id,level,fixedDigits(panel.delta),panel.trials,fixedDigits((direct.delta+1)/2),direct.trials]
   })
-  return ['level,id,category,panel_gain,panel_trials,direct_score_vs_previous,direct_trials',...rows.map(r=>r.join(','))].join('\n')+'\n'
+  // Direct results on the other board sizes follow in columns of their own.
+  const boards=evidence.plan.boards?.slice(1)??[]
+  for(const board of boards)rows.forEach((row,i)=>{
+    const direct=results.find(r=>r.board===board&&r.pair.join()===levels.slice(i-1,i+1).join())
+    row.push(...(i?[fixedDigits((direct.delta+1)/2),direct.trials]:['','']))
+  })
+  const columns=boards.flatMap(b=>['direct_score_'+b,'direct_trials_'+b])
+  return [['level,id,category,panel_gain,panel_trials,direct_score_vs_previous,direct_trials',...columns].join(','),
+    ...rows.map(r=>r.join(','))].join('\n')+'\n'
 }
 
 // Retired strategies stay in the catalog so saved games can still use them.
@@ -60,6 +68,8 @@ export function checkRelease(setup,{source,evidence,rounds,csv,order,catalog},cu
   assert.equal(order,orderText(setup,plan.levels),'The ranking differs from the confirmed plan')
   assert.equal(csv,levelsText(setup,evidence,results),'levels.csv is out of date')
   assert.equal(new Set(catalog).size,catalog.length)
+  const retired=setup.retired??[]
+  assert.deepEqual(catalog.slice(0,retired.length),retired,'Retired original CPUs must lead the catalog')
   for(const id of plan.levels)assert.ok(!numbered(setup,id)||catalog.includes(id),'Missing from the catalog: '+id)
   return results
 }
