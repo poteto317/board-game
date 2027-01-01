@@ -1,0 +1,11 @@
+level,id,category,panel_gain,panel_trials,direct_score_vs_previous,direct_trials
+1,easy,easy,,,,
+2,c1-1000,easy,0.2836,67,0.9500,15
+3,c1-1800,easy,0.2984,62,0.7788,26
+4,normal,normal,0.3594,48,0.8750,18
+5,c1-3200,normal,0.1092,325,0.7125,40
+6,c1-3600,normal,0.1196,207,0.6587,63
+7,hard,hard,0.2303,76,0.7750,30
+8,c1-5000,hard,0.1637,139,0.8370,23
+9,c1-6500,hard,0.2724,78,1.0000,13
+10,c1-9000,hard,0.4444,45,1.0000,13
