@@ -1,0 +1,30 @@
+{
+  "env": {
+    "node": "v22.24.0",
+    "arch": "arm64",
+    "platform": "win32",
+    "cpu": "Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz"
+  },
+  "limits": {
+    "normal": 422,
+    "hard": 1391
+  },
+  "hard": {
+    "moves": 205,
+    "stopped": 196,
+    "depths": {
+      "0": 9,
+      "2": 33,
+      "3": 128,
+      "4": 35
+    }
+  },
+  "normal": {
+    "moves": 201,
+    "finished": 201,
+    "depths": {
+      "0": 9,
+      "2": 192
+    }
+  }
+}
