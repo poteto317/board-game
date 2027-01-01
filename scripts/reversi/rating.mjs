@@ -134,7 +134,7 @@ function tally(result,pair,k){
   result[labels[pair%3]]+=k
 }
 
-function logMean(logs){
+export function logMean(logs){
   const top=Math.max(...logs)
   return top+Math.log(logs.reduce((s,x)=>s+Math.exp(x-top),0)/stakes.length)
 }

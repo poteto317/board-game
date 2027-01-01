@@ -19,13 +19,14 @@ function execute(worker,task){
 
 // Workers receive closed trial ranges. Only the parent can allocate a new
 // range or commit a result, including when a long experiment is resumed.
-export async function distribute(jobs,pull,accept){
+const reversi=new URL('./batches.mjs',import.meta.url)
+export async function distribute(jobs,pull,accept,script=reversi){
   if(!Number.isSafeInteger(jobs)||jobs<1)throw Error('Invalid concurrency')
   let failed=false
   async function run(){
     let task=pull()
     if(!task)return
-    const worker=new Worker(new URL('./batches.mjs',import.meta.url))
+    const worker=new Worker(script)
     try{
       while(task){
         const answer=await execute(worker,task)
@@ -39,13 +40,13 @@ export async function distribute(jobs,pull,accept){
   await Promise.all(Array.from({length:jobs},run))
 }
 
-export async function parallel(tasks,jobs,onResult=()=>{}){
+export async function parallel(tasks,jobs,onResult=()=>{},script=reversi){
   const results=Array(tasks.length)
   let next=0
   await distribute(jobs,()=>next<tasks.length?{...tasks[next],taskNumber:next++}:null,
     (answer,{taskNumber:i})=>{
       results[i]=answer
       onResult(answer,i)
-    })
+    },script)
   return results
 }
