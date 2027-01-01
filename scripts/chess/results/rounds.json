@@ -1,0 +1,143 @@
+[
+ {
+  "round": 1,
+  "id": "9e27bcf2acfa56ae80aa3ba11b92128bfd90645900992da875ef9990fb2cbde8",
+  "plan": {
+   "levels": [
+    "easy",
+    "c1-1000",
+    "c1-1800",
+    "normal",
+    "c1-3200",
+    "c1-3600",
+    "hard",
+    "c1-5000",
+    "c1-6500",
+    "c1-9000"
+   ],
+   "bands": [
+    {
+     "first": 1,
+     "last": 4,
+     "panel": [
+      "c1-0",
+      "c1-400",
+      "c1-800",
+      "c1-1200",
+      "c1-1600",
+      "c1-2000",
+      "c1-2400",
+      "c1-2800"
+     ]
+    },
+    {
+     "first": 4,
+     "last": 7,
+     "panel": [
+      "c1-2200",
+      "c1-2500",
+      "c1-2800",
+      "c1-3100",
+      "c1-3400",
+      "c1-3700",
+      "c1-4000",
+      "c1-4300"
+     ]
+    },
+    {
+     "first": 7,
+     "last": 10,
+     "panel": [
+      "c1-4100",
+      "c1-4700",
+      "c1-5300",
+      "c1-5900",
+      "c1-6500",
+      "c1-7100",
+      "c1-7700",
+      "c1-8300"
+     ]
+    }
+   ],
+   "limits": {
+    "normal": 422,
+    "hard": 1391
+   },
+   "interval": 1000,
+   "stages": [
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "noise": 400,
+     "random": 0.8
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "noise": 350,
+     "random": 0.5
+    },
+    {
+     "level": "easy",
+     "depth": 1,
+     "nodes": 2000,
+     "noise": 260,
+     "random": 0.25
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "noise": 190,
+     "random": 0.08
+    },
+    {
+     "level": "normal",
+     "depth": 1,
+     "nodes": 2000,
+     "noise": 110,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 2,
+     "nodes": 5000,
+     "noise": 40,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 3,
+     "nodes": 14000,
+     "noise": 20,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 5,
+     "nodes": 36000,
+     "noise": 10,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 7,
+     "nodes": 90000,
+     "noise": 5,
+     "random": 0
+    },
+    {
+     "level": "hard",
+     "depth": 12,
+     "nodes": 250000,
+     "noise": 2,
+     "random": 0
+    }
+   ],
+   "behaviour": "5930988d320c23cd112e154a8a115c7de3f7d5d97b534dc4c91f09ae15becd2b"
+  },
+  "evidence": "2e49f5b93070f38237acd24178922e80cab817ec6fcaad52f3448cb7633016b7"
+ }
+]

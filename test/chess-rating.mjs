@@ -241,3 +241,22 @@ test('an interrupted release is noticed and can be repeated from its backups',t=
     checkRelease(readRelease(join(copy,'results'),join(copy,'cpu')),current)
   }
 })
+
+test('the published record matches the CPUs in the game',t=>{
+  const root=new URL('../',import.meta.url)
+  const run=(cwd)=>spawnSync(process.execPath,['--experimental-strip-types','scripts/chess/league.mjs','check'],{cwd,windowsHide:true,encoding:'utf8'})
+  const real=run(root)
+  assert.equal(real.status,0,real.stderr)
+  // The command itself must fail when the shipped ranking is edited.
+  const copy=folder(t)
+  // Only these two Reversi modules are shared; its records are not needed.
+  for(const path of ['lib','scripts/chess','scripts/replaceFiles.mjs','scripts/reversi/parallel.mjs','scripts/reversi/rating.mjs','package.json'])
+    cpSync(new URL(path,root),join(copy,path),{recursive:true})
+  cpSync(new URL('node_modules/chess.js',root),join(copy,'node_modules/chess.js'),{recursive:true})
+  const order=join(copy,'lib/cpu/chessOrder.ts'),text=readFileSync(order,'utf8')
+  const [first]=text.match(/c1-\d+/)
+  writeFileSync(order,text.replace(first,'c1-1'))
+  const bad=run(copy)
+  assert.notEqual(bad.status,0)
+  assert.match(bad.stderr,/ranking differs/)
+})
