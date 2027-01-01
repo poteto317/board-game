@@ -1,6 +1,7 @@
 import {memberBook,readGame} from './member-book.mjs'
 import assert from 'node:assert/strict'
 import {chromium,webkit,devices} from 'playwright-core'
+import {ladderOf} from '../lib/cpu/ladder.ts'
 const base=process.argv[2]||'http://127.0.0.1:8820/'
 const wk=process.argv.includes('webkit'),offline=process.argv.includes('offline'),fallback=process.argv.includes('fallback')
 const browser=wk?await webkit.launch():await chromium.launch({channel:'chrome'})
@@ -68,7 +69,9 @@ async function checkGame(kind,level,human){
   await ply(human)
   if(['chess','shogi'].includes(kind))assert.equal(await $('.cell').first().getAttribute('data-idx'),String(human?(kind==='chess'?63:80):0))
   const before=await read(kind)
-  assert.deepEqual(before.cpu,{human,level})
+  // In Go, "Strong" stands for a new CPU with an ID.
+  const ladder=ladderOf(kind)
+  assert.deepEqual(before.cpu,{...(ladder?ladder.at(ladder.marks[level]):{level}),human})
   assert.equal(before.pos.turn,human)
   assert.equal(await $('.match-actions .row button:first-child').isDisabled(),true)
   await first(kind,human)

@@ -74,7 +74,6 @@ export function SidePicker({kind,human,choose}:{kind:Kind;human:Side;choose:(sid
 }
 // Games with numbered levels do not show a hint about the strongest CPU.
 const hints:Partial<Record<Kind,string>>={
-  go:'相手の応手を読み、石を助けたり切ったりします。',
   shogi:'駒の損得や王手、持ち駒を打つ手も読みます。'
 }
 export function SoloSetup({t,coach=false}:Props&{coach?:boolean}){
