@@ -43,7 +43,8 @@ test('ten levels keep the original three at 1, 4 and 7',()=>{
   for(const n of [0,11,.5,NaN,'4'])assert.throws(()=>chessAt(n))
   assert.equal(ladderOf('chess').size,10)
   assert.equal(ladderOf('reversi').size,100)
-  for(const kind of ['shogi','go','gomoku','constructor','toString'])assert.equal(ladderOf(kind),undefined)
+  assert.equal(ladderOf('gomoku').size,10)
+  for(const kind of ['shogi','go','constructor','toString'])assert.equal(ladderOf(kind),undefined)
   assert.equal(strengthName('shogi',{level:'normal'}),'ふつう')
 })
 
