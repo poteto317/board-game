@@ -11,10 +11,10 @@ export function LadderPicker({kind,cpu,choose}:{kind:GameKind;cpu:Strength;choos
   if(rank===null)return <div className="rv-picker rv-control">
     <div className="rv-readout"><Bot level={cpu.level}/><b>{ladder.name(cpu)}</b></div>
     <p className="cpu-hint">以前の対戦相手です。そのまま対戦するか、現在のレベルから選び直せます。</p>
-    <button className="sub" onClick={()=>choose({level:cpu.level})}>レベルを選び直す</button>
+    <button className="sub" onClick={()=>choose(ladder.at(ladder.marks[cpu.level]))}>レベルを選び直す</button>
   </div>
   const shortcuts=[
-    ...levels.map(level=>({level,name:levelNames[level],n:ladder.rank({level})!})),
+    ...levels.map(level=>({level,name:levelNames[level],n:ladder.marks[level]})),
     {level:'master',name:'最強',n:max},
   ]
   const progress=(n:number)=>(n-1)/(max-1)*100+'%'
