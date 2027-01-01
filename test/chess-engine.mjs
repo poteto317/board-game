@@ -4,7 +4,8 @@ import {Chess} from 'chess.js'
 import {initial,play} from '../lib/game.ts'
 import {ChessBoard,actionOf} from '../lib/cpu/chessBoard.ts'
 import {evaluate} from '../lib/cpu/chessEval.ts'
-import {mate,profileMove,searchChess,stageOf} from '../lib/cpu/chessSearch.ts'
+import {mate,profileMove,searchChess} from '../lib/cpu/chessSearch.ts'
+import {stageOf} from '../lib/cpu/chessProfile.ts'
 import {chessStages,interval} from '../lib/cpu/chessStages.ts'
 
 const seeded=(value=43)=>()=>(value=value*48271%2147483647)/2147483647
