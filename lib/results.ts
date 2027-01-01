@@ -1,5 +1,5 @@
 import {games,type Kind,type Position,type Side} from './game.ts'
-import type {Level,Strength} from './cpu/level.ts'
+import {strategyFields,type Strength} from './cpu/level.ts'
 import {isStrength,strengthKey,strengthOf} from './cpu/opponent.ts'
 import {goSizes,type GoSize} from './go.ts'
 import type {Line} from './replay.ts'
@@ -10,14 +10,11 @@ import type {Snapshot} from './rooms.ts'
 export const modes=['cpu','online','shared','practice'] as const
 export type Mode=typeof modes[number]
 export type Finish={id:string;at:number}
-export type Result=Finish&{
+export type Result=Finish&Partial<Strength>&{
   kind:Kind
   mode:Mode
   side:Side
   winner:Side|null
-  level?:Level
-  reversiId?:string
-  chessId?:string
   size?:GoSize
   ply:number
   reason:string
@@ -51,7 +48,7 @@ export function validResult(data:unknown):data is Result{
     Number.isSafeInteger(r.at)&&r.at>0&&r.at<=8640000000000000&&
     games.includes(r.kind)&&modes.includes(r.mode)&&(r.side===0||r.side===1)&&
     (r.mode!=='shared'||r.side===0)&&(r.winner===0||r.winner===1||r.winner===null)&&
-    ((r.mode==='cpu'||r.mode==='practice')?isStrength(r,r.kind):r.level===undefined&&r.reversiId===undefined&&r.chessId===undefined)&&
+    ((r.mode==='cpu'||r.mode==='practice')?isStrength(r,r.kind):r.level===undefined&&strategyFields.every(f=>r[f]===undefined))&&
     (r.kind==='go'?goSizes.some(n=>n===r.size):r.size===undefined)&&
     (r.opponent===undefined||r.mode==='online'&&isPlayer(r.opponent))&&
     Number.isSafeInteger(r.ply)&&r.ply>=0&&typeof r.reason==='string'&&r.reason.length<=150
